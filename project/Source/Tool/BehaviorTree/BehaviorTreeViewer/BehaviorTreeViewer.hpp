@@ -1,6 +1,8 @@
 #pragma once
 #include "ECS/EntityECS/EntityECS.hpp"
 
+struct ImNodesEditorContext;
+
 class BehaviorTreeViewer
 {
 public:
@@ -9,7 +11,7 @@ public:
     BehaviorTreeViewer() = default;
 
     /// @brief デストラクタ
-    ~BehaviorTreeViewer() = default;
+    ~BehaviorTreeViewer();
 
     /// @brief UIを描画する
     void DrawUI();
@@ -23,5 +25,8 @@ private:
 
     // ズーム倍率 (1.0f = 等倍)
     float zoom_ = 1.0f;
+
+    // ビューアのノードエディタコンテキスト
+    ImNodesEditorContext* editorContext_ = nullptr;
 };
 

@@ -2,6 +2,7 @@
 #include "Engine.hpp"
 
 #include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
+#include "BehaviorTree/BehaviorTreeViewer/BehaviorTreeViewer.hpp"
 
 /// @brief ゲーム
 class Game
@@ -35,5 +36,14 @@ private:
 
     /// @brief ビヘイビアツリーエディタ
     std::unique_ptr<BehaviorTreeEditor> behaviorTreeEditor_;
+
+    /// @brief ビヘイビアツリービューア
+    std::unique_ptr<BehaviorTreeViewer> behaviorTreeViewer_;
+
+
+private:
+
+    // ビヘイビアツリー
+    Entity btEntity_ = kNullEntity;
 };
 

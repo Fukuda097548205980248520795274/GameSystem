@@ -2,6 +2,8 @@
 #include "ECS/EntityECS/EntityECS.hpp"
 #include "BehaviorTree/BehaviorTree.hpp"
 
+#include <unordered_set>
+
 class BehaviorTreeFactory
 {
 public:
@@ -27,7 +29,8 @@ private:
     /// @param links 
     /// @param npc 
     /// @return 
-    static std::unique_ptr<Node> BuildNodeRecursive(const EditorNode& editorNode, const std::vector<EditorNode>& nodes, const std::vector<EditorLink>& links, Entity npc);
+    static std::unique_ptr<Node> BuildNodeRecursive(const EditorNode& editorNode, const std::vector<EditorNode>& nodes, const std::vector<EditorLink>& links,
+        Entity npc, std::unordered_set<std::string>& visitedSubTrees);
 
     /// @brief 指定されたピンIDに対応するノードIDを取得する
     /// @param nodes 

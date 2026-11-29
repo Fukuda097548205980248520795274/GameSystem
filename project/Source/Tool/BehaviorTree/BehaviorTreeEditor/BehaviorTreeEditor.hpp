@@ -10,12 +10,17 @@
 #include "BehaviorTreeFileManager/BehaviorTreeFileManager.hpp"
 #include "BehaviorTreeProjectManager/BehaviorTreeProjectManager.hpp"
 
+struct ImNodesEditorContext;
+
 class BehaviorTreeEditor
 {
 public:
 
     /// @brief コンストラクタ
     BehaviorTreeEditor();
+
+    /// @brief デストラクタ
+    ~BehaviorTreeEditor();
 
     /// @brief セレクタノードを追加する
     void AddPersistentSelectorNode();
@@ -87,6 +92,9 @@ private:
 
 
 private:
+
+    // ノードエディタのコンテキスト
+    ImNodesEditorContext* editorContext_ = nullptr;
 
     /// @brief 現在編集中のツリーのファイル名
     std::string currentFileName_;
@@ -186,7 +194,7 @@ private:
 
     /// @brief 保存されているビヘイビアツリーファイルの一覧を取得する
     /// @return 
-    std::vector<std::string> GetBehaviorTreeFileList();
+    std::vector<std::string> GetBehaviorTreeFileList() { return projectManager_.GetFileList(); }
 
 
 private:

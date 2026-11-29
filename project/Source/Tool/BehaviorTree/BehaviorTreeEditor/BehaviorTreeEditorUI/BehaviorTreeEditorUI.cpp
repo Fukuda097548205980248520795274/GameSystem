@@ -6,7 +6,7 @@ void BehaviorTreeEditor::DrawNodeTable()
 {
 #ifdef DEVELOPMENT
 
-    ImGui::Begin("Behavior Tree Editor");
+    ImGui::Begin("Behavior Tree Editor", nullptr, ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
     if (currentFileName_.empty())
@@ -53,23 +53,32 @@ void BehaviorTreeEditor::DrawNodeTable()
     ImGui::SameLine();
     if (ImGui::Button("等倍 (100%)")) { zoom_ = 1.0f; }
 
+
     // マウスホイール単体での拡縮操作
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
     {
         float wheel = ImGui::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
-            zoom_ += wheel * 0.05f; // スクロール感度の調整
+            zoom_ += wheel * 0.05f; // まだ速い場合は 0.02f〜0.03f に下げる
         }
     }
 
-    // ズーム率の限界値を制限
-    if (zoom_ < 0.4f) zoom_ = 0.4f;
-    if (zoom_ > 1.5f) zoom_ = 1.5f;
+    zoom_ = std::clamp(zoom_, 0.4f, 1.5f);
 
-    // ズーム率が変更された場合、全ノードに位置更新フラグを立てる
+    // ズーム率が変更された場合、画面中心がズレないようパン位置を補正する
     if (zoom_ != prevZoom_)
     {
+        float ratio = zoom_ / prevZoom_;
+        ImVec2 panning = ImNodes::EditorContextGetPanning();
+        ImVec2 viewCenter(ImGui::GetWindowSize().x * 0.5f, ImGui::GetWindowSize().y * 0.5f);
+
+        ImVec2 newPanning(
+            viewCenter.x - (viewCenter.x - panning.x) * ratio,
+            viewCenter.y - (viewCenter.y - panning.y) * ratio
+        );
+        ImNodes::EditorContextResetPanning(newPanning);
+
         for (auto& node : nodes_)
         {
             node.needSetPos = true;
@@ -132,20 +141,16 @@ void BehaviorTreeEditor::DrawNodeTable()
         }
 
         // Ctrl+ZでUndoを実行
-        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z))
+        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z) && history_->CanUndo())
         {
             history_->Undo(*this);
-
-            // 変更があったのでフラグを立てる
             isDirty_ = true;
         }
 
         // Ctrl+YでRedoを実行
-        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y))
+        if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y) && history_->CanRedo())
         {
             history_->Redo(*this);
-
-            // 変更があったのでフラグを立てる
             isDirty_ = true;
         }
 
@@ -170,27 +175,69 @@ void BehaviorTreeEditor::DrawNodeTable()
     }
 
 
-
-    // リンクの作成と削除の処理
+    // ピン変数
     int startPin, endPin;
 
-    // リンクが作成された場合
+    // ノード間のリンクが作成された場合
     if (ImNodes::IsLinkCreated(&startPin, &endPin))
     {
-        // ノード追加前の状態を履歴に保存する
-        history_->SaveHistory(nodes_, links_, currentId_);
+        int startNodeId = GetNodeIdFromPinId(startPin);
+        int endNodeId = GetNodeIdFromPinId(endPin);
 
-        // 新しいリンクを追加
-        EditorLink newLink;
-        newLink.id = GetNextId();
-        newLink.startPinId = startPin;
-        newLink.endPinId = endPin;
-        newLink.startNodeId = GetNodeIdFromPinId(startPin);
-        newLink.endNodeId = GetNodeIdFromPinId(endPin);
-        links_.push_back(newLink);
+        // 自己ループ・無効ノードを拒否
+        bool isValid = (startNodeId != -1 && endNodeId != -1 && startNodeId != endNodeId);
 
-        // 変更があったのでフラグを立てる
-        isDirty_ = true;
+        // 既に同じ子ノードへ親リンクがある場合は拒否（木構造を維持）
+        if (isValid)
+        {
+            for (const auto& link : links_)
+            {
+                if (link.endPinId == endPin)
+                {
+                    isValid = false;
+                    break;
+                }
+            }
+        }
+
+        // 循環参照チェック（endNodeId から startNodeId へ到達できるならループ）
+        if (isValid)
+        {
+            std::vector<int> stack = { endNodeId };
+            std::unordered_set<int> visited;
+            while (!stack.empty())
+            {
+                int curr = stack.back();
+                stack.pop_back();
+                if (curr == startNodeId) { isValid = false; break; }
+                if (!visited.insert(curr).second) continue;
+
+                // curr の子ノードをスタックに追加
+                for (const auto& link : links_)
+                {
+                    if (link.startNodeId == curr) stack.push_back(link.endNodeId);
+                }
+            }
+        }
+
+        // リンクが有効な場合のみ追加する
+        if (isValid)
+        {
+            // ノード追加前の状態を履歴に保存する
+            history_->SaveHistory(nodes_, links_, currentId_);
+
+            // 新しいリンクを作成して追加
+            EditorLink newLink;
+            newLink.id = GetNextId();
+            newLink.startPinId = startPin;
+            newLink.endPinId = endPin;
+            newLink.startNodeId = startNodeId;
+            newLink.endNodeId = endNodeId;
+            links_.push_back(newLink);
+
+            // 変更があったのでフラグを立てる
+            isDirty_ = true;
+        }
     }
 
 
@@ -329,8 +376,8 @@ void BehaviorTreeEditor::DrawPropertyWindow()
             ImGui::Separator();
 
             // ノード名の編集UI
-            HistorySaveIfChanged();
             ImGui::InputText("ノード名", node.name, sizeof(node.name));
+            HistorySaveIfChanged();
 
             // ノードの種類に応じて、パラメータ設定UIをここで描画する
             if (node.type == EditorNodeType::Condition)
@@ -789,6 +836,15 @@ void BehaviorTreeEditor::DrawNodeEditorCanvas()
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x * zoom_, style.FramePadding.y * zoom_));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x * zoom_, style.ItemSpacing.y * zoom_));
 
+    // 専用コンテキストが未作成なら作成
+    if (!editorContext_)
+    {
+        editorContext_ = ImNodes::EditorContextCreate();
+    }
+
+    // ビューア用コンテキストに切り替え
+    ImNodes::EditorContextSet(editorContext_);
+
     // ノードエディタの開始
     ImNodes::BeginNodeEditor();
 
@@ -849,7 +905,7 @@ void BehaviorTreeEditor::DrawNodeEditorCanvas()
         // セレクタノードとシーケンスノードの場合は、折りたたみ/展開のトグルボタンを描画する
         if (node.type == EditorNodeType::PersistentSelector || node.type == EditorNodeType::RestartingSelector ||
             node.type == EditorNodeType::PersistentSequence || node.type == EditorNodeType::RestartingSequence ||
-            node.type == EditorNodeType::UtilitySelector)
+            node.type == EditorNodeType::UtilitySelector || node.type == EditorNodeType::WeightedRandomSelector)
         {
             if (ImGui::ArrowButton(node.isCollapsed ? "+" : "-", node.isCollapsed ? ImGuiDir_Right : ImGuiDir_Down))
             {
@@ -893,16 +949,16 @@ void BehaviorTreeEditor::DrawNodeEditorCanvas()
         ImVec2 currentPos = ImNodes::GetNodeGridSpacePos(node.id);
         if (currentPos.x > -99999.0f && currentPos.y > -99999.0f)
         {
-            // 取得した座標をズーム倍率で割って、実際の保存座標に戻す
             float realX = currentPos.x / zoom_;
             float realY = currentPos.y / zoom_;
 
-            // ノードの位置が変更された場合は、変更フラグを立てる
-            if (node.pos.x != realX || node.pos.y != realY)
+            constexpr float kPosEpsilon = 0.01f;
+            if (std::fabs(node.pos.x - realX) > kPosEpsilon || std::fabs(node.pos.y - realY) > kPosEpsilon)
+            {
                 isDirty_ = true;
-
-            node.pos.x = realX;
-            node.pos.y = realY;
+                node.pos.x = realX;
+                node.pos.y = realY;
+            }
         }
     }
 
@@ -990,8 +1046,8 @@ void BehaviorTreeEditor::DrawNodeContent(EditorNode& node)
 {
     // 出力ピンの描画 閉じられていないセレクタノードとシーケンスノードのみ出力ピンを描画する
     if (!node.isCollapsed &&
-        (node.type == EditorNodeType::PersistentSelector || node.type == EditorNodeType::PersistentSequence ||
-            node.type == EditorNodeType::RestartingSelector || node.type == EditorNodeType::RestartingSequence ||
+        (node.type == EditorNodeType::PersistentSelector || node.type == EditorNodeType::RestartingSelector ||
+            node.type == EditorNodeType::PersistentSequence || node.type == EditorNodeType::RestartingSequence ||
             node.type == EditorNodeType::UtilitySelector || node.type == EditorNodeType::WeightedRandomSelector))
     {
         ImNodes::BeginOutputAttribute(node.outputPinId);
@@ -1002,38 +1058,37 @@ void BehaviorTreeEditor::DrawNodeContent(EditorNode& node)
         ImNodes::EndOutputAttribute();
     }
 
-    // ノードタイプ別の入力UI
+    // 文字列入力用のラムダ関数を定義
+    auto DrawStringInput = [this](const char* label, std::string& target)
+        {
+            char buf[128] = "";
+            strncpy_s(buf, sizeof(buf), target.c_str(), _TRUNCATE);
+            ImGui::SetNextItemWidth(150.0f * zoom_);
+            if (ImGui::InputText(label, buf, sizeof(buf)))
+            {
+                target = buf;
+                isDirty_ = true;
+            }
+            if (ImGui::IsItemActivated())
+            {
+                history_->SaveHistory(nodes_, links_, currentId_);
+            }
+        };
+
+    // ノードの種類に応じて、スクリプト関数名やサブツリーのファイル名を表示する
     if (node.type == EditorNodeType::Condition)
     {
-        char buf[128];
-        strncpy_s(buf, node.scriptMethodName.c_str(), sizeof(buf) - 1);
-        ImGui::SetNextItemWidth(150.0f);
-        if (ImGui::InputText("Condition Func", buf, sizeof(buf)))
-        {
-            node.scriptMethodName = buf;
-        }
+        DrawStringInput("Condition Func", node.scriptMethodName);
     }
     else if (node.type == EditorNodeType::Action)
     {
-        char buf[128];
-        strncpy_s(buf, node.scriptMethodName.c_str(), sizeof(buf) - 1);
-        ImGui::SetNextItemWidth(150.0f);
-        if (ImGui::InputText("Action Name", buf, sizeof(buf)))
-        {
-            node.scriptMethodName = buf;
-        }
+        DrawStringInput("Action Name", node.scriptMethodName);
     }
 
-    // 親が UtilitySelector の場合のみ評価関数名を表示（あるいは全ノードの共通欄として表示）
+    // Utilityセレクタノードの子ノードの評価関数名を表示
     if (IsChildOfUtilitySelector(node.id))
     {
-        char utilBuf[128];
-        strncpy_s(utilBuf, node.utilityMethodName.c_str(), sizeof(utilBuf) - 1);
-        ImGui::SetNextItemWidth(150.0f);
-        if (ImGui::InputText("Utility Func", utilBuf, sizeof(utilBuf)))
-        {
-            node.utilityMethodName = utilBuf;
-        }
+        DrawStringInput("Utility Func", node.utilityMethodName);
     }
 
     // サブツリーノードの場合はサブツリーのファイル名を表示
@@ -1128,8 +1183,8 @@ void BehaviorTreeEditor::DrawWeightedRandomSelectorNodeSettings(EditorNode& node
             ImGui::Text("▶ %s", childName.c_str());
 
             // スライダーの描画
-            HistorySaveIfChanged();
             ImGui::SliderFloat(("##WeightSlider_" + std::to_string(childId)).c_str(), &node.childWeightMap[childId], 0.0f, 1.0f, "%.2f");
+            HistorySaveIfChanged();
 
             // 少し隙間を空ける
             ImGui::Spacing();

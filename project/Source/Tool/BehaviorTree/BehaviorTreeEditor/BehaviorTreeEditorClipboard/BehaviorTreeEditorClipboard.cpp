@@ -7,6 +7,8 @@
 /// @param sourceLinks 
 void BehaviorTreeEditorClipboard::HandleCopy(const std::vector<EditorNode>& sourceNodes, const std::vector<EditorLink>& sourceLinks)
 {
+    if (ImGui::GetIO().WantTextInput) return;
+
     // Ctrl + C が押されたか判定
     if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C))
     {
@@ -95,6 +97,8 @@ void BehaviorTreeEditorClipboard::HandleCopy(const std::vector<EditorNode>& sour
 /// @param editor 
 void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
 {
+    if (ImGui::GetIO().WantTextInput) return;
+
     // Ctrl + V が押されたか判定
     if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
     {
@@ -107,7 +111,8 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
         ImNodes::ClearNodeSelection();
         ImNodes::ClearLinkSelection();
 
-        // コピー元のピンID -> 新しく生成したピンID の変換マップ
+        // 新しいノードとリンクのIDを生成するためのマップ
+        std::unordered_map<int, int> oldToNewNodeId;
         std::unordered_map<int, int> oldToNewPinId;
         std::vector<int> newlyAddedNodeIds;
 
@@ -126,14 +131,13 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
         // クリップボード内のノード情報をもとに、エディタのノードリストに新しいノードを追加する
         for (const auto& clipNode : clipboardNodes_)
         {
-            EditorNode newNode = clipNode; // 種類や設定値をそのままコピー
+            EditorNode newNode = clipNode;
 
-            // 新しいIDを発行
             newNode.id = editor.GetNextId();
             newNode.inputPinId = editor.GetNextId();
             newNode.outputPinId = editor.GetNextId();
 
-            // リンク復元のために新旧ピンIDの対応を記録
+            oldToNewNodeId[clipNode.id] = newNode.id; // ノードIDの対応を記録
             oldToNewPinId[clipNode.inputPinId] = newNode.inputPinId;
             oldToNewPinId[clipNode.outputPinId] = newNode.outputPinId;
 
@@ -147,6 +151,29 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
             // ノードの位置をマウス位置に合わせて設定
             ImVec2 targetScreenPos(mouseScreenPos.x + offsetX, mouseScreenPos.y + offsetY);
             ImNodes::SetNodeScreenSpacePos(newNode.id, targetScreenPos);
+        }
+
+        // WeightedRandomSelectorノードの子ノードの重みを更新する
+        for (int newId : newlyAddedNodeIds)
+        {
+            // 新しいノードの元のノードIDを取得
+            auto it = std::find_if(editor.nodes_.begin(), editor.nodes_.end(), [newId](const EditorNode& n) { return n.id == newId; });
+
+            // WeightedRandomSelectorノードの場合、子ノードのIDを新しいIDに置き換える
+            if (it != editor.nodes_.end() && it->type == EditorNodeType::WeightedRandomSelector)
+            {
+                std::unordered_map<int, float> updatedMap;
+                for (const auto& [oldChildId, weight] : it->childWeightMap)
+                {
+                    if (oldToNewNodeId.count(oldChildId))
+                    {
+                        updatedMap[oldToNewNodeId[oldChildId]] = weight;
+                    }
+                }
+
+                // 更新されたマップをノードにセット
+                it->childWeightMap = std::move(updatedMap);
+            }
         }
 
         // クリップボード内のリンク情報をもとに、エディタのリンクリストに新しいリンクを追加する
@@ -172,4 +199,7 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
             ImNodes::SelectNode(id);
         }
     }
+
+    // 変更があったのでフラグを立てる
+    editor.isDirty_ = true;
 }

@@ -20,10 +20,6 @@ public:
     /// @param methodName 
     void AddChildWithScriptUtility(std::unique_ptr<Node> child, const std::string& methodName);
 
-    /// @brief 所有者を設定する
-    /// @param owner 
-    void SetOwner(Entity owner) override { owner_ = owner; }
-
 
 private:
 
