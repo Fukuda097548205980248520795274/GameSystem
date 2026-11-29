@@ -1058,39 +1058,6 @@ void BehaviorTreeEditor::DrawNodeContent(EditorNode& node)
         ImNodes::EndOutputAttribute();
     }
 
-    // 文字列入力用のラムダ関数を定義
-    auto DrawStringInput = [this](const char* label, std::string& target)
-        {
-            char buf[128] = "";
-            strncpy_s(buf, sizeof(buf), target.c_str(), _TRUNCATE);
-            ImGui::SetNextItemWidth(150.0f * zoom_);
-            if (ImGui::InputText(label, buf, sizeof(buf)))
-            {
-                target = buf;
-                isDirty_ = true;
-            }
-            if (ImGui::IsItemActivated())
-            {
-                history_->SaveHistory(nodes_, links_, currentId_);
-            }
-        };
-
-    // ノードの種類に応じて、スクリプト関数名やサブツリーのファイル名を表示する
-    if (node.type == EditorNodeType::Condition)
-    {
-        DrawStringInput("Condition Func", node.scriptMethodName);
-    }
-    else if (node.type == EditorNodeType::Action)
-    {
-        DrawStringInput("Action Name", node.scriptMethodName);
-    }
-
-    // Utilityセレクタノードの子ノードの評価関数名を表示
-    if (IsChildOfUtilitySelector(node.id))
-    {
-        DrawStringInput("Utility Func", node.utilityMethodName);
-    }
-
     // サブツリーノードの場合はサブツリーのファイル名を表示
     if (node.type == EditorNodeType::SubTree)
     {
@@ -1111,6 +1078,9 @@ void BehaviorTreeEditor::DrawUtilitySelectorNodeSettings(EditorNode& node)
 {
     ImGui::Text("子ノードの評価関数設定 :");
     ImGui::Separator();
+
+    ImGui::SeparatorText("ユーティリティスクリプト設定");
+    ImGui::InputText("関数名", node.utilityMethodName.data(), node.utilityMethodName.size());
 
     bool hasChildren = false;
 
@@ -1201,14 +1171,16 @@ void BehaviorTreeEditor::DrawWeightedRandomSelectorNodeSettings(EditorNode& node
 /// @param node 
 void BehaviorTreeEditor::DrawConditionNodeSettings(EditorNode& node)
 {
-    
+    ImGui::SeparatorText("条件スクリプト設定");
+    ImGui::InputText("関数名", node.scriptMethodName.data(), node.scriptMethodName.size());
 }
 
 /// @brief アクションノードの設定UIを描画する
 /// @param node 
 void BehaviorTreeEditor::DrawActionNodeSettings(EditorNode& node)
 {
-    
+    ImGui::SeparatorText("アクションスクリプト設定");
+    ImGui::InputText("アクション名", node.scriptMethodName.data(), node.scriptMethodName.size());
 }
 
 /// @brief サブツリーノードの設定UIを描画する

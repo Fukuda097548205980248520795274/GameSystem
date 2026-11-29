@@ -225,5 +225,11 @@ private:
     /// @brief サブツリーノードの設定UIを描画する
     /// @param node 
     void DrawSubTreeNodeSettings(EditorNode& node);
+
+    /// @brief スクリプトドロップスロットを描画する
+    /// @param label 
+    /// @param targetScriptName 
+    /// @return 
+    bool DrawScriptDropSlot(const char* label, std::string& targetScriptName);
 };
 

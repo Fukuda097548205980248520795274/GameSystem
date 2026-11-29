@@ -59,6 +59,11 @@ namespace Detail
 		/// @return 
 		ScriptManager* GetScriptManager() const { return scriptManager_.get(); }
 
+        /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
+        /// @param entity 
+        /// @return 
+        asIScriptObject* GetBehaviorTreeScriptObject(Entity entity);
+
 
 	private:
 

@@ -1,6 +1,237 @@
 #include "../ECSEditor.hpp"
 #include "Engine.hpp"
 
+
+namespace
+{
+    /// @brief スクリプトのpublic変数をインスペクターへ露出する共通ヘルパー
+    template<typename TComp>
+    void DrawScriptPropertiesUI(Engine* engine, Detail::ScriptHandle handle, asIScriptObject* liveObj, TComp* storage, const char* idScope)
+    {
+        if (!engine || !handle.IsValid() || !storage) return;
+
+        auto scriptManager = engine->GetScriptSystem()->GetScriptManager();
+        if (!scriptManager) return;
+
+        // 未ロードのスクリプトはここで遅延ロードする（ドロップ直後でも変数を表示するため）
+        if (!scriptManager->EnsureLoaded(handle)) return;
+
+        auto scriptEngine = scriptManager->GetScriptEngine();
+        std::string moduleName = scriptManager->GetModuleName(handle);
+        std::string className = scriptManager->GetScriptClass(handle);
+        if (moduleName.empty() || className.empty()) return;
+
+        asIScriptModule* module = scriptEngine->GetModule(moduleName.c_str());
+        if (!module) return;
+
+        asITypeInfo* typeInfo = module->GetTypeInfoByName(className.c_str());
+        if (!typeInfo) return;
+
+        ImGui::PushID(idScope);
+
+        asIScriptObject* defaultObj = nullptr;
+        auto getDefaultObj = [&]() -> asIScriptObject*
+            {
+                if (defaultObj) return defaultObj;
+
+                std::string factoryDecl = className + "@ " + className + "()";
+                asIScriptFunction* factory = typeInfo->GetFactoryByDecl(factoryDecl.c_str());
+                if (!factory) return nullptr;
+
+                asIScriptContext* ctx = scriptEngine->CreateContext();
+                if (ctx)
+                {
+                    ctx->Prepare(factory);
+                    if (ctx->Execute() == asEXECUTION_FINISHED)
+                    {
+                        defaultObj = *(asIScriptObject**)ctx->GetAddressOfReturnValue();
+                        if (defaultObj) defaultObj->AddRef();
+                    }
+                    ctx->Release();
+                }
+                return defaultObj;
+            };
+
+        for (asUINT i = 0; i < typeInfo->GetPropertyCount(); i++)
+        {
+            const char* propName = nullptr;
+            int typeId = 0;
+            bool isPrivate = false;
+            bool isProtected = false;
+            typeInfo->GetProperty(i, &propName, &typeId, &isPrivate, &isProtected, nullptr, nullptr, nullptr);
+
+            // private / protected 変数はスキップ
+            if (isPrivate || isProtected) continue;
+
+            void* livePropAddr = liveObj ? liveObj->GetAddressOfProperty(i) : nullptr;
+
+            ImGui::Text("%s", propName);
+            ImGui::SameLine(100.0f);
+            ImGui::PushID(i);
+
+            // --- int ---
+            if (typeId == asTYPEID_INT32)
+            {
+                int val = 0;
+                if (livePropAddr) val = *(int*)livePropAddr;
+                else if (auto it = storage->savedIntProperties.find(propName); it != storage->savedIntProperties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(int*)obj->GetAddressOfProperty(i);
+                    storage->savedIntProperties[propName] = val;
+                }
+
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::DragInt("##val", &val))
+                {
+                    storage->savedIntProperties[propName] = val;
+                    if (livePropAddr) *(int*)livePropAddr = val;
+                }
+            }
+            // --- float ---
+            else if (typeId == asTYPEID_FLOAT)
+            {
+                float val = 0.0f;
+                if (livePropAddr) val = *(float*)livePropAddr;
+                else if (auto it = storage->savedFloatProperties.find(propName); it != storage->savedFloatProperties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(float*)obj->GetAddressOfProperty(i);
+                    storage->savedFloatProperties[propName] = val;
+                }
+
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::DragFloat("##val", &val, 0.1f))
+                {
+                    storage->savedFloatProperties[propName] = val;
+                    if (livePropAddr) *(float*)livePropAddr = val;
+                }
+            }
+            // --- bool ---
+            else if (typeId == asTYPEID_BOOL)
+            {
+                bool val = false;
+                if (livePropAddr) val = *(bool*)livePropAddr;
+                else if (auto it = storage->savedBoolProperties.find(propName); it != storage->savedBoolProperties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(bool*)obj->GetAddressOfProperty(i);
+                    storage->savedBoolProperties[propName] = val;
+                }
+
+                if (ImGui::Checkbox("##val", &val))
+                {
+                    storage->savedBoolProperties[propName] = val;
+                    if (livePropAddr) *(bool*)livePropAddr = val;
+                }
+            }
+            // --- Vector2 ---
+            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector2"))
+            {
+                Vector2 val{};
+                if (livePropAddr) val = *(Vector2*)livePropAddr;
+                else if (auto it = storage->savedVector2Properties.find(propName); it != storage->savedVector2Properties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(Vector2*)obj->GetAddressOfProperty(i);
+                    storage->savedVector2Properties[propName] = val;
+                }
+
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::DragFloat2("##val", &val.x, 0.1f))
+                {
+                    storage->savedVector2Properties[propName] = val;
+                    if (livePropAddr) *(Vector2*)livePropAddr = val;
+                }
+            }
+            // --- Vector3 ---
+            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector3"))
+            {
+                Vector3 val{};
+                if (livePropAddr) val = *(Vector3*)livePropAddr;
+                else if (auto it = storage->savedVector3Properties.find(propName); it != storage->savedVector3Properties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(Vector3*)obj->GetAddressOfProperty(i);
+                    storage->savedVector3Properties[propName] = val;
+                }
+
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::DragFloat3("##val", &val.x, 0.1f))
+                {
+                    storage->savedVector3Properties[propName] = val;
+                    if (livePropAddr) *(Vector3*)livePropAddr = val;
+                }
+            }
+            // --- string ---
+            else if (typeId == scriptEngine->GetTypeIdByDecl("string"))
+            {
+                std::string val = "";
+                if (livePropAddr) val = *(std::string*)livePropAddr;
+                else if (auto it = storage->savedStringProperties.find(propName); it != storage->savedStringProperties.end()) val = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    val = *(std::string*)obj->GetAddressOfProperty(i);
+                    storage->savedStringProperties[propName] = val;
+                }
+
+                char buffer[256];
+                strncpy_s(buffer, val.c_str(), sizeof(buffer) - 1);
+                buffer[sizeof(buffer) - 1] = '\0';
+
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::InputText("##val", buffer, sizeof(buffer)))
+                {
+                    std::string newVal(buffer);
+                    storage->savedStringProperties[propName] = newVal;
+                    if (livePropAddr) *(std::string*)livePropAddr = newVal;
+                }
+            }
+            // --- Entity ---
+            else if (typeId == scriptEngine->GetTypeIdByDecl("Entity"))
+            {
+                Entity currentEntity = kNullEntity;
+                if (livePropAddr) currentEntity = *(Entity*)livePropAddr;
+                else if (auto it = storage->savedEntityProperties.find(propName); it != storage->savedEntityProperties.end()) currentEntity = it->second;
+                else if (auto obj = getDefaultObj())
+                {
+                    currentEntity = *(Entity*)obj->GetAddressOfProperty(i);
+                    storage->savedEntityProperties[propName] = currentEntity;
+                }
+
+                std::string btnLabel = currentEntity != kNullEntity ? "Entity " + std::to_string(currentEntity) : "None (Entity)";
+                ImGui::Button(btnLabel.c_str(), ImVec2(-1, 0));
+
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_ID"))
+                    {
+                        Entity droppedEntity = *(const Entity*)payload->Data;
+                        storage->savedEntityProperties[propName] = droppedEntity;
+                        if (livePropAddr) *(Entity*)livePropAddr = droppedEntity;
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+            }
+            else
+            {
+                ImGui::TextDisabled("Unsupported Type");
+            }
+
+            ImGui::PopID();
+        }
+
+        if (defaultObj)
+        {
+            defaultObj->Release();
+            defaultObj = nullptr;
+        }
+
+        ImGui::PopID();
+    }
+}
+
+
 /// @brief インスペクターUIを描画する
 void Detail::ECSEditor::DrawInspector()
 {
@@ -53,7 +284,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             });
 
         // ScriptComponent
-        DrawComponent<ScriptComponent>(entity, "スクリプト", [this, engine](ScriptComponent* script)
+        DrawComponent<ScriptComponent>(entity, "スクリプト", [this, engine , entity](ScriptComponent* script)
             {
                 // スクリプトの割り当てUI（Unityのスクリプトスロット風）
                 ImGui::Text("スクリプト");
@@ -72,6 +303,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         {
                             if (auto scriptManager = engine->GetScriptSystem()->GetScriptManager())
                             {
+                                // スクリプトのハンドル、ファイルパス、モジュール名、クラス名を更新
                                 script->handle = droppedHandle;
                                 script->filePath = scriptManager->GetFilePath(droppedHandle);
                                 script->moduleName = scriptManager->GetModuleName(droppedHandle);
@@ -85,291 +317,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Separator();
 
                 // 変数の自動露出（UnityのPublic変数表示）
-                if (engine && !script->moduleName.empty() && !script->className.empty())
-                {
-                    auto scriptManager = engine->GetScriptSystem()->GetScriptManager();
-                    auto scriptEngine = scriptManager->GetScriptEngine();
-
-                    asIScriptModule* module = scriptEngine->GetModule(script->moduleName.c_str());
-                    if (module)
-                    {
-                        asITypeInfo* typeInfo = module->GetTypeInfoByName(script->className.c_str());
-                        if (typeInfo)
-                        {
-                            // 未登録プロパティの初期値を取得するための一時インスタンス（必要なときだけ1回生成）
-                            asIScriptObject* defaultObj = nullptr;
-                            auto getDefaultObj = [&]() -> asIScriptObject*
-                                {
-                                    if (defaultObj) return defaultObj;
-
-                                    // 引数なしのデフォルトファクトリ（コンストラクタ）を取得
-                                    std::string factoryDecl = script->className + "@ " + script->className + "()";
-                                    asIScriptFunction* factory = typeInfo->GetFactoryByDecl(factoryDecl.c_str());
-                                    if (!factory) return nullptr;
-
-                                    asIScriptContext* ctx = scriptEngine->CreateContext();
-                                    if (ctx)
-                                    {
-                                        ctx->Prepare(factory);
-                                        if (ctx->Execute() == asEXECUTION_FINISHED)
-                                        {
-                                            defaultObj = *(asIScriptObject**)ctx->GetAddressOfReturnValue();
-                                            if (defaultObj) defaultObj->AddRef();
-                                        }
-                                        ctx->Release();
-                                    }
-                                    return defaultObj;
-                                };
-
-                            for (asUINT i = 0; i < typeInfo->GetPropertyCount(); i++)
-                            {
-                                const char* propName;
-                                int typeId;
-                                bool isPrivate = false;
-                                typeInfo->GetProperty(i, &propName, &typeId, &isPrivate, nullptr, nullptr, nullptr, nullptr);
-
-                                // private変数はスキップ
-                                if (isPrivate) continue;
-
-                                // ゲーム実行中の場合は、メモリ上の実アドレスを取得して直接書き換える
-                                void* livePropAddr = script->scriptObject ? script->scriptObject->GetAddressOfProperty(i) : nullptr;
-
-                                // 変数名を表示
-                                ImGui::Text("%s", propName);
-                                ImGui::SameLine(100.0f);
-                                ImGui::PushID(i);
-
-                                // --- 整数型 (int) ---
-                                if (typeId == asTYPEID_INT32)
-                                {
-                                    int val = 0;
-                                    if (livePropAddr)
-                                    {
-                                        val = *(int*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedIntProperties.find(propName);
-                                        if (it != script->savedIntProperties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(int*)obj->GetAddressOfProperty(i);
-                                            script->savedIntProperties[propName] = val;
-                                        }
-                                    }
-
-                                    ImGui::SetNextItemWidth(-1);
-                                    if (ImGui::DragInt("##val", &val))
-                                    {
-                                        script->savedIntProperties[propName] = val;
-                                        if (livePropAddr) *(int*)livePropAddr = val;
-                                    }
-                                }
-                                // --- 浮動小数点型 (float) ---
-                                else if (typeId == asTYPEID_FLOAT)
-                                {
-                                    float val = 0.0f;
-                                    if (livePropAddr)
-                                    {
-                                        val = *(float*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedFloatProperties.find(propName);
-                                        if (it != script->savedFloatProperties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(float*)obj->GetAddressOfProperty(i);
-                                            script->savedFloatProperties[propName] = val;
-                                        }
-                                    }
-
-                                    ImGui::SetNextItemWidth(-1);
-                                    if (ImGui::DragFloat("##val", &val, 0.1f))
-                                    {
-                                        script->savedFloatProperties[propName] = val;
-                                        if (livePropAddr) *(float*)livePropAddr = val;
-                                    }
-                                }
-                                // --- 真偽値 (bool) ---
-                                else if (typeId == asTYPEID_BOOL)
-                                {
-                                    bool val = false;
-                                    if (livePropAddr)
-                                    {
-                                        val = *(bool*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedBoolProperties.find(propName);
-                                        if (it != script->savedBoolProperties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(bool*)obj->GetAddressOfProperty(i);
-                                            script->savedBoolProperties[propName] = val;
-                                        }
-                                    }
-
-                                    if (ImGui::Checkbox("##val", &val))
-                                    {
-                                        script->savedBoolProperties[propName] = val;
-                                        if (livePropAddr) *(bool*)livePropAddr = val;
-                                    }
-                                }
-                                // --- Vector2 ---
-                                else if (typeId == scriptEngine->GetTypeIdByDecl("Vector2"))
-                                {
-                                    Vector2 val{};
-                                    if (livePropAddr)
-                                    {
-                                        val = *(Vector2*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedVector2Properties.find(propName);
-                                        if (it != script->savedVector2Properties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(Vector2*)obj->GetAddressOfProperty(i);
-                                            script->savedVector2Properties[propName] = val;
-                                        }
-                                    }
-
-                                    ImGui::SetNextItemWidth(-1);
-                                    if (ImGui::DragFloat2("##val", &val.x, 0.1f))
-                                    {
-                                        script->savedVector2Properties[propName] = val;
-                                        if (livePropAddr) *(Vector2*)livePropAddr = val;
-                                    }
-                                }
-                                // --- Vector3 ---
-                                else if (typeId == scriptEngine->GetTypeIdByDecl("Vector3"))
-                                {
-                                    Vector3 val{};
-                                    if (livePropAddr)
-                                    {
-                                        val = *(Vector3*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedVector3Properties.find(propName);
-                                        if (it != script->savedVector3Properties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(Vector3*)obj->GetAddressOfProperty(i);
-                                            script->savedVector3Properties[propName] = val;
-                                        }
-                                    }
-
-                                    ImGui::SetNextItemWidth(-1);
-                                    if (ImGui::DragFloat3("##val", &val.x, 0.1f))
-                                    {
-                                        script->savedVector3Properties[propName] = val;
-                                        if (livePropAddr) *(Vector3*)livePropAddr = val;
-                                    }
-                                }
-                                // --- String ---
-                                else if (typeId == scriptEngine->GetTypeIdByDecl("string"))
-                                {
-                                    std::string val = "";
-                                    if (livePropAddr)
-                                    {
-                                        val = *(std::string*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedStringProperties.find(propName);
-                                        if (it != script->savedStringProperties.end())
-                                        {
-                                            val = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            val = *(std::string*)obj->GetAddressOfProperty(i);
-                                            script->savedStringProperties[propName] = val;
-                                        }
-                                    }
-
-                                    char buffer[256];
-                                    strncpy_s(buffer, val.c_str(), sizeof(buffer) - 1);
-                                    buffer[sizeof(buffer) - 1] = '\0';
-
-                                    ImGui::SetNextItemWidth(-1);
-                                    if (ImGui::InputText("##val", buffer, sizeof(buffer)))
-                                    {
-                                        std::string newVal(buffer);
-                                        script->savedStringProperties[propName] = newVal;
-                                        if (livePropAddr) *(std::string*)livePropAddr = newVal;
-                                    }
-                                }
-                                // --- Entity型 ---
-                                else if (typeId == scriptEngine->GetTypeIdByDecl("Entity"))
-                                {
-                                    Entity currentEntity = kNullEntity;
-                                    if (livePropAddr)
-                                    {
-                                        currentEntity = *(Entity*)livePropAddr;
-                                    }
-                                    else
-                                    {
-                                        auto it = script->savedEntityProperties.find(propName);
-                                        if (it != script->savedEntityProperties.end())
-                                        {
-                                            currentEntity = it->second;
-                                        }
-                                        else if (auto obj = getDefaultObj())
-                                        {
-                                            currentEntity = *(Entity*)obj->GetAddressOfProperty(i);
-                                            script->savedEntityProperties[propName] = currentEntity;
-                                        }
-                                    }
-
-                                    std::string btnLabel = currentEntity != kNullEntity ? "Entity " + std::to_string(currentEntity) : "None (Entity)";
-                                    ImGui::Button(btnLabel.c_str(), ImVec2(-1, 0));
-
-                                    if (ImGui::BeginDragDropTarget())
-                                    {
-                                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_ID"))
-                                        {
-                                            Entity droppedEntity = *(const Entity*)payload->Data;
-                                            script->savedEntityProperties[propName] = droppedEntity;
-                                            if (livePropAddr) *(Entity*)livePropAddr = droppedEntity;
-                                        }
-                                        ImGui::EndDragDropTarget();
-                                    }
-                                }
-                                else
-                                {
-                                    ImGui::TextDisabled("Unsupported Type");
-                                }
-
-                                ImGui::PopID();
-                            }
-
-                            // 一時インスタンスを生成していた場合は解放する
-                            if (defaultObj)
-                            {
-                                defaultObj->Release();
-                                defaultObj = nullptr;
-                            }
-                        }
-                    }
-                }
+                DrawScriptPropertiesUI(engine, script->handle, script->scriptObject, script, ("ScriptProps_" + std::to_string(entity)).c_str());
             });
 
 
@@ -822,6 +770,83 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Checkbox("一時停止", &worldTime->isPaused);
             });
 
+        // BehaviorTreeComponent
+        DrawComponent<BehaviorTreeComponent>(entity, "ビヘイビアツリー (AI)", [this, engine , entity](BehaviorTreeComponent* bt)
+            {
+                auto scriptManager = engine ? engine->GetScriptSystem()->GetScriptManager() : nullptr;
+
+                // 現在割り当てられているAIスクリプト名を取得
+                std::string scriptName = "None (AI Script)";
+                std::string filePath = "";
+                if (bt->aiScriptHandle.IsValid() && scriptManager)
+                {
+                    std::string className = scriptManager->GetScriptClass(bt->aiScriptHandle);
+                    scriptName = className.empty() ? "Unknown Script" : className;
+                    filePath = scriptManager->GetFilePath(bt->aiScriptHandle);
+                }
+
+                // AIスクリプト割り当てスロット
+                ImGui::Text("AIスクリプト");
+                ImGui::SameLine(100.0f);
+
+                // クリアボタン分の幅を残してスロットボタンを描画
+                float clearBtnWidth = 28.0f;
+                float spacing = ImGui::GetStyle().ItemSpacing.x;
+                ImGui::Button((scriptName + "##AIScriptSlot").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing, 0));
+
+                // ドラッグ＆ドロップ受け取り
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
+                    {
+                        IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
+                        Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
+
+                        if (engine)
+                        {
+                            if (auto scriptManager = engine->GetScriptSystem()->GetScriptManager())
+                            {
+                                bt->aiScriptHandle = droppedHandle;
+                                bt->filePath = scriptManager->GetFilePath(droppedHandle);
+                                bt->moduleName = scriptManager->GetModuleName(droppedHandle);
+                                bt->className = scriptManager->GetScriptClass(droppedHandle);
+                            }
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+
+                // 割り当て解除ボタン
+                ImGui::SameLine();
+                if (ImGui::Button("×##ClearAIScript", ImVec2(clearBtnWidth, 0)))
+                {
+                    bt->aiScriptHandle = Detail::ScriptHandle::Invalid();
+                    if (bt->aiScriptObject)
+                    {
+                        bt->aiScriptObject->Release();
+                        bt->aiScriptObject = nullptr;
+                    }
+
+                    // スクリプト関連の情報をクリア
+                    bt->filePath.clear();
+                    bt->moduleName.clear();
+                    bt->className.clear();
+                }
+
+                // パスとツリーの状態を表示（確認用）
+                if (!filePath.empty())
+                {
+                    ImGui::TextDisabled("パス: %s", filePath.c_str());
+                }
+                ImGui::Text("ツリー状態: %s", bt->behaviorTree ? "構築済み" : "未設定");
+
+
+                ImGui::Separator();
+
+                // AIスクリプトのパラメータUIを描画
+                DrawScriptPropertiesUI(engine, bt->aiScriptHandle, bt->aiScriptObject, bt, ("AIScriptProps_" + std::to_string(entity)).c_str());
+            });
+
         // HierarchyComponent
         DrawComponent<HierarchyComponent>(entity, "階層", [this, engine](HierarchyComponent* hierarchy)
             {
@@ -886,8 +911,11 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             if (!registry_->HasComponent<AudioComponent>(entity) && ImGui::MenuItem("オーディオ"))
                 registry_->AddComponent<AudioComponent>(entity, AudioComponent{});
 
-            if (!registry_->HasComponent<BlendComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
+            if (!registry_->HasComponent<WorldTimeComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
                 registry_->AddComponent<WorldTimeComponent>(entity, WorldTimeComponent{});
+
+            if (!registry_->HasComponent<BehaviorTreeComponent>(entity) && ImGui::MenuItem("ビヘイビアツリー (AI)"))
+                registry_->AddComponent<BehaviorTreeComponent>(entity, BehaviorTreeComponent{});
 
             ImGui::EndPopup();
         }

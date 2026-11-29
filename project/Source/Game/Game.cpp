@@ -18,8 +18,8 @@ void Game::Initialize()
 
     BehaviorTreeComponent btComp;
     auto registry = Engine::GetInstance()->GetRegistryECS();
-    btComp.behaviorTree = behaviorTreeEditor_->CreateTree("Test", registry->CreateEntity());
     btEntity_ = registry->CreateEntity();
+    btComp.behaviorTree = behaviorTreeEditor_->CreateTree("Test", btEntity_);
     registry->AddComponent(btEntity_, btComp);
 
 

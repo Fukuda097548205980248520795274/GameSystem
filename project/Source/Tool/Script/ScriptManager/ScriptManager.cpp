@@ -79,6 +79,7 @@ void Detail::ScriptManager::Shutdown()
 
             for (Entity entity : activeEntities)
             {
+                // ScriptComponentを持っている場合は、スクリプトオブジェクトを解放
                 if (registry->HasComponent<ScriptComponent>(entity))
                 {
                     auto scriptComp = registry->GetComponent<ScriptComponent>(entity);
@@ -90,6 +91,17 @@ void Detail::ScriptManager::Shutdown()
 
                     scriptComp->initFunc = nullptr;
                     scriptComp->updateFunc = nullptr;
+                }
+
+                // BehaviorTreeComponentを持っている場合は、AIスクリプトオブジェクトを解放
+                if (registry->HasComponent<BehaviorTreeComponent>(entity))
+                {
+                    auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+                    if (btComp->aiScriptObject)
+                    {
+                        btComp->aiScriptObject->Release();
+                        btComp->aiScriptObject = nullptr;
+                    }
                 }
             }
         }
@@ -396,6 +408,7 @@ void Detail::ScriptManager::Remove(ScriptHandle handle)
     {
         for (Entity entity : registry->GetActiveEntities())
         {
+            // ScriptComponentを持っている場合は、スクリプトオブジェクトを解放
             if (registry->HasComponent<ScriptComponent>(entity))
             {
                 auto scriptComp = registry->GetComponent<ScriptComponent>(entity);
@@ -410,6 +423,21 @@ void Detail::ScriptManager::Remove(ScriptHandle handle)
                     scriptComp->initFunc = nullptr;
                     scriptComp->updateFunc = nullptr;
                     scriptComp->handle = ScriptHandle::Invalid();
+                }
+            }
+
+            // BehaviorTreeComponentを持っている場合は、AIスクリプトのインスタンスを破棄する
+            if (registry->HasComponent<BehaviorTreeComponent>(entity))
+            {
+                auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+                if (btComp->aiScriptHandle == handle)
+                {
+                    if (btComp->aiScriptObject)
+                    {
+                        btComp->aiScriptObject->Release();
+                        btComp->aiScriptObject = nullptr;
+                    }
+                    btComp->aiScriptHandle = ScriptHandle::Invalid();
                 }
             }
         }
@@ -498,6 +526,7 @@ void Detail::ScriptManager::ReloadModifiedScripts()
                 auto activeEntities = registry->GetActiveEntities();
                 for (Entity entity : activeEntities)
                 {
+                    // ScriptComponentを持っている場合は、スクリプトオブジェクトを解放
                     if (registry->HasComponent<ScriptComponent>(entity))
                     {
                         auto scriptComp = registry->GetComponent<ScriptComponent>(entity);
@@ -510,6 +539,20 @@ void Detail::ScriptManager::ReloadModifiedScripts()
                             }
                             scriptComp->initFunc = nullptr;
                             scriptComp->updateFunc = nullptr;
+                        }
+                    }
+
+                    // BehaviorTreeComponentを持っている場合は、AIスクリプトオブジェクトを解放
+                    if (registry->HasComponent<BehaviorTreeComponent>(entity))
+                    {
+                        auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+                        if (btComp->aiScriptHandle.index == handle.index)
+                        {
+                            if (btComp->aiScriptObject)
+                            {
+                                btComp->aiScriptObject->Release();
+                                btComp->aiScriptObject = nullptr;
+                            }
                         }
                     }
                 }

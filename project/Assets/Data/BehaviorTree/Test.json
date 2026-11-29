@@ -8,9 +8,9 @@
             "start_node": 1
         },
         {
-            "end": 7,
-            "end_node": 6,
-            "id": 9,
+            "end": 11,
+            "end_node": 10,
+            "id": 12,
             "start": 3,
             "start_node": 1
         }
@@ -35,24 +35,24 @@
             "name": "",
             "output_pin": -1,
             "pos": [
-                151.0,
-                1.0
+                210.0,
+                0.0
             ],
-            "script_method_name": "",
+            "script_method_name": "Condition",
             "type": 6
         },
         {
-            "id": 6,
-            "input_pin": 7,
+            "id": 10,
+            "input_pin": 11,
             "is_collapsed": false,
             "name": "",
             "output_pin": -1,
             "pos": [
-                150.0,
-                120.0
+                200.5,
+                112.5
             ],
-            "sub_tree_file_name": "",
-            "type": 8
+            "script_method_name": "",
+            "type": 7
         }
     ]
 }

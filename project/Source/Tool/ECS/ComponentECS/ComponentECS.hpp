@@ -158,13 +158,16 @@ struct TagComponent
 template<>
 inline void ComponentArray<ScriptComponent>::PostCopyProcess()
 {
-	// バックアップ側は再生時のインスタンス情報を保持する必要がないため、単純にポインタ参照をクリアする
-	for (auto& scriptComp : dense_)
-	{
-		scriptComp.scriptObject = nullptr;
-		scriptComp.initFunc = nullptr;
-		scriptComp.updateFunc = nullptr;
-	}
+    for (auto& scriptComp : dense_)
+    {
+        if (scriptComp.scriptObject)
+        {
+            scriptComp.scriptObject->Release();
+            scriptComp.scriptObject = nullptr;
+        }
+        scriptComp.initFunc = nullptr;
+        scriptComp.updateFunc = nullptr;
+    }
 }
 
 
@@ -802,8 +805,105 @@ struct BehaviorTreeComponent
 
     /// @brief コンストラクタ
     /// @param tree 
-    BehaviorTreeComponent(std::shared_ptr<BehaviorTree> tree) : behaviorTree(std::move(tree)) {}
+    /// @param aiHandle 
+    BehaviorTreeComponent(std::shared_ptr<BehaviorTree> tree, Detail::ScriptHandle aiHandle = Detail::ScriptHandle::Invalid())
+        : behaviorTree(std::move(tree)), aiScriptHandle(aiHandle) {
+    }
+
+    /// @brief コンストラクタ
+    /// @param other 
+    BehaviorTreeComponent(const BehaviorTreeComponent& other)
+        : behaviorTree(other.behaviorTree),
+        aiScriptHandle(other.aiScriptHandle),
+        aiScriptObject(other.aiScriptObject),
+        filePath(other.filePath),
+        moduleName(other.moduleName),
+        className(other.className),
+        savedEntityProperties(other.savedEntityProperties),
+        savedIntProperties(other.savedIntProperties),
+        savedFloatProperties(other.savedFloatProperties),
+        savedBoolProperties(other.savedBoolProperties),
+        savedVector2Properties(other.savedVector2Properties),
+        savedVector3Properties(other.savedVector3Properties),
+        savedStringProperties(other.savedStringProperties)
+    {
+        if (aiScriptObject) aiScriptObject->AddRef();
+    }
+
+    /// @brief デストラクタ
+    ~BehaviorTreeComponent()
+    {
+        if (aiScriptObject)
+        {
+            aiScriptObject->Release();
+            aiScriptObject = nullptr;
+        }
+    }
+
+    /// @brief 代入演算子
+    /// @param other 
+    /// @return 
+    BehaviorTreeComponent& operator=(const BehaviorTreeComponent& other)
+    {
+        if (this == &other) return *this;
+        if (aiScriptObject) aiScriptObject->Release();
+
+        behaviorTree = other.behaviorTree;
+        aiScriptHandle = other.aiScriptHandle;
+        aiScriptObject = other.aiScriptObject;
+        filePath = other.filePath;
+        moduleName = other.moduleName;
+        className = other.className;
+        savedEntityProperties = other.savedEntityProperties;
+        savedIntProperties = other.savedIntProperties;
+        savedFloatProperties = other.savedFloatProperties;
+        savedBoolProperties = other.savedBoolProperties;
+        savedVector2Properties = other.savedVector2Properties;
+        savedVector3Properties = other.savedVector3Properties;
+        savedStringProperties = other.savedStringProperties;
+
+        if (aiScriptObject) aiScriptObject->AddRef();
+        return *this;
+    }
 
     /// @brief ビヘイビアツリー本体
     std::shared_ptr<BehaviorTree> behaviorTree = nullptr;
+
+    /// @brief AI専用スクリプトのハンドル
+    Detail::ScriptHandle aiScriptHandle = Detail::ScriptHandle::Invalid();
+
+    /// @brief AI専用スクリプトのインスタンス
+    asIScriptObject* aiScriptObject = nullptr;
+
+    // @brief スクリプトのファイルパス
+    std::string filePath;
+
+    // スクリプトのモジュール名
+    std::string moduleName;
+
+    // スクリプトのクラス名
+    std::string className;
+
+    // インスペクターから編集したpublic変数の保存領域
+    std::unordered_map<std::string, Entity> savedEntityProperties;
+    std::unordered_map<std::string, int> savedIntProperties;
+    std::unordered_map<std::string, float> savedFloatProperties;
+    std::unordered_map<std::string, bool> savedBoolProperties;
+    std::unordered_map<std::string, Vector2> savedVector2Properties;
+    std::unordered_map<std::string, Vector3> savedVector3Properties;
+    std::unordered_map<std::string, std::string> savedStringProperties;
 };
+
+/// @brief BehaviorTreeComponent用の特殊化
+template<>
+inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
+{
+    for (auto& btComp : dense_)
+    {
+        if (btComp.aiScriptObject)
+        {
+            btComp.aiScriptObject->Release();
+            btComp.aiScriptObject = nullptr;
+        }
+    }
+}
