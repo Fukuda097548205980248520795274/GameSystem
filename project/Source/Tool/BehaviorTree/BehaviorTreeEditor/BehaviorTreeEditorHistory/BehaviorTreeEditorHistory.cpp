@@ -8,16 +8,28 @@
 /// @param currentId 
 void BehaviorTreeEditorHistory::SaveHistory(const std::vector<EditorNode>& nodes, const std::vector<EditorLink>& links, int currentId)
 {
-    // 現在の状態をスナップショットとして保存
     EditorSnapshot snapshot;
     snapshot.nodes = nodes;
     snapshot.links = links;
     snapshot.currentId = currentId;
 
-    undoHistory_.push_back(snapshot);
-    redoHistory_.clear(); // 新しい操作が行われたらRedo履歴は破棄する
+    // 選択中のノード・リンクIDも保存する
+    if (int numNodes = ImNodes::NumSelectedNodes(); numNodes > 0)
+    {
+        snapshot.selectedNodes.resize(numNodes);
+        ImNodes::GetSelectedNodes(snapshot.selectedNodes.data());
+    }
+    if (int numLinks = ImNodes::NumSelectedLinks(); numLinks > 0)
+    {
+        snapshot.selectedLinks.resize(numLinks);
+        ImNodes::GetSelectedLinks(snapshot.selectedLinks.data());
+    }
 
-    // 履歴の最大数を50に制限する
+    // Undo履歴に保存し、Redo履歴はクリアする
+    undoHistory_.push_back(snapshot);
+    redoHistory_.clear();
+
+    // 履歴の最大数を超えた場合は古い履歴を削除する
     if (undoHistory_.size() > 50)
     {
         undoHistory_.erase(undoHistory_.begin());
@@ -50,7 +62,7 @@ void BehaviorTreeEditorHistory::Undo(BehaviorTreeEditor& editor)
         ImNodes::GetSelectedLinks(currentSelectedLinks.data());
     }
 
-    EditorSnapshot currentSnapshot = { editor.nodes_, editor.links_, editor.currentId_ };
+    EditorSnapshot currentSnapshot = { editor.nodes_, editor.links_, editor.currentId_, currentSelectedNodes, currentSelectedLinks };
     redoHistory_.push_back(currentSnapshot);
 
     // Undo履歴の最後尾から状態を復元
@@ -82,6 +94,9 @@ void BehaviorTreeEditorHistory::Undo(BehaviorTreeEditor& editor)
     {
         ImNodes::SelectLink(id);
     }
+
+    // 変更があったのでフラグを立てる
+    editor.isDirty_ = true;
 }
 
 /// @brief Redo（やり直す）を実行する
@@ -110,7 +125,7 @@ void BehaviorTreeEditorHistory::Redo(BehaviorTreeEditor& editor)
         ImNodes::GetSelectedLinks(currentSelectedLinks.data());
     }
 
-    EditorSnapshot currentSnapshot = { editor.nodes_, editor.links_, editor.currentId_ };
+    EditorSnapshot currentSnapshot = { editor.nodes_, editor.links_, editor.currentId_, currentSelectedNodes, currentSelectedLinks };
     undoHistory_.push_back(currentSnapshot);
 
     // Redo履歴の最後尾から状態を復元
@@ -141,6 +156,9 @@ void BehaviorTreeEditorHistory::Redo(BehaviorTreeEditor& editor)
     {
         ImNodes::SelectLink(id);
     }
+
+    // 変更があったのでフラグを立てる
+    editor.isDirty_ = true;
 }
 
 /// @brief 履歴をクリアする

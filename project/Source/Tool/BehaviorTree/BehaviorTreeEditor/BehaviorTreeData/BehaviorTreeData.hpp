@@ -20,20 +20,23 @@ enum class EditorNodeType
 // エディタ上のノードを表す構造体
 struct EditorNode
 {
-    int id; // ノードのID
-    EditorNodeType type; // ノードの種類
+    // ノードのID
+    int id = -1;
+
+    // ノードの種類
+    EditorNodeType type = EditorNodeType::Action;
 
     // 入力ピンのID（親とつなげる）
-    int inputPinId;
+    int inputPinId = -1;
 
     // 出力ピンのID（子とつなげる）
-    int outputPinId;
+    int outputPinId = -1;
 
     // サブツリーノードの場合のサブツリーファイル名
     char subTreeFileName[64] = "";
 
     // ノードの名前
-    char name[128];
+    char name[128] = "";
 
     // ノードの位置
     Vector2 pos;

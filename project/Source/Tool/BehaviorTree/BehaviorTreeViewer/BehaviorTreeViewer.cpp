@@ -21,8 +21,8 @@ void BehaviorTreeViewer::DrawUI()
     std::vector<Entity> activeEntities;
     std::vector<std::string> entityNames;
 
-    registry->ForEachEntityWithAny<BehaviorTreeComponent>(
-        [&](Entity entity, BehaviorTreeComponent* btComp)
+    // BehaviorTreeComponentを持つエンティティを列挙
+    registry->ForEachEntityWithAny<BehaviorTreeComponent>([&](Entity entity, BehaviorTreeComponent* btComp)
         {
             if (!btComp) return;
 

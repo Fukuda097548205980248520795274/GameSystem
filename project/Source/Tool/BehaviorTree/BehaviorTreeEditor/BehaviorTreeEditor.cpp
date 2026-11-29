@@ -288,30 +288,6 @@ int BehaviorTreeEditor::FindRootNodeId() const
     return nodes_.front().id;
 }
 
-/// @brief 保存されているビヘイビアツリーファイルの一覧を取得する
-/// @return 
-std::vector<std::string> BehaviorTreeEditor::GetBehaviorTreeFileList()
-{
-    std::vector<std::string> fileList;
-
-    // ビヘイビアツリーファイルが保存されているディレクトリのパス
-    std::string directoryPath = "./Assets/Parameter/BehaviorTree/";
-
-    // フォルダが存在しない場合は空のリストを返す
-    if (!std::filesystem::exists(directoryPath))
-        return fileList;
-
-    // ディレクトリ内のファイルを走査
-    for (const auto& entry : std::filesystem::directory_iterator(directoryPath))
-    {
-        // 拡張子が.jsonのファイルのみをリストに追加
-        if (entry.is_regular_file() && entry.path().extension() == ".json")
-            fileList.push_back(entry.path().stem().string());
-    }
-
-    return fileList;
-}
-
 /// @brief エディタ上のノードとリンクからビヘイビアツリーを生成する
 /// @param fileName 
 /// @return 
@@ -323,7 +299,7 @@ std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& 
     // ファイルからノードとリンクの情報を読み込む
     saver_.LoadTree(fileName, nodes, links);
 
-    // ノードIDとノードのマッピングを作成
+    // IDの最大値を見つけて、次に振るIDが被らないようにする
     for (const auto& n : nodes_)
     {
         if (n.id >= currentId_) currentId_ = n.id + 1;
@@ -331,7 +307,7 @@ std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& 
         if (n.outputPinId >= currentId_) currentId_ = n.outputPinId + 1;
     }
 
-    // リンクIDの最大値も確認
+    // リンクのIDの最大値も確認する
     for (const auto& l : links_)
     {
         if (l.id >= currentId_) currentId_ = l.id + 1;
@@ -415,55 +391,53 @@ void BehaviorTreeEditor::DeleteSelectedNodes()
     int numSelectedNodes = ImNodes::NumSelectedNodes();
     int numSelectedLinks = ImNodes::NumSelectedLinks();
 
-    // リンクの単体削除処理
+    if (numSelectedNodes == 0 && numSelectedLinks == 0) return;
+
+    // 履歴保存は1回だけ
+    history_->SaveHistory(nodes_, links_, currentId_);
+
+    // 選択されたリンクを削除する
     if (numSelectedLinks > 0)
     {
         std::vector<int> selectedLinkIds(numSelectedLinks);
         ImNodes::GetSelectedLinks(selectedLinkIds.data());
 
+        // 選択されたリンクを削除する
         links_.erase(std::remove_if(links_.begin(), links_.end(),
             [&selectedLinkIds](const EditorLink& link) {
                 return std::find(selectedLinkIds.begin(), selectedLinkIds.end(), link.id) != selectedLinkIds.end();
             }), links_.end());
+
+        ImNodes::ClearLinkSelection();
     }
 
-    // ノードの削除処理（子孫ノードも巻き込んで削除）
+    // 選択されたノードを削除する
     if (numSelectedNodes > 0)
     {
-        // 削除前の状態を履歴に保存
-        history_->SaveHistory(nodes_, links_, currentId_);
-
         std::vector<int> selectedNodeIds(numSelectedNodes);
         ImNodes::GetSelectedNodes(selectedNodeIds.data());
 
-        // 探索用のキューと、削除対象のノードIDを格納するセット
         std::vector<int> searchQueue = selectedNodeIds;
         std::unordered_set<int> nodesToDelete;
 
-        // コピー時と同様に子孫ノードを探索
+        // 選択されたノードとその子孫ノードを再帰的に削除対象として収集する
         while (!searchQueue.empty())
         {
             int currentId = searchQueue.back();
             searchQueue.pop_back();
-
-            // 既に削除対象に入っていればスキップ
             if (nodesToDelete.count(currentId) > 0) continue;
             nodesToDelete.insert(currentId);
 
-            // 現在のノードを取得
+            // 現在のノードの出力ピンに接続されているリンクを探し、そのリンクの終了ピンに接続されている子ノードを検索キューに追加する
             auto it = std::find_if(nodes_.begin(), nodes_.end(), [currentId](const EditorNode& n) { return n.id == currentId; });
             if (it != nodes_.end())
             {
                 int outPinId = it->outputPinId;
-
-                // リンクを辿って子ノードを探す
                 for (const auto& link : links_)
                 {
                     if (link.startPinId == outPinId)
                     {
-                        int childPinId = link.endPinId;
-                        auto childIt = std::find_if(nodes_.begin(), nodes_.end(), [childPinId](const EditorNode& n) { return n.inputPinId == childPinId; });
-
+                        auto childIt = std::find_if(nodes_.begin(), nodes_.end(), [&link](const EditorNode& n) { return n.inputPinId == link.endPinId; });
                         if (childIt != nodes_.end())
                         {
                             searchQueue.push_back(childIt->id);
@@ -473,7 +447,7 @@ void BehaviorTreeEditor::DeleteSelectedNodes()
             }
         }
 
-        // 削除対象のノードに関連するピンIDを収集
+        // 削除対象のノードの入力ピンと出力ピンを収集する
         std::unordered_set<int> pinsToDelete;
         for (int nodeId : nodesToDelete)
         {
@@ -481,30 +455,25 @@ void BehaviorTreeEditor::DeleteSelectedNodes()
             if (it != nodes_.end())
             {
                 pinsToDelete.insert(it->inputPinId);
-                pinsToDelete.insert(it->outputPinId);
+                if (it->outputPinId != -1) pinsToDelete.insert(it->outputPinId);
             }
         }
 
-        // 関連するリンクを削除
+        // ノードとリンクを削除する
         links_.erase(std::remove_if(links_.begin(), links_.end(),
             [&pinsToDelete](const EditorLink& link) {
-                // リンクの始点か終点のどちらかが削除対象のピンなら削除
                 return pinsToDelete.count(link.startPinId) > 0 || pinsToDelete.count(link.endPinId) > 0;
             }), links_.end());
 
-        // ノード本体を削除
+        // ノードを削除する
         nodes_.erase(std::remove_if(nodes_.begin(), nodes_.end(),
             [&nodesToDelete](const EditorNode& n) {
                 return nodesToDelete.count(n.id) > 0;
             }), nodes_.end());
 
-        // 選択状態をクリア
         ImNodes::ClearNodeSelection();
     }
 
-
-    // 変更があったのでフラグを立てる
-    history_->SaveHistory(nodes_, links_, currentId_);
     isDirty_ = true;
 }
 
@@ -570,29 +539,30 @@ void BehaviorTreeEditor::AutoArrangeNodes()
     const float kSpacingY = 120.0f;
     float currentY = 0.0f;
 
+    // 再帰的にノードを配置するためのセット
+    std::unordered_set<int> visited;
+
     // 再帰的にノードを配置するラムダ関数
     std::function<void(int, int)> arrangeNode = [&](int nodeId, int depthX)
         {
-            EditorNode* node = nodeMap[nodeId];
+            if (visited.count(nodeId) > 0) return;
+            visited.insert(nodeId);
 
-            // X座標は深さに応じて決定 
+            EditorNode* node = nodeMap[nodeId];
             node->pos.x = depthX * kSpacingX;
             node->pos.y = currentY;
-
-            // 座標を反映させるフラグ
             node->needSetPos = true;
 
-            // 子ノードの配置
             if (!childrenMap[nodeId].empty())
             {
-                // 1番目の子ノードは、親と同じY座標で配置
                 arrangeNode(childrenMap[nodeId][0], depthX + 1);
-
-                // 2番目以降の子ノードは、Y座標を1段ずつ下げて配置
                 for (size_t i = 1; i < childrenMap[nodeId].size(); ++i)
                 {
-                    currentY += kSpacingY;
-                    arrangeNode(childrenMap[nodeId][i], depthX + 1);
+                    if (visited.count(childrenMap[nodeId][i]) == 0)
+                    {
+                        currentY += kSpacingY;
+                        arrangeNode(childrenMap[nodeId][i], depthX + 1);
+                    }
                 }
             }
         };

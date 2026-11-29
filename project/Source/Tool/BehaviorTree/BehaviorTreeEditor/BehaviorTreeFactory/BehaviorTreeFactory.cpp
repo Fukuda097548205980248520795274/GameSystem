@@ -20,16 +20,20 @@
 std::unique_ptr<BehaviorTree> BehaviorTreeFactory::CreateTree(const std::vector<EditorNode>& editorNodes, const std::vector<EditorLink>& editorLinks,
     Entity npc, const std::string& name)
 {
-    // ルートノードを見つける
     const EditorNode* rootEditorNode = FindRootNode(editorNodes, editorLinks);
-
-    // ルートノードが見つからない場合は nullptr を返す
     if (!rootEditorNode) return nullptr;
 
-    // ルートノードから再帰的にランタイムノードを構築する
-    std::unique_ptr<Node> rootRuntimeNode = BuildNodeRecursive(*rootEditorNode, editorNodes, editorLinks, npc);
+    // ルートノードの名前を設定
+    std::unordered_set<std::string> visitedSubTrees;
+    visitedSubTrees.insert(name);
 
-    // ルートノードが構築できなかった場合は nullptr を返す
+    // ルートノードから再帰的にランタイムノードを構築する
+    std::unique_ptr<Node> rootRuntimeNode = BuildNodeRecursive(*rootEditorNode, editorNodes, editorLinks, npc, visitedSubTrees);
+
+    // ヌルチェックを追加
+    if (!rootRuntimeNode) return nullptr;
+
+    // ルートノードの名前を設定
     return std::make_unique<BehaviorTree>(std::move(rootRuntimeNode), name);
 }
 
@@ -64,20 +68,33 @@ const EditorNode* BehaviorTreeFactory::FindRootNode(const std::vector<EditorNode
 /// @param nodes 
 /// @param links 
 /// @return 
-std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& editorNode, const std::vector<EditorNode>& nodes, const std::vector<EditorLink>& links, Entity npc)
+std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& editorNode, const std::vector<EditorNode>& nodes, const std::vector<EditorLink>& links,
+    Entity npc, std::unordered_set<std::string>& visitedSubTrees)
 {
     // サブツリーノードの場合は、サブツリーのファイルを読み込んで再帰的にツリーを生成する
     if (editorNode.type == EditorNodeType::SubTree)
     {
-        // サブツリーのファイルを読み込んで再帰的にツリーを生成する
+        std::string subName = editorNode.subTreeFileName;
+        if (subName.empty() || visitedSubTrees.count(subName) > 0)
+        {
+            return nullptr; // 未設定または循環参照を防止
+        }
+
+        visitedSubTrees.insert(subName);
+
+        // サブツリーのファイルからノードとリンクを読み込む
         std::vector<EditorNode> subNodes;
         std::vector<EditorLink> subLinks;
-
         BehaviorTreeFileManager setting;
-        setting.LoadTree(editorNode.subTreeFileName, subNodes, subLinks);
+        setting.LoadTree(subName, subNodes, subLinks);
 
-        // ロードしたサブツリーのルートノードからツリーインスタンスを構築して返す
-        return BuildNodeRecursive(*FindRootNode(subNodes, subLinks), subNodes, subLinks, npc);
+        // サブツリーのルートノードを見つけて再帰的に構築する
+        const EditorNode* subRoot = FindRootNode(subNodes, subLinks);
+        std::unique_ptr<Node> result = subRoot ? BuildNodeRecursive(*subRoot, subNodes, subLinks, npc, visitedSubTrees) : nullptr;
+
+        // 別ブランチからの再利用を許可するため戻す
+        visitedSubTrees.erase(subName);
+        return result;
     }
 
 
@@ -113,10 +130,13 @@ std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& 
         for (int childId : childIds)
         {
             const EditorNode& childEditorNode = GetEditorNode(nodes, childId);
-            std::unique_ptr<Node> childRuntimeNode = BuildNodeRecursive(childEditorNode, nodes, links, npc);
+            std::unique_ptr<Node> childRuntimeNode = BuildNodeRecursive(childEditorNode, nodes, links, npc, visitedSubTrees);
 
-            // 生成した子ノードと評価関数をセットにして追加
-            utilitySelector->AddChildWithScriptUtility(std::move(childRuntimeNode), editorNode.utilityMethodName);
+            // 子ノードが生成できた場合のみ、UtilitySelectorNodeに追加する
+            if (childRuntimeNode)
+            {
+                utilitySelector->AddChildWithScriptUtility(std::move(childRuntimeNode), childEditorNode.utilityMethodName);
+            }
         }
 
         runtimeNode = std::move(utilitySelector);
@@ -135,17 +155,19 @@ std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& 
             const EditorNode& childEditorNode = GetEditorNode(nodes, childId);
 
             // 子ノードを再帰的に生成
-            std::unique_ptr<Node> childRuntimeNode = BuildNodeRecursive(childEditorNode, nodes, links, npc);
+            std::unique_ptr<Node> childRuntimeNode = BuildNodeRecursive(childEditorNode, nodes, links, npc, visitedSubTrees);
 
-            // 子ノードの重みを取得（デフォルトは1.0f）
-            float weight = 1.0f;
-            if (editorNode.childWeightMap.find(childId) != editorNode.childWeightMap.end())
+            // 子ノードが生成できた場合のみ、WeightedRandomSelectorNodeに追加する
+            if (childRuntimeNode) 
             {
-                weight = editorNode.childWeightMap.at(childId);
+                float weight = 1.0f;
+                auto it = editorNode.childWeightMap.find(childId);
+                if (it != editorNode.childWeightMap.end())
+                {
+                    weight = it->second;
+                }
+                weightedRandomSelector->AddChildWithWeight(std::move(childRuntimeNode), weight);
             }
-
-            // 生成した子ノードと重みをセットにして追加
-            weightedRandomSelector->AddChildWithWeight(std::move(childRuntimeNode), weight);
         }
 
         runtimeNode = std::move(weightedRandomSelector);
@@ -197,7 +219,7 @@ std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& 
             // 子ノードを再帰的に構築してコンポジットノードに追加する
             for (const auto* childNode : childEditorNodes)
             {
-                auto childRuntime = BuildNodeRecursive(*childNode, nodes, links, npc);
+                auto childRuntime = BuildNodeRecursive(*childNode, nodes, links, npc, visitedSubTrees);
                 if (childRuntime)
                     compositeNode->AddChild(std::move(childRuntime));
             }

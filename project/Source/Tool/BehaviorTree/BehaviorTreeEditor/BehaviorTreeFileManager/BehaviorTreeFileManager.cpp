@@ -26,12 +26,7 @@ void BehaviorTreeFileManager::SaveTree(const std::string& fileName, const std::v
 
         if (node.type == EditorNodeType::Condition || node.type == EditorNodeType::Action)
         {
-            n["script_method_name"] = (node.type == EditorNodeType::Condition) ? node.scriptMethodName : node.scriptMethodName;
-
-        }
-        else if (node.type == EditorNodeType::UtilitySelector)
-        {
-            n["utility_method_name"] = node.utilityMethodName;
+            n["script_method_name"] = node.scriptMethodName;
         }
         else if (node.type == EditorNodeType::WeightedRandomSelector)
         {
@@ -43,6 +38,12 @@ void BehaviorTreeFileManager::SaveTree(const std::string& fileName, const std::v
         else if (node.type == EditorNodeType::SubTree)
         {
             n["sub_tree_file_name"] = node.subTreeFileName;
+        }
+
+        // どのノードタイプでも UtilitySelector の子になり得るため、空でなければ保存する
+        if (!node.utilityMethodName.empty())
+        {
+            n["utility_method_name"] = node.utilityMethodName;
         }
 
         root["nodes"].push_back(n);
@@ -107,13 +108,13 @@ void BehaviorTreeFileManager::LoadTree(const std::string& fileName, std::vector<
             node.needSetPos = true; // 読み込んだノードは位置をImNodesに反映する必要があるのでフラグを立てる
 
             // ActionノードとConditionノードの場合はスクリプトメソッド名を読み込む
-            if (n.contains("scriptMethodName"))
+            if (n.contains("script_method_name"))
             {
-                node.scriptMethodName = n["scriptMethodName"].get<std::string>();
+                node.scriptMethodName = n["script_method_name"].get<std::string>();
             }
-            if (n.contains("utilityMethodName"))
+            if (n.contains("utility_method_name"))
             {
-                node.utilityMethodName = n["utilityMethodName"].get<std::string>();
+                node.utilityMethodName = n["utility_method_name"].get<std::string>();
             }
 
             // nodeの復元部分に追加

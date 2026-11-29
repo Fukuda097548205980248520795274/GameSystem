@@ -92,8 +92,6 @@ void ActionNode::Abort()
 /// @param zoom 
 void ActionNode::DrawCustomNodeUI(float zoom)
 {
-    ImGui::PushID(editorNodeId_ + 10000);
-
     ImGui::Text("Action: %s", actionName_.c_str());
     ImGui::Text("Breakpoints:");
 
@@ -102,8 +100,6 @@ void ActionNode::DrawCustomNodeUI(float zoom)
     ImGui::Checkbox("Update", &breakpoints_.onUpdate);
     ImGui::SameLine();
     ImGui::Checkbox("Exit", &breakpoints_.onExit);
-
-    ImGui::PopID();
 }
 
 #endif

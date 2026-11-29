@@ -186,7 +186,7 @@ private:
 
     /// @brief 保存されているビヘイビアツリーファイルの一覧を取得する
     /// @return 
-    std::vector<std::string> GetBehaviorTreeFileList();
+    std::vector<std::string> GetBehaviorTreeFileList() { return projectManager_.GetFileList(); }
 
 
 private:

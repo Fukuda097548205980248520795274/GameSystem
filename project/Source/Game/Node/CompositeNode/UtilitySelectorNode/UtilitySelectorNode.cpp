@@ -70,11 +70,15 @@ void UtilitySelectorNode::AddChildWithScriptUtility(std::unique_ptr<Node> child,
     // スクリプト呼び出しをラムダでラップして既存の仕組みに登録する
     AddChildWithUtility(std::move(child), [methodName](Entity owner) -> float
         {
+            if (methodName.empty()) return -1.0f;
+
             auto engine = Engine::GetInstance();
             if (!engine) return -1.0f;
 
-            // EngineからScriptSystemを取得してメソッドを実行
-            return engine->GetScriptSystem()->CallFloatMethod(owner, methodName);
+            auto* scriptSystem = engine->GetScriptSystem();
+            if (!scriptSystem) return -1.0f;
+
+            return scriptSystem->CallFloatMethod(owner, methodName);
         });
 }
 

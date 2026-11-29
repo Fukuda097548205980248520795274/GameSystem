@@ -12,8 +12,10 @@ Node::State ConditionNode::Exec()
     {
         if (!engine_) return State::Failure;
 
-        // Engine経由でScriptSystemのCallBoolMethodを呼び出す
-        bool result = engine_->GetScriptSystem()->CallBoolMethod(owner_, scriptMethodName_, false);
+        auto* scriptSystem = engine_->GetScriptSystem();
+        if (!scriptSystem) return State::Failure;
+
+        bool result = scriptSystem->CallBoolMethod(owner_, scriptMethodName_, false);
         return result ? State::Success : State::Failure;
     }
 
