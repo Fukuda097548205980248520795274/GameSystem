@@ -1,6 +1,8 @@
 #pragma once
 #include "Engine.hpp"
 
+#include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
+
 /// @brief ゲーム
 class Game
 {
@@ -20,12 +22,18 @@ public:
 	int32_t Run();
 
 
-protected:
+private:
 
 	/// @brief 初期化
 	void Initialize();
 
 	/// @brief 更新処理
 	void Update();
+
+
+private:
+
+    /// @brief ビヘイビアツリーエディタ
+    std::unique_ptr<BehaviorTreeEditor> behaviorTreeEditor_;
 };
 

@@ -65,6 +65,9 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
     // テクスチャストアを作成
     textureStore_ = std::make_unique<TextureStore>(core_->GetDevice(), heap_.get(), command_->GetCommandList());
 
+    // カメラシステムを作成
+    cameraSystem_ = std::make_unique<CameraSystem>();
+
 
     // SceneEditorを作成
     sceneEditor_ = std::make_unique<SceneEditor>();
@@ -96,9 +99,6 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
 
 	// マルチパスを作成
 	multiPass_ = std::make_unique<MultiPass>(core_->GetDevice(), heap_.get(), swapChain_.get(), command_->GetCommandList(), shaderCompiler_.get());
-
-	// カメラシステムを作成
-	cameraSystem_ = std::make_unique<CameraSystem>();
 
 	// ライトシステムを作成
 	lightSystem_ = std::make_unique<LightSystem>(core_->GetDevice(), command_->GetCommandList(), shaderCompiler_.get());

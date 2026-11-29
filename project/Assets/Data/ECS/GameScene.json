@@ -1,4 +1,5 @@
 {
+    "currentCamera": 2,
     "entities": [
         {
             "components": {
@@ -11,11 +12,11 @@
                         "playerCamera_": 2
                     },
                     "savedFloatProperties": {
-                        "moveSpeed_": 0.0
+                        "moveSpeed_": 1.0
                     },
                     "savedIntProperties": {
-                        "currentHp_": 0,
-                        "maxHp_": 0
+                        "currentHp_": 1,
+                        "maxHp_": 1
                     },
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
@@ -86,9 +87,9 @@
                         "playerEntity": 0
                     },
                     "savedFloatProperties": {
-                        "followSmoothness": 0.0,
-                        "maxPhi": 0.0,
-                        "minPhi": 0.0
+                        "followSmoothness": 10.0,
+                        "maxPhi": 1.2000000476837158,
+                        "minPhi": -0.4000000059604645
                     },
                     "savedIntProperties": {},
                     "savedStringProperties": {},
@@ -96,7 +97,7 @@
                     "savedVector3Properties": {
                         "targetOffset": [
                             0.0,
-                            0.0,
+                            1.5,
                             0.0
                         ]
                     }

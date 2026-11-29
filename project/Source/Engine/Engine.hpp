@@ -208,6 +208,10 @@ public:
 	/// @return 
 	Detail::RenderContext* GetRenderContext() { return renderContext_.get(); }
 
+    /// @brief カメラシステムを取得する
+    /// @return 
+    Detail::CameraSystem* GetCameraSystem() { return renderContext_->GetCameraSystem(); }
+
 	/// @brief PSOエディタを取得する
 	/// @return 
 	Detail::PSOEditor* GetPSOEditor() { return renderContext_->GetPSOEditor(); }
@@ -222,7 +226,7 @@ public:
 
 	/// @brief スクリプトシステムを取得する
 	/// @return 
-	Detail::ScriptSystem* GetScriptSystem() { return scriptSystem_.get(); }
+	Detail::ScriptSystem* GetScriptSystem() const { return scriptSystem_.get(); }
 
 	/// @brief テクスチャファイルがドロップされたときの処理
 	/// @param filePath 

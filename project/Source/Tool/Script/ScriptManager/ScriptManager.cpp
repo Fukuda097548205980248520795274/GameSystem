@@ -466,6 +466,11 @@ std::string Detail::ScriptManager::GetScriptClass(ScriptHandle handle) const
 /// @brief 変更されたスクリプトをリロードする
 void Detail::ScriptManager::ReloadModifiedScripts()
 {
+#ifdef DEVELOPMENT
+    // 新規作成されたスクリプトを検出してメタデータを登録する
+    ScanScriptDirectory();
+#endif
+
     auto engine = Engine::GetInstance();
     auto registry = engine->GetRegistryECS();
 

@@ -11,6 +11,7 @@
 #include "Vector/Vector3/Vector3.hpp"
 #include "Vector/Vector2/Vector2.hpp"
 #include "Vector/Vector4/Vector4.hpp"
+#include "BehaviorTree/BehaviorTree.hpp"
 #include "Store/ProceduralMeshStore/ProceduralMeshStore.hpp"
 #include "Script/ScriptManager/ScriptManager.hpp"
 #include "Store/SkeletonStore/SkeletonData.hpp"
@@ -791,4 +792,18 @@ struct WorldTimeComponent
     /// @brief 正規化された時刻（0.0f ～ 1.0f）を取得
     /// @return 
     float GetNormalizedTime() const { return currentHour / 24.0f; }
+};
+
+/// @brief ビヘイビアツリーコンポーネント
+struct BehaviorTreeComponent
+{
+    /// @brief コンストラクタ
+    BehaviorTreeComponent() = default;
+
+    /// @brief コンストラクタ
+    /// @param tree 
+    BehaviorTreeComponent(std::shared_ptr<BehaviorTree> tree) : behaviorTree(std::move(tree)) {}
+
+    /// @brief ビヘイビアツリー本体
+    std::shared_ptr<BehaviorTree> behaviorTree = nullptr;
 };

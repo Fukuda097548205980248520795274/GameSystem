@@ -13,13 +13,15 @@ Game::Game(int32_t screenWidth, int32_t screenHeight, const std::string& title)
 /// @brief 初期化
 void Game::Initialize()
 {
-
+    // ビヘイビアツリーエディタの生成
+    behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
 }
 
 /// @brief 更新処理
 void Game::Update()
 {
-
+    // ビヘイビアツリーエディタのUIを描画
+    behaviorTreeEditor_->DrawUI();
 }
 
 /// @brief 実行

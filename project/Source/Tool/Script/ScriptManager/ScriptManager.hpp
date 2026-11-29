@@ -94,6 +94,9 @@ namespace Detail
         /// @return 
         bool IsLoaded(ScriptHandle handle) const;
 
+        /// @brief フォルダを走査してスクリプトのメタデータのみを登録する
+        void ScanScriptDirectory();
+
 
 	private:
 
@@ -113,9 +116,6 @@ namespace Detail
         /// @brief 事前定義されたスクリプトファイルをエクスポートする
         /// @param outputPath 
         void ExportPredefinedFile(const std::string& outputPath);
-
-        /// @brief フォルダを走査してスクリプトのメタデータのみを登録する
-        void ScanScriptDirectory();
 
 
 	private:

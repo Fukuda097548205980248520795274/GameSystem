@@ -371,6 +371,78 @@
     <Filter Include="Source\Engine\ShaderCompiler">
       <UniqueIdentifier>{c6dc3cf3-3fb1-4b17-89d7-e6a9da5960d3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Game\Node">
+      <UniqueIdentifier>{95865160-58d8-4d27-bcc6-1b1e568bd145}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode">
+      <UniqueIdentifier>{a742a24a-ccb0-47e3-89a3-4fc7b3724810}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\PersistentSelectorNode">
+      <UniqueIdentifier>{5a1607bf-bd01-4420-97aa-8b6967c8c7a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\PersistentSequenceNode">
+      <UniqueIdentifier>{96e1bc67-db29-410d-bab3-9563f5a2e90d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\RestartingSelectorNode">
+      <UniqueIdentifier>{9346e0e3-c80f-4981-803a-a69852a5c1f1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\RestartingSequenceNode">
+      <UniqueIdentifier>{1a87de52-9413-449f-ae1e-fbf7c6dce9d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\UtilitySelectorNode">
+      <UniqueIdentifier>{353883e7-1774-4918-8bb7-fbc36be08a96}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode">
+      <UniqueIdentifier>{6971a90a-1cc2-46bb-9974-777e179003ef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\BehaviorTree">
+      <UniqueIdentifier>{aed5a130-5660-443d-9a7b-adb01835ed46}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree">
+      <UniqueIdentifier>{f426fbac-d88e-4436-8345-f6d3de99a151}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor">
+      <UniqueIdentifier>{7b9e4afa-f194-4d87-b1eb-3254220e986d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeViewer">
+      <UniqueIdentifier>{be429568-2c4a-4f3a-b642-9dc4e4142867}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeData">
+      <UniqueIdentifier>{88a7dca4-96fd-4825-895d-c7fab0e9352b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\ConditionNode">
+      <UniqueIdentifier>{f8d0ecea-2c69-4af9-a871-e557c757e0dc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\ActionNode">
+      <UniqueIdentifier>{059b0d1d-284c-4572-ad96-da4be377b732}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\NavMesh">
+      <UniqueIdentifier>{a14a10e7-aae8-4a43-bd74-e03e6e8781ed}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\NavMesh\NavMeshStore">
+      <UniqueIdentifier>{5a49cab7-ea4b-4a36-b6a2-88fbfc2743e1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\NavMesh\NavMeshSystem">
+      <UniqueIdentifier>{77bcf9a3-a83c-4c60-b6b1-11a6fd442041}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory">
+      <UniqueIdentifier>{f18ce418-1286-4d74-8f78-bf50418eeb7c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager">
+      <UniqueIdentifier>{456de1ba-7d02-4de7-a219-df5b1e99c2cc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager">
+      <UniqueIdentifier>{3aad6fad-f3ce-45dc-b7db-a5c98e26bdf5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory">
+      <UniqueIdentifier>{a7a1a05b-1787-4703-a536-96ecad5fec9e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard">
+      <UniqueIdentifier>{b7dc7c14-626c-4d1c-a39e-1c52e3e8f48f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI">
+      <UniqueIdentifier>{3ae8c888-5f93-4017-b9f5-90178f6ac095}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -648,6 +720,66 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\Script\ScriptRegisterAPI\ScriptRegisterAPI.cpp">
       <Filter>Source\Tool\Script\ScriptRegisterAPI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\Node.cpp">
+      <Filter>Source\Game\Node</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\CompositeNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\PersistentSelectorNode\PersistentSelectorNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\PersistentSelectorNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\PersistentSequenceNode\PersistentSequenceNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\PersistentSequenceNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\RestartingSelectorNode\RestartingSelectorNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\RestartingSelectorNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\RestartingSequenceNode\RestartingSequenceNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\RestartingSequenceNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\UtilitySelectorNode\UtilitySelectorNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\UtilitySelectorNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode\WeightedRandomSelectorNode.cpp">
+      <Filter>Source\Game\Node\CompositeNode\WeightedRandomSelectorNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\BehaviorTree\BehaviorTree.cpp">
+      <Filter>Source\Game\BehaviorTree</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditor.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeViewer</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\ConditionNode\ConditionNode.cpp">
+      <Filter>Source\Game\Node\ConditionNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Node\ActionNode\ActionNode.cpp">
+      <Filter>Source\Game\Node\ActionNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\NavMesh\NavMesh.cpp">
+      <Filter>Source\Game\NavMesh</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI\BehaviorTreeEditorUI.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -962,6 +1094,66 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\Script\ScriptRegisterAPI\ScriptRegisterAPI.hpp">
       <Filter>Source\Tool\Script\ScriptRegisterAPI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\Node.hpp">
+      <Filter>Source\Game\Node</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\CompositeNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\PersistentSelectorNode\PersistentSelectorNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\PersistentSelectorNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\PersistentSequenceNode\PersistentSequenceNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\PersistentSequenceNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\RestartingSelectorNode\RestartingSelectorNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\RestartingSelectorNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\RestartingSequenceNode\RestartingSequenceNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\RestartingSequenceNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\UtilitySelectorNode\UtilitySelectorNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\UtilitySelectorNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode\WeightedRandomSelectorNode.hpp">
+      <Filter>Source\Game\Node\CompositeNode\WeightedRandomSelectorNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\BehaviorTree\BehaviorTree.hpp">
+      <Filter>Source\Game\BehaviorTree</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditor.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeViewer</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeData\BehaviorTreeData.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeData</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\ConditionNode\ConditionNode.hpp">
+      <Filter>Source\Game\Node\ConditionNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Node\ActionNode\ActionNode.hpp">
+      <Filter>Source\Game\Node\ActionNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\NavMesh\NavMesh.hpp">
+      <Filter>Source\Game\NavMesh</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -20,6 +20,34 @@ namespace Detail
 		/// @param registry 
 		void Update(RegistryECS* registry);
 
+        /// @brief スクリプトのfloat型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param defaultValue 
+        /// @return 
+        float CallFloatMethod(Entity entity, const std::string& methodName, float defaultValue = -1.0f);
+
+        /// @brief スクリプトのbool型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param defaultValue 
+        /// @return 
+        bool CallBoolMethod(Entity entity, const std::string& methodName, bool defaultValue = false);
+
+        /// @brief スクリプトのvoid型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param isOptional 
+        /// @return 
+        bool CallVoidMethod(Entity entity, const std::string& methodName, bool isOptional = false);
+
+        /// @brief スクリプトのint型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param defaultValue 
+        /// @return 
+        int CallIntMethod(Entity entity, const std::string& methodName, int defaultValue = 1);
+
 		/// @brief スクリプトエンジンを登録する
 		/// @param moduleName 
 		/// @param scriptClass 

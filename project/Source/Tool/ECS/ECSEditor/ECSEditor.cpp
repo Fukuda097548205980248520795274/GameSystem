@@ -94,6 +94,12 @@ void Detail::ECSEditor::DrawPlayControls(SceneManager* sceneManager)
             engine->QueueRestoreRegistry(std::move(backupRegistry_));
             backupRegistry_ = nullptr;
             selectedEntity_ = kNullEntity;
+
+            // カメラを復元
+            if (auto cameraSystem = engine->GetCameraSystem())
+            {
+                cameraSystem->SetCurrentCamera(backupCameraEntity_);
+            }
         }
 
         // 編集モード：Playボタン（例えば少し緑がかった色にする）
@@ -105,6 +111,12 @@ void Detail::ECSEditor::DrawPlayControls(SceneManager* sceneManager)
         {
             // 現在の編集状態をバックアップ
             backupRegistry_ = registry_->Clone();
+
+            // 現在のカメラをバックアップ
+            if (auto cameraSystem = engine->GetCameraSystem())
+            {
+                backupCameraEntity_ = cameraSystem->GetCurrentCamera();
+            }
 
             // 再生モードへ移行
             engine->SetPlayState(PlayState::Playing);
@@ -132,6 +144,12 @@ void Detail::ECSEditor::DrawPlayControls(SceneManager* sceneManager)
 
                 // 選択状態をリセット
                 selectedEntity_ = kNullEntity;
+
+                // カメラを復元
+                if (auto cameraSystem = engine->GetCameraSystem())
+                {
+                    cameraSystem->SetCurrentCamera(backupCameraEntity_);
+                }
             }
         }
 
@@ -162,6 +180,50 @@ void Detail::ECSEditor::DrawPlayControls(SceneManager* sceneManager)
             {
                 engine->Log(LogLevel::Warning, "保存するシーンが選択されていません。");
             }
+        }
+    }
+
+
+    // カメラ選択コンボボックス
+    if (auto cameraSystem = engine->GetCameraSystem())
+    {
+        ImGui::SameLine();
+        ImGui::Spacing();
+        ImGui::SameLine();
+
+        Entity currentCam = cameraSystem->GetCurrentCamera();
+        std::string previewLabel = (currentCam != kNullEntity && registry_->HasComponent<CameraComponent>(currentCam)) ? GetEntityDisplayName(currentCam) : "なし (None)";
+
+        ImGui::Text("カメラ:");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(220.0f);
+
+        if (ImGui::BeginCombo("##ActiveCamera", previewLabel.c_str()))
+        {
+            // 「なし」の選択肢
+            bool isNoneSelected = (currentCam == kNullEntity);
+            if (ImGui::Selectable("なし (None)", isNoneSelected))
+            {
+                cameraSystem->SetCurrentCamera(kNullEntity);
+            }
+            if (isNoneSelected) ImGui::SetItemDefaultFocus();
+
+            // CameraComponent を持つ全エンティティを列挙
+            const auto& cameraEntities = registry_->GetComponentArray<CameraComponent>()->GetEntities();
+            for (Entity camEntity : cameraEntities)
+            {
+                bool isSelected = (currentCam == camEntity);
+                std::string label = GetEntityDisplayName(camEntity) + "##cam_" + std::to_string(camEntity);
+
+                if (ImGui::Selectable(label.c_str(), isSelected))
+                {
+                    cameraSystem->SetCurrentCamera(camEntity);
+                }
+
+                if (isSelected) ImGui::SetItemDefaultFocus();
+            }
+
+            ImGui::EndCombo();
         }
     }
 

@@ -17,6 +17,22 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
     nlohmann::json rootJson;
     rootJson["entities"] = nlohmann::json::array();
 
+    // カメラの記録（有効なカメラコンポーネントを持つエンティティのみ記録）
+    Entity currentCamera = kNullEntity;
+    if (auto engine = Engine::GetInstance())
+    {
+        if (auto cameraSystem = engine->GetCameraSystem())
+        {
+            Entity cam = cameraSystem->GetCurrentCamera();
+            // 有効なカメラコンポーネントを持つエンティティのみ記録
+            if (cam != kNullEntity && registry->HasComponent<CameraComponent>(cam))
+            {
+                currentCamera = cam;
+            }
+        }
+    }
+    rootJson["currentCamera"] = currentCamera;
+
     // 有効なすべてのエンティティをシリアライズ
     const auto& activeEntities = registry->GetActiveEntities();
     for (Entity entity : activeEntities)
@@ -671,6 +687,21 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 
             registry->AddComponent<JointHierarchyComponent>(newId, comp);
         }
+    }
+
+    // カメラの復元
+    if (engine && engine->GetCameraSystem())
+    {
+        Entity restoredCamera = kNullEntity;
+        if (rootJson.contains("currentCamera"))
+        {
+            Entity oldCameraId = rootJson["currentCamera"].get<Entity>();
+            if (oldCameraId != kNullEntity && idMap.find(oldCameraId) != idMap.end())
+            {
+                restoredCamera = idMap[oldCameraId];
+            }
+        }
+        engine->GetCameraSystem()->SetCurrentCamera(restoredCamera);
     }
 
     return true;

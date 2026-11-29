@@ -110,11 +110,18 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 asITypeInfo* objType = scriptComp->scriptObject->GetObjectType();
                 for (asUINT i = 0; i < objType->GetPropertyCount(); i++)
                 {
-                    const char* propName;
-                    int typeId;
-                    objType->GetProperty(i, &propName, &typeId, nullptr, nullptr, nullptr, nullptr, nullptr);
-                    void* propAddr = scriptComp->scriptObject->GetAddressOfProperty(i);
+                    const char* propName = nullptr;
+                    int typeId = 0;
+                    bool isPrivate = false;
+                    bool isProtected = false;
 
+                    // 第4引数で isPrivate、第5引数で isProtected を取得する
+                    objType->GetProperty(i, &propName, &typeId, &isPrivate, &isProtected, nullptr, nullptr, nullptr);
+
+                    // private / protected な変数は外部から上書きしない
+                    if (isPrivate || isProtected) continue;
+
+                    void* propAddr = scriptComp->scriptObject->GetAddressOfProperty(i);
                     if (!propAddr) continue;
 
                     if (typeId == asTYPEID_INT32 && scriptComp->savedIntProperties.count(propName))
@@ -240,6 +247,221 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
             }
         }
     }
+}
+
+/// @brief スクリプトのfloat型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param defaultValue 
+/// @return 
+float Detail::ScriptSystem::CallFloatMethod(Entity entity, const std::string& methodName, float defaultValue)
+{
+    // エンティティからスクリプトオブジェクトを取得
+    asIScriptObject* scriptObj = scriptManager_->GetScriptFromEntity(entity);
+    if (!scriptObj) return defaultValue;
+
+    // 実行時に型情報からメソッドを検索（ホットリロード時のダングリングポインタ防止）
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return defaultValue;
+
+    std::string decl = "float " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "Utilityメソッドが見つかりません: " + decl);
+        return defaultValue;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    float result = defaultValue;
+    int r = ctx->Execute();
+    if (r == asEXECUTION_FINISHED)
+    {
+        result = ctx->GetReturnFloat();
+    }
+    else
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "Utilityメソッド実行時にエラーが発生しました: " + methodName);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    return result;
+}
+
+/// @brief スクリプトのbool型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param defaultValue 
+/// @return 
+bool Detail::ScriptSystem::CallBoolMethod(Entity entity, const std::string& methodName, bool defaultValue)
+{
+    // エンティティからスクリプトオブジェクトを取得
+    asIScriptObject* scriptObj = scriptManager_->GetScriptFromEntity(entity);
+    if (!scriptObj) return defaultValue;
+
+    // 実行時に型情報からメソッドを検索（ホットリロード時のダングリングポインタ防止）
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return defaultValue;
+
+    std::string decl = "bool " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "Conditionメソッドが見つかりません: " + decl);
+        return defaultValue;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    bool result = defaultValue;
+    int r = ctx->Execute();
+    if (r == asEXECUTION_FINISHED)
+    {
+        result = (ctx->GetReturnByte() != 0);
+    }
+    else
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "Conditionメソッド実行時にエラーが発生しました: " + methodName);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    return result;
+}
+
+/// @brief スクリプトのvoid型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param isOptional 
+/// @return 
+bool Detail::ScriptSystem::CallVoidMethod(Entity entity, const std::string& methodName, bool isOptional)
+{
+    asIScriptObject* scriptObj = scriptManager_->GetScriptFromEntity(entity);
+    if (!scriptObj) return false;
+
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return false;
+
+    std::string decl = "void " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        if (!isOptional)
+        {
+            Engine::GetInstance()->Log(LogLevel::Warning, "メソッドが見つかりません: " + decl);
+        }
+        return false;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int r = ctx->Execute();
+    bool succeeded = (r == asEXECUTION_FINISHED);
+    if (!succeeded)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "メソッド実行時にエラーが発生しました: " + methodName);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    return succeeded;
+}
+
+/// @brief スクリプトのint型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param defaultValue 
+/// @return 
+int Detail::ScriptSystem::CallIntMethod(Entity entity, const std::string& methodName, int defaultValue)
+{
+    asIScriptObject* scriptObj = scriptManager_->GetScriptFromEntity(entity);
+    if (!scriptObj) return defaultValue;
+
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return defaultValue;
+
+    std::string decl = "int " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "Actionメソッドが見つかりません: " + decl);
+        return defaultValue;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int result = defaultValue;
+    int r = ctx->Execute();
+    if (r == asEXECUTION_FINISHED)
+    {
+        result = static_cast<int>(ctx->GetReturnDWord());
+    }
+    else
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "Actionメソッド実行時にエラーが発生しました: " + methodName);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    return result;
 }
 
 /// @brief デバッグ用コールバック

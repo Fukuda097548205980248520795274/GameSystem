@@ -313,6 +313,18 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Game\BehaviorTree\BehaviorTree.cpp" />
+    <ClCompile Include="Source\Game\NavMesh\NavMesh.cpp" />
+    <ClCompile Include="Source\Game\Node\ActionNode\ActionNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\CompositeNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\PersistentSelectorNode\PersistentSelectorNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\PersistentSequenceNode\PersistentSequenceNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\RestartingSelectorNode\RestartingSelectorNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\RestartingSequenceNode\RestartingSequenceNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\UtilitySelectorNode\UtilitySelectorNode.cpp" />
+    <ClCompile Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode\WeightedRandomSelectorNode.cpp" />
+    <ClCompile Include="Source\Game\Node\ConditionNode\ConditionNode.cpp" />
+    <ClCompile Include="Source\Game\Node\Node.cpp" />
     <ClCompile Include="Source\Math\Func\MathFunc.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -321,6 +333,14 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditor.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI\BehaviorTreeEditorUI.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.cpp" />
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -528,6 +548,16 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Game\NavMesh\NavMesh.hpp" />
+    <ClInclude Include="Source\Game\Node\ActionNode\ActionNode.hpp" />
+    <ClInclude Include="Source\Game\Node\ConditionNode\ConditionNode.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeData\BehaviorTreeData.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.hpp" />
     <ClInclude Include="Source\Engine\Audio\AudioStore\AudioData.hpp" />
     <ClInclude Include="Source\Engine\Audio\AudioSystem\AudioSystem.hpp" />
     <ClInclude Include="Source\Engine\DXDebug\DXDebug.hpp" />
@@ -575,8 +605,18 @@
     <ClInclude Include="Source\Engine\Store\SkinClusterStore\SkinClusterStore.hpp" />
     <ClInclude Include="Source\Engine\Store\SkinningInstanceStore\SkinningInstanceStore.hpp" />
     <ClInclude Include="Source\Engine\Store\TextureStore\TextureData.hpp" />
+    <ClInclude Include="Source\Game\BehaviorTree\BehaviorTree.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\CompositeNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\PersistentSelectorNode\PersistentSelectorNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\PersistentSequenceNode\PersistentSequenceNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\RestartingSelectorNode\RestartingSelectorNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\RestartingSequenceNode\RestartingSequenceNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\UtilitySelectorNode\UtilitySelectorNode.hpp" />
+    <ClInclude Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode\WeightedRandomSelectorNode.hpp" />
+    <ClInclude Include="Source\Game\Node\Node.hpp" />
     <ClInclude Include="Source\Math\Func\MathFunc.hpp" />
     <ClInclude Include="Source\Tool\AssetsWindow\AssetsWindow.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditor.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\ComponentECS.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\DataForGPU\DataForGPU.hpp" />
     <ClInclude Include="Source\Tool\ECS\ECSEditor\ECSEditor.hpp" />

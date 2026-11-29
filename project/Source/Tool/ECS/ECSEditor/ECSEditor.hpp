@@ -121,5 +121,8 @@ namespace Detail
 
 		// アセットウィンドウ
 		std::unique_ptr<AssetsWindow> assetsWindow_ = nullptr;
+
+        // @brief バックアップ用のカメラエンティティ
+        Entity backupCameraEntity_ = kNullEntity;
 	};
 }

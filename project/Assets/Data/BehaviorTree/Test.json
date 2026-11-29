@@ -1,0 +1,58 @@
+{
+    "links": [
+        {
+            "end": 5,
+            "end_node": 4,
+            "id": 8,
+            "start": 3,
+            "start_node": 1
+        },
+        {
+            "end": 7,
+            "end_node": 6,
+            "id": 9,
+            "start": 3,
+            "start_node": 1
+        }
+    ],
+    "nodes": [
+        {
+            "id": 1,
+            "input_pin": 2,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": 3,
+            "pos": [
+                112.49999237060547,
+                123.4999771118164
+            ],
+            "type": 0
+        },
+        {
+            "id": 4,
+            "input_pin": 5,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": -1,
+            "pos": [
+                371.8749694824219,
+                93.12499237060547
+            ],
+            "script_method_name": "",
+            "type": 6
+        },
+        {
+            "id": 6,
+            "input_pin": 7,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": -1,
+            "pos": [
+                379.3749694824219,
+                226.87498474121094
+            ],
+            "sub_tree_file_name": "",
+            "type": 8
+        }
+    ]
+}
