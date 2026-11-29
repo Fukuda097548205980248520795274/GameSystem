@@ -6,7 +6,7 @@ void BehaviorTreeEditor::DrawNodeTable()
 {
 #ifdef DEVELOPMENT
 
-    ImGui::Begin("Behavior Tree Editor");
+    ImGui::Begin("Behavior Tree Editor", nullptr, ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
     if (currentFileName_.empty())
@@ -53,23 +53,32 @@ void BehaviorTreeEditor::DrawNodeTable()
     ImGui::SameLine();
     if (ImGui::Button("等倍 (100%)")) { zoom_ = 1.0f; }
 
+
     // マウスホイール単体での拡縮操作
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
     {
         float wheel = ImGui::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
-            zoom_ += wheel * 0.05f; // スクロール感度の調整
+            zoom_ += wheel * 0.05f; // まだ速い場合は 0.02f〜0.03f に下げる
         }
     }
 
-    // ズーム率の限界値を制限
-    if (zoom_ < 0.4f) zoom_ = 0.4f;
-    if (zoom_ > 1.5f) zoom_ = 1.5f;
+    zoom_ = std::clamp(zoom_, 0.4f, 1.5f);
 
-    // ズーム率が変更された場合、全ノードに位置更新フラグを立てる
+    // ズーム率が変更された場合、画面中心がズレないようパン位置を補正する
     if (zoom_ != prevZoom_)
     {
+        float ratio = zoom_ / prevZoom_;
+        ImVec2 panning = ImNodes::EditorContextGetPanning();
+        ImVec2 viewCenter(ImGui::GetWindowSize().x * 0.5f, ImGui::GetWindowSize().y * 0.5f);
+
+        ImVec2 newPanning(
+            viewCenter.x - (viewCenter.x - panning.x) * ratio,
+            viewCenter.y - (viewCenter.y - panning.y) * ratio
+        );
+        ImNodes::EditorContextResetPanning(newPanning);
+
         for (auto& node : nodes_)
         {
             node.needSetPos = true;
@@ -826,6 +835,15 @@ void BehaviorTreeEditor::DrawNodeEditorCanvas()
     ImGuiStyle& style = ImGui::GetStyle();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x * zoom_, style.FramePadding.y * zoom_));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x * zoom_, style.ItemSpacing.y * zoom_));
+
+    // 専用コンテキストが未作成なら作成
+    if (!editorContext_)
+    {
+        editorContext_ = ImNodes::EditorContextCreate();
+    }
+
+    // ビューア用コンテキストに切り替え
+    ImNodes::EditorContextSet(editorContext_);
 
     // ノードエディタの開始
     ImNodes::BeginNodeEditor();

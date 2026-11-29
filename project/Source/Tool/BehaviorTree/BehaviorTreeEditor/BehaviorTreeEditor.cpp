@@ -10,6 +10,16 @@ BehaviorTreeEditor::BehaviorTreeEditor()
     clipboard_ = std::make_unique<BehaviorTreeEditorClipboard>();
 }
 
+/// @brief デストラクタ
+BehaviorTreeEditor::~BehaviorTreeEditor()
+{
+    if (editorContext_)
+    {
+        ImNodes::EditorContextFree(editorContext_);
+        editorContext_ = nullptr;
+    }
+}
+
 /// @brief セレクタノードを追加する
 void BehaviorTreeEditor::AddPersistentSelectorNode()
 {
@@ -293,25 +303,14 @@ int BehaviorTreeEditor::FindRootNodeId() const
 /// @return 
 std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& fileName, Entity npc)
 {
+    // エンティティが無効な場合はnullptrを返す
+    if (npc == kNullEntity) return nullptr;
+
     std::vector<EditorNode> nodes;
     std::vector<EditorLink> links;
 
     // ファイルからノードとリンクの情報を読み込む
     saver_.LoadTree(fileName, nodes, links);
-
-    // IDの最大値を見つけて、次に振るIDが被らないようにする
-    for (const auto& n : nodes_)
-    {
-        if (n.id >= currentId_) currentId_ = n.id + 1;
-        if (n.inputPinId >= currentId_) currentId_ = n.inputPinId + 1;
-        if (n.outputPinId >= currentId_) currentId_ = n.outputPinId + 1;
-    }
-
-    // リンクのIDの最大値も確認する
-    for (const auto& l : links_)
-    {
-        if (l.id >= currentId_) currentId_ = l.id + 1;
-    }
 
     return BehaviorTreeFactory::CreateTree(nodes, links, npc, fileName);
 }

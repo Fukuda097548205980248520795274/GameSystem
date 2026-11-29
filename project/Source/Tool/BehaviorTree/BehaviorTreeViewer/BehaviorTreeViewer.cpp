@@ -7,6 +7,16 @@
 #include "Engine.hpp"
 #include "Node/Node.hpp"
 
+/// @brief デストラクタ
+BehaviorTreeViewer::~BehaviorTreeViewer()
+{
+    if (editorContext_)
+    {
+        ImNodes::EditorContextFree(editorContext_);
+        editorContext_ = nullptr;
+    }
+}
+
 /// @brief UI描画
 void BehaviorTreeViewer::DrawUI()
 {
@@ -98,6 +108,8 @@ void BehaviorTreeViewer::DrawUI()
     }
     ImGui::End();
 
+
+
     // --- ランタイムビヘイビアツリービュー ---
     ImGui::Begin("ランタイムビヘイビアツリービュー");
 
@@ -143,6 +155,15 @@ void BehaviorTreeViewer::DrawUI()
             float offsetX = 300.0f;
             float offsetY = 120.0f;
             bt->GetRoot()->CalculateLayout(0, currentY, offsetX, offsetY);
+
+            // 専用コンテキストが未作成なら作成
+            if (!editorContext_)
+            {
+                editorContext_ = ImNodes::EditorContextCreate();
+            }
+
+            // ビューア用コンテキストに切り替え
+            ImNodes::EditorContextSet(editorContext_);
 
             // ImNodesキャンバス描画
             ImNodes::BeginNodeEditor();
