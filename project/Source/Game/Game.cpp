@@ -16,12 +16,6 @@ void Game::Initialize()
     // ビヘイビアツリーエディタの生成
     behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
 
-    BehaviorTreeComponent btComp;
-    auto registry = Engine::GetInstance()->GetRegistryECS();
-    btEntity_ = registry->CreateEntity();
-    btComp.behaviorTree = behaviorTreeEditor_->CreateTree("Test", btEntity_);
-    registry->AddComponent(btEntity_, btComp);
-
 
     // ビヘイビアツリービューアの生成
     behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
@@ -30,10 +24,6 @@ void Game::Initialize()
 /// @brief 更新処理
 void Game::Update()
 {
-    auto  registry = Engine::GetInstance()->GetRegistryECS();
-    auto* btComp = registry->GetComponent<BehaviorTreeComponent>(btEntity_);
-    if (btComp && btComp->behaviorTree) btComp->behaviorTree->Exec();
-
     // ビヘイビアツリーエディタのUIを描画
     behaviorTreeEditor_->DrawUI();
 

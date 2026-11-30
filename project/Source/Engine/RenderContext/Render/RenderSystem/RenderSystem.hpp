@@ -50,6 +50,16 @@ namespace Detail
 		/// @param priority 
 		void ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority);
 
+        /// @brief エンティティにモデルをアタッチする
+        /// @param rootEntity 
+        /// @param modelHandle 
+        /// @return 
+        bool AttachModelToEntity(Entity rootEntity, ModelHandle modelHandle);
+
+        /// @brief モデルをエンティティからデタッチする
+        /// @param rootEntity 
+        void DetachModelFromEntity(Entity rootEntity);
+
 
 	private:
 
@@ -74,6 +84,7 @@ namespace Detail
 		/// @param meshIndex 
 		/// @return 
 		Matrix4x4 CalculateGlobalWorldMatrix(Entity entity, Entity rootEntity);
+
 
 	private:
 

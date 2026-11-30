@@ -61,28 +61,49 @@ void Detail::ECSEditor::DrawHierarchy()
 
             if (ImGui::BeginMenu("モデル (アセットから配置)"))
             {
-                auto modelStore = engine->GetRenderContext()->GetModelStore();
+                auto renderContext = engine->GetRenderContext();
+                auto modelStore = renderContext->GetModelStore();
                 size_t modelCount = modelStore->GetModelCount();
-                if (modelCount == 0)
-                {
-                    ImGui::TextDisabled("読み込み済みのモデルがありません");
-                }
+                bool hasAnyModel = false;
+
                 for (uint32_t i = 0; i < modelCount; ++i)
                 {
                     ModelHandle handle = modelStore->GetHandleByIndex(i);
                     if (!handle.IsValid()) continue;
 
-                    ModelData* data = modelStore->GetModelData(handle);
-                    if (!data || data->filePath.empty()) continue;
+                    // 未ロード状態でもパスを取得する
+                    std::string filePath = modelStore->GetFilePath(handle);
+                    if (filePath.empty()) continue;
 
-                    size_t slashPos = data->filePath.find_last_of("/\\");
-                    std::string fileName = (slashPos != std::string::npos) ? data->filePath.substr(slashPos + 1) : data->filePath;
+                    hasAnyModel = true;
 
-                    if (ImGui::MenuItem((fileName + "##" + std::to_string(i)).c_str()))
+                    // 「モデル名フォルダ/モデルファイル」の表示ラベルを作成
+                    std::filesystem::path fsPath(filePath);
+                    std::string folderName = fsPath.parent_path().filename().string();
+                    std::string fileName = fsPath.filename().string();
+                    std::string displayLabel = folderName.empty() ? fileName : (folderName + "/" + fileName);
+
+                    // 未ロードかどうか視覚的に分かりやすくする場合
+                    if (!modelStore->IsLoaded(handle))
                     {
-                        selectedEntity_ = engine->CreateModelEntity(handle);
+                        displayLabel += " [未ロード]";
+                    }
+
+                    if (ImGui::MenuItem((displayLabel + "##" + std::to_string(i)).c_str()))
+                    {
+                        // 選択されたタイミングで遅延ロードを実行してからエンティティを生成
+                        if (renderContext->EnsureModelLoaded(handle))
+                        {
+                            selectedEntity_ = engine->CreateModelEntity(handle);
+                        }
                     }
                 }
+
+                if (!hasAnyModel)
+                {
+                    ImGui::TextDisabled("モデルアセットがありません");
+                }
+
                 ImGui::EndMenu();
             }
         };
@@ -181,13 +202,16 @@ void Detail::ECSEditor::DrawHierarchy()
     // ヒエラルキー全体（空きスペース）へのドロップ受け入れ
     if (ImGui::BeginDragDropTarget())
     {
-        // モデルをドロップ → モデルエンティティの塊を生成
+        // モデルをドロップ → 未ロードなら読み込んでからモデルエンティティの塊を生成
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MODEL_HANDLE"))
         {
             IM_ASSERT(payload->DataSize == sizeof(Detail::ModelHandle));
             Detail::ModelHandle droppedModel = *(const Detail::ModelHandle*)payload->Data;
 
-            selectedEntity_ = engine->CreateModelEntity(droppedModel);
+            if (engine->GetRenderContext()->EnsureModelLoaded(droppedModel))
+            {
+                selectedEntity_ = engine->CreateModelEntity(droppedModel);
+            }
         }
 
         // スクリプトを空きスペースにドロップ → 新規エンティティを作成してアタッチ

@@ -60,6 +60,11 @@ namespace Detail
         /// @param scriptHandle 
         void AssignScriptToEntity(Entity entity, ScriptHandle scriptHandle);
 
+        /// @brief エンティティにモデルを割り当てる
+        /// @param entity 
+        /// @param modelHandle 
+        void AssignModelToEntity(Entity entity, ModelHandle modelHandle);
+
         /// @brief ヒエラルキー用の表示ラベルを生成する
         /// @param entity 
         /// @return 

@@ -65,6 +65,21 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
     // テクスチャストアを作成
     textureStore_ = std::make_unique<TextureStore>(core_->GetDevice(), heap_.get(), command_->GetCommandList());
 
+    // アニメーションストアを作成
+    animationStore_ = std::make_unique<AnimationStore>();
+
+    // モデルストアを作成
+    modelStore_ = std::make_unique<ModelStore>();
+
+    // スケルトンストアを作成
+    skeletonStore_ = std::make_unique<SkeletonStore>();
+
+    // スキニングインスタンスストアを作成
+    skinningInstanceStore_ = std::make_unique<SkinningInstanceStore>();
+
+    // スキンクラスターストアを作成
+    skinClusterStore_ = std::make_unique<SkinClusterStore>();
+
     // カメラシステムを作成
     cameraSystem_ = std::make_unique<CameraSystem>();
 
@@ -81,21 +96,6 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
 
 	// プロシージャルメッシュストアを作成
 	proceduralMeshStore_ = std::make_unique<ProceduralMeshStore>(core_->GetDevice());
-
-	// アニメーションストアを作成
-	animationStore_ = std::make_unique<AnimationStore>();
-
-	// モデルストアを作成
-	modelStore_ = std::make_unique<ModelStore>();
-
-	// スケルトンストアを作成
-	skeletonStore_ = std::make_unique<SkeletonStore>();
-
-	// スキニングインスタンスストアを作成
-	skinningInstanceStore_ = std::make_unique<SkinningInstanceStore>();
-
-	// スキンクラスターストアを作成
-	skinClusterStore_ = std::make_unique<SkinClusterStore>();
 
 	// マルチパスを作成
 	multiPass_ = std::make_unique<MultiPass>(core_->GetDevice(), heap_.get(), swapChain_.get(), command_->GetCommandList(), shaderCompiler_.get());

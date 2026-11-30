@@ -208,6 +208,8 @@ public:
 	/// @return 
 	Detail::RenderContext* GetRenderContext() { return renderContext_.get(); }
 
+    Detail::RenderSystem* GetRenderSystem() { return renderContext_->GetRenderSystem(); }
+
     /// @brief カメラシステムを取得する
     /// @return 
     Detail::CameraSystem* GetCameraSystem() { return renderContext_->GetCameraSystem(); }

@@ -265,6 +265,23 @@ void Detail::ECSEditor::AssignScriptToEntity(Entity entity, ScriptHandle scriptH
     }
 }
 
+/// @brief エンティティにモデルを割り当てる
+/// @param entity 
+/// @param modelHandle 
+void Detail::ECSEditor::AssignModelToEntity(Entity entity, ModelHandle modelHandle)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine || entity == kNullEntity || !modelHandle.IsValid()) return;
+
+    auto renderContext = engine->GetRenderContext();
+    if (!renderContext || !renderContext->EnsureModelLoaded(modelHandle)) return;
+
+    if (auto renderSystem = engine->GetRenderSystem())
+    {
+        renderSystem->AttachModelToEntity(entity, modelHandle);
+    }
+}
+
 /// @brief ヒエラルキー用の表示ラベルを生成する
 /// @param entity 
 /// @return 

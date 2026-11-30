@@ -279,49 +279,54 @@ void Detail::AssetsWindow::DrawModelTab(RenderContext* renderContext, ModelStore
 {
 	ImGui::BeginChild("ModelList", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() - 5.0f), true);
 
-	size_t modelCount = modelStore->GetModelCount();
-	for (uint32_t i = 0; i < modelCount; ++i)
-	{
-		ModelHandle handle = modelStore->GetHandleByIndex(i);
-		if (!handle.IsValid()) continue;
+    size_t modelCount = modelStore->GetModelCount();
+    for (uint32_t i = 0; i < modelCount; ++i)
+    {
+        ModelHandle handle = modelStore->GetHandleByIndex(i);
+        if (!handle.IsValid()) continue;
 
-		ModelData* modelData = modelStore->GetModelData(handle);
-		if (!modelData || modelData->filePath.empty()) continue;
+        // 未ロードでもパスを取得して一覧に表示
+        std::string filePath = modelStore->GetFilePath(handle);
+        if (filePath.empty()) continue;
 
-		// ファイル名を取得
-		std::string filePath = modelData->filePath;
-		size_t slashPos = filePath.find_last_of("/\\");
-		std::string fileName = (slashPos != std::string::npos) ? filePath.substr(slashPos + 1) : filePath;
+        std::filesystem::path fsPath(filePath);
+        std::string folderName = fsPath.parent_path().filename().string();
+        std::string fileName = fsPath.filename().string();
+        std::string displayLabel = folderName.empty() ? fileName : (folderName + "/" + fileName);
 
-		// 選択状態の判定
-		bool isSelected = (selectedModelHandle_ == handle);
-		if (ImGui::Selectable((fileName + "##" + std::to_string(i)).c_str(), isSelected))
-		{
-			selectedModelHandle_ = handle;
-		}
+        bool isSelected = (selectedModelHandle_ == handle);
+        if (ImGui::Selectable((displayLabel + "##" + std::to_string(i)).c_str(), isSelected))
+        {
+            selectedModelHandle_ = handle;
+        }
 
-		// ドラッグアンドドロップのソースとして設定
-		if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
-		{
-			// ドラッグ中のペイロードとしてモデルハンドルを設定
-			ImGui::SetDragDropPayload("MODEL_HANDLE", &handle, sizeof(ModelHandle));
+        // ドラッグアンドドロップのソースとして設定
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+        {
+            ImGui::SetDragDropPayload("MODEL_HANDLE", &handle, sizeof(ModelHandle));
+            ImGui::Text("モデル: %s", displayLabel.c_str());
+            ImGui::EndDragDropSource();
+        }
 
-			ImGui::Text("モデル: %s", fileName.c_str());
-			ImGui::EndDragDropSource();
-		}
+        // ツールチップ表示
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("ファイルパス : %s", filePath.c_str());
 
-		// ツールチップ表示
-		if (ImGui::IsItemHovered())
-		{
-			ImGui::BeginTooltip();
+            if (ModelData* modelData = modelStore->GetModelData(handle))
+            {
+                ImGui::Text("メッシュ数 : %zu", modelData->meshes.size());
+                ImGui::Text("ノード数 : %zu", modelData->nodes.size());
+            }
+            else
+            {
+                ImGui::TextDisabled("状態 : 未ロード（配置時に自動読み込み）");
+            }
 
-			ImGui::Text("ファイルパス : %s", filePath.c_str());
-			ImGui::Text("メッシュ数 : %zu", modelData->meshes.size());
-			ImGui::Text("ノード数 : %zu", modelData->nodes.size());
-
-			ImGui::EndTooltip();
-		}
-	}
+            ImGui::EndTooltip();
+        }
+    }
 	ImGui::EndChild();
 
 	// 選択されたモデルが有効な場合に削除ボタンを表示

@@ -118,225 +118,22 @@ Entity Detail::RenderSystem::CreateRender3DEntity()
 Entity Detail::RenderSystem::CreateModelEntity(ModelHandle modelHandle)
 {
     auto engine = Engine::GetInstance();
-    auto renderContext = engine->GetRenderContext();
-    auto device = renderContext->GetCore()->GetDevice();
-    auto commandList = renderContext->GetCommand()->GetCommandList();
-    auto resourceStore = renderContext->GetResourceStore();
-    auto uploadBufferAllocator = resourceStore->GetUploadBufferAllocator();
-    auto textureStore = renderContext->GetTextureStore();
-    auto modelStore = renderContext->GetModelStore();
-    int32_t maxBufferCount = engine->GetMaxBufferCount();
+    if (!engine) return kNullEntity;
 
     auto registry = engine->GetRegistryECS();
     if (!registry) return kNullEntity;
 
-    // モデルデータを取得する
-    auto modelData = modelStore->GetModelData(modelHandle);
-    if (!modelData || modelData->nodes.empty()) return kNullEntity;
-
-    // 親エンティティ（ルートモデルエンティティ）の作成
+    // エンティティを作成する
     Entity rootEntity = registry->CreateEntity();
-    registry->AddComponent(rootEntity, TransformComponent());
-    registry->AddComponent(rootEntity, HierarchyComponent());
-    registry->AddComponent(rootEntity, JointHierarchyComponent()); // ルートにもJointHierarchyを追加
 
-    ModelComponent modelComp;
-    modelComp.handle = modelHandle;
-    registry->AddComponent(rootEntity, modelComp);
-
-    // アニメーションを持つかどうかを判定する
-    if (modelData->hasAnimations)
+    // モデルをエンティティにアタッチする
+    if (!AttachModelToEntity(rootEntity, modelHandle))
     {
-        auto animationStore = renderContext->GetAnimationStore();
-
-        // アニメーションコンポーネントを追加する
-        AnimationComponent animationComp;
-        animationComp.handle = animationStore->Load(modelData->filePath);
-        registry->AddComponent(rootEntity, animationComp);
+        registry->DestroyEntity(rootEntity);
+        return kNullEntity;
     }
 
-    // スケルトンを持つかどうかを判定する
-    SkeletonData* skeletonData = nullptr;
-    if (modelData->hasSkeleton)
-    {
-        auto skeletonStore = renderContext->GetSkeletonStore();
-
-        // スケルトンコンポーネントを追加する
-        SkeletonComponent skeletonComp;
-        skeletonComp.handle = skeletonStore->Load(modelData->filePath);
-        skeletonData = skeletonStore->GetSkeletonData(skeletonComp.handle);
-        skeletonComp.pose.Initialize(skeletonStore->GetSkeletonData(skeletonComp.handle)->skeleton);
-        registry->AddComponent(rootEntity, skeletonComp);
-    }
-
-    // ノードを再帰的に構築するためのラムダ関数
-    std::function<Entity(int32_t, Entity)> CreateNodeEntity = [&](int32_t nodeIndex, Entity parentEntity) -> Entity
-        {
-            const auto& node = modelData->nodes[nodeIndex];
-            Entity entity = registry->CreateEntity();
-
-            // スケルトンのジョイントかどうかを判定する
-            bool isJoint = false;
-            if (skeletonData)
-            {
-                if (skeletonData->skeleton.jointMap.find(node.name) != skeletonData->skeleton.jointMap.end())
-                {
-                    isJoint = true;
-                }
-            }
-
-            // 判定結果をもとに親子関係コンポーネントを設定
-            if (isJoint)
-            {
-                JointHierarchyComponent hierarchy;
-                hierarchy.parent = parentEntity;
-                registry->AddComponent(entity, hierarchy);
-            }
-            else
-            {
-                HierarchyComponent hierarchy;
-                hierarchy.parent = parentEntity;
-                registry->AddComponent(entity, hierarchy);
-            }
-
-            // TransformComponentにノードの初期トランスフォームを設定
-            TransformComponent transform;
-            transform.scale = node.transform.scale;
-            transform.position = node.transform.translate;
-            transform.rotation = node.transform.rotate.ToEulerAngles();
-
-            // NodeComponentを追加してノード名とインデックスを保持
-            NodeComponent nodeComp;
-            nodeComp.name = node.name;
-            nodeComp.index = nodeIndex;
-            registry->AddComponent(entity, nodeComp);
-
-            registry->AddComponent(entity, transform);
-
-            // ノードがメッシュを持っている、かつ「ジョイントではない」場合のみ描画コンポーネントを追加
-            if (node.meshIndex.has_value())
-            {
-                int32_t meshIdx = node.meshIndex.value();
-
-                registry->AddComponent(entity, RenderComponent());
-
-                MeshDrawComponent meshDrawComp(meshIdx);
-                meshDrawComp.handle = modelHandle;
-                meshDrawComp.rootMeshEntity = rootEntity;
-                registry->AddComponent(entity, meshDrawComp);
-
-                registry->AddComponent(entity, PSOComponent("Default_Render3D"));
-                registry->AddComponent(entity, MaterialComponent());
-                registry->AddComponent(entity, UVTransformComponent());
-                registry->AddComponent(entity, TextureComponent(modelData->meshes[meshIdx].material.handle));
-
-                // GPUデータ用のコンスタントバッファ
-                registry->AddComponent(entity, TransformConstantBufferComponent(
-                    resourceStore->Create<ConstantBufferResource<TransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
-                registry->AddComponent(entity, MaterialConstantBufferComponent(
-                    resourceStore->Create<ConstantBufferResource<UnLightingMaterialDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
-
-                // スケルトンデータが存在する場合はスキニングインスタンスとスキンクラスターを追加する
-                if (skeletonData)
-                {
-                    auto skinClusterStore = renderContext->GetSkinClusterStore();
-                    auto skinInstanceStore = renderContext->GetSkinningInstanceStore();
-
-                    // スキニングインスタンスを追加する
-                    SkinningInstanceComponent skinningInstanceComp;
-                    skinningInstanceComp.handle = skinInstanceStore->Load(renderContext->GetHeap(), device, skeletonData->skeleton, modelData->meshes[meshIdx], skeletonData->boneData.meshes[meshIdx]);
-                    registry->AddComponent(entity, skinningInstanceComp);
-
-                    // スキンクラスターを追加する
-                    SkinClusterComponent skinClusterComp;
-                    skinClusterComp.handle = skinClusterStore->Load(renderContext->GetHeap(), device, commandList, modelData->meshes[meshIdx], skeletonData->skeleton);
-                    registry->AddComponent(entity, skinClusterComp);
-                }
-            }
-
-            // 子ノードを再帰的に作成
-            std::vector<Entity> meshChildEntities;
-            std::vector<Entity> jointChildEntities;
-
-            for (int32_t childIndex : node.children)
-            {
-                const auto& childNode = modelData->nodes[childIndex];
-                bool childIsJoint = false;
-                if (skeletonData && skeletonData->skeleton.jointMap.find(childNode.name) != skeletonData->skeleton.jointMap.end())
-                {
-                    childIsJoint = true;
-                }
-
-                // 子ノードがジョイントであり、親(自分)がジョイントでない場合は、ルート配下のジョイントツリーとして接続
-                if (childIsJoint && !isJoint)
-                {
-                    Entity jointChild = CreateNodeEntity(childIndex, rootEntity);
-                    if (auto rootJointHierarchy = registry->GetComponent<JointHierarchyComponent>(rootEntity))
-                    {
-                        rootJointHierarchy->children.push_back(jointChild);
-                    }
-                }
-                else
-                {
-                    Entity childEntity = CreateNodeEntity(childIndex, entity);
-                    if (childIsJoint)
-                    {
-                        jointChildEntities.push_back(childEntity);
-                    }
-                    else
-                    {
-                        meshChildEntities.push_back(childEntity);
-                    }
-                }
-            }
-
-            // 追加したコンポーネントに合わせて子エンティティを登録
-            if (isJoint)
-            {
-                if (auto currentHierarchy = registry->GetComponent<JointHierarchyComponent>(entity))
-                {
-                    currentHierarchy->children = std::move(jointChildEntities);
-                }
-            }
-            else
-            {
-                if (auto currentHierarchy = registry->GetComponent<HierarchyComponent>(entity))
-                {
-                    currentHierarchy->children = std::move(meshChildEntities);
-                }
-            }
-
-            return entity;
-        };
-
-    // ルートノードの子エンティティを作成する
-    if (!modelData->nodes.empty())
-    {
-        const auto& rootNode = modelData->nodes[0];
-        bool isRootJoint = false;
-        if (skeletonData && skeletonData->skeleton.jointMap.find(rootNode.name) != skeletonData->skeleton.jointMap.end())
-        {
-            isRootJoint = true;
-        }
-
-        if (isRootJoint)
-        {
-            Entity jointRoot = CreateNodeEntity(0, rootEntity);
-            if (auto rootJointHierarchy = registry->GetComponent<JointHierarchyComponent>(rootEntity))
-            {
-                rootJointHierarchy->children.push_back(jointRoot);
-            }
-        }
-        else
-        {
-            Entity meshRoot = CreateNodeEntity(0, rootEntity);
-            if (auto rootMeshHierarchy = registry->GetComponent<HierarchyComponent>(rootEntity))
-            {
-                rootMeshHierarchy->children.push_back(meshRoot);
-            }
-        }
-    }
-
+    // TransformComponentを追加する
     return rootEntity;
 }
 
@@ -640,6 +437,260 @@ void Detail::RenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, in
 	}
 }
 
+/// @brief エンティティにモデルをアタッチする
+/// @param rootEntity 
+/// @param modelHandle 
+/// @return 
+bool Detail::RenderSystem::AttachModelToEntity(Entity rootEntity, ModelHandle modelHandle)
+{
+    if (rootEntity == kNullEntity) return false;
+
+    auto engine = Engine::GetInstance();
+    if (!engine) return false;
+
+    auto renderContext = engine->GetRenderContext();
+    if (!renderContext) return false;
+
+    auto device = renderContext->GetCore()->GetDevice();
+    auto commandList = renderContext->GetCommand()->GetCommandList();
+    auto resourceStore = renderContext->GetResourceStore();
+    auto uploadBufferAllocator = resourceStore->GetUploadBufferAllocator();
+    auto textureStore = renderContext->GetTextureStore();
+    auto heap = renderContext->GetHeap();
+    auto modelStore = renderContext->GetModelStore();
+    int32_t maxBufferCount = engine->GetMaxBufferCount();
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry) return false;
+
+    // 未ロードのモデルであればここで実データをロードする
+    if (!modelStore->EnsureLoaded(modelHandle, textureStore, heap, device, commandList))
+    {
+        return false;
+    }
+
+    // モデルデータを取得する
+    auto modelData = modelStore->GetModelData(modelHandle);
+    if (!modelData || modelData->nodes.empty()) return false;
+
+    // すでに別のモデルが紐づいている場合は古いノード等をクリーンアップ
+    DetachModelFromEntity(rootEntity);
+
+    // ルートに必要な基本コンポーネントを不足分だけ追加
+    if (!registry->HasComponent<TransformComponent>(rootEntity))
+    {
+        registry->AddComponent(rootEntity, TransformComponent());
+    }
+    if (!registry->HasComponent<HierarchyComponent>(rootEntity))
+    {
+        registry->AddComponent(rootEntity, HierarchyComponent());
+    }
+    if (!registry->HasComponent<JointHierarchyComponent>(rootEntity))
+    {
+        registry->AddComponent(rootEntity, JointHierarchyComponent());
+    }
+
+    // ModelComponent を更新または追加
+    if (auto modelComp = registry->GetComponent<ModelComponent>(rootEntity))
+    {
+        modelComp->handle = modelHandle;
+    }
+    else
+    {
+        // ModelComponent が存在しない場合は新規に追加
+        ModelComponent newModelComp;
+        newModelComp.handle = modelHandle;
+        registry->AddComponent(rootEntity, newModelComp);
+    }
+
+    // アニメーションを持つかどうかを判定する
+    if (modelData->hasAnimations)
+    {
+        auto animationStore = renderContext->GetAnimationStore();
+        AnimationComponent animationComp;
+        animationComp.handle = animationStore->Load(modelData->filePath);
+        registry->AddComponent(rootEntity, animationComp);
+    }
+
+    // スケルトンを持つかどうかを判定する
+    SkeletonData* skeletonData = nullptr;
+    if (modelData->hasSkeleton)
+    {
+        auto skeletonStore = renderContext->GetSkeletonStore();
+        SkeletonComponent skeletonComp;
+        skeletonComp.handle = skeletonStore->Load(modelData->filePath);
+        skeletonData = skeletonStore->GetSkeletonData(skeletonComp.handle);
+        skeletonComp.pose.Initialize(skeletonData->skeleton);
+        registry->AddComponent(rootEntity, skeletonComp);
+    }
+
+    // ノードを再帰的に構築するためのラムダ関数
+    std::function<Entity(int32_t, Entity)> CreateNodeEntity = [&](int32_t nodeIndex, Entity parentEntity) -> Entity
+        {
+            const auto& node = modelData->nodes[nodeIndex];
+            Entity entity = registry->CreateEntity();
+
+            // スケルトンのジョイントかどうかを判定する
+            bool isJoint = false;
+            if (skeletonData)
+            {
+                if (skeletonData->skeleton.jointMap.find(node.name) != skeletonData->skeleton.jointMap.end())
+                {
+                    isJoint = true;
+                }
+            }
+
+            // 判定結果をもとに親子関係コンポーネントを設定
+            if (isJoint)
+            {
+                JointHierarchyComponent hierarchy;
+                hierarchy.parent = parentEntity;
+                registry->AddComponent(entity, hierarchy);
+            }
+            else
+            {
+                HierarchyComponent hierarchy;
+                hierarchy.parent = parentEntity;
+                registry->AddComponent(entity, hierarchy);
+            }
+
+            // TransformComponentにノードの初期トランスフォームを設定
+            TransformComponent transform;
+            transform.scale = node.transform.scale;
+            transform.position = node.transform.translate;
+            transform.rotation = node.transform.rotate.ToEulerAngles();
+
+            // NodeComponentを追加してノード名とインデックスを保持
+            NodeComponent nodeComp;
+            nodeComp.name = node.name;
+            nodeComp.index = nodeIndex;
+            registry->AddComponent(entity, nodeComp);
+
+            registry->AddComponent(entity, transform);
+
+            // ノードがメッシュを持っている、かつ「ジョイントではない」場合のみ描画コンポーネントを追加
+            if (node.meshIndex.has_value())
+            {
+                int32_t meshIdx = node.meshIndex.value();
+
+                registry->AddComponent(entity, RenderComponent());
+
+                MeshDrawComponent meshDrawComp(meshIdx);
+                meshDrawComp.handle = modelHandle;
+                meshDrawComp.rootMeshEntity = rootEntity;
+                registry->AddComponent(entity, meshDrawComp);
+
+                registry->AddComponent(entity, PSOComponent("Default_Render3D"));
+                registry->AddComponent(entity, MaterialComponent());
+                registry->AddComponent(entity, UVTransformComponent());
+                registry->AddComponent(entity, TextureComponent(modelData->meshes[meshIdx].material.handle));
+
+                // GPUデータ用のコンスタントバッファ
+                registry->AddComponent(entity, TransformConstantBufferComponent(
+                    resourceStore->Create<ConstantBufferResource<TransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
+                registry->AddComponent(entity, MaterialConstantBufferComponent(
+                    resourceStore->Create<ConstantBufferResource<UnLightingMaterialDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
+
+                // スケルトンデータが存在する場合はスキニングインスタンスとスキンクラスターを追加する
+                if (skeletonData)
+                {
+                    auto skinClusterStore = renderContext->GetSkinClusterStore();
+                    auto skinInstanceStore = renderContext->GetSkinningInstanceStore();
+
+                    // スキニングインスタンスを追加する
+                    SkinningInstanceComponent skinningInstanceComp;
+                    skinningInstanceComp.handle = skinInstanceStore->Load(renderContext->GetHeap(), device, skeletonData->skeleton, modelData->meshes[meshIdx], skeletonData->boneData.meshes[meshIdx]);
+                    registry->AddComponent(entity, skinningInstanceComp);
+
+                    // スキンクラスターを追加する
+                    SkinClusterComponent skinClusterComp;
+                    skinClusterComp.handle = skinClusterStore->Load(renderContext->GetHeap(), device, commandList, modelData->meshes[meshIdx], skeletonData->skeleton);
+                    registry->AddComponent(entity, skinClusterComp);
+                }
+            }
+
+            // 子ノードを再帰的に作成
+            std::vector<Entity> meshChildEntities;
+            std::vector<Entity> jointChildEntities;
+
+            for (int32_t childIndex : node.children)
+            {
+                const auto& childNode = modelData->nodes[childIndex];
+                bool childIsJoint = false;
+                if (skeletonData && skeletonData->skeleton.jointMap.find(childNode.name) != skeletonData->skeleton.jointMap.end())
+                {
+                    childIsJoint = true;
+                }
+
+                // 子ノードがジョイントであり、親(自分)がジョイントでない場合は、ルート配下のジョイントツリーとして接続
+                if (childIsJoint && !isJoint)
+                {
+                    Entity jointChild = CreateNodeEntity(childIndex, rootEntity);
+                    if (auto rootJointHierarchy = registry->GetComponent<JointHierarchyComponent>(rootEntity))
+                    {
+                        rootJointHierarchy->children.push_back(jointChild);
+                    }
+                }
+                else
+                {
+                    Entity childEntity = CreateNodeEntity(childIndex, entity);
+                    if (childIsJoint)
+                    {
+                        jointChildEntities.push_back(childEntity);
+                    }
+                    else
+                    {
+                        meshChildEntities.push_back(childEntity);
+                    }
+                }
+            }
+
+            // 追加したコンポーネントに合わせて子エンティティを登録
+            if (isJoint)
+            {
+                if (auto currentHierarchy = registry->GetComponent<JointHierarchyComponent>(entity))
+                {
+                    currentHierarchy->children = std::move(jointChildEntities);
+                }
+            }
+            else
+            {
+                if (auto currentHierarchy = registry->GetComponent<HierarchyComponent>(entity))
+                {
+                    currentHierarchy->children = std::move(meshChildEntities);
+                }
+            }
+
+            return entity;
+        };
+
+    // ルートノードの子エンティティを作成
+    const auto& rootNode = modelData->nodes[0];
+    bool isRootJoint = skeletonData &&
+        (skeletonData->skeleton.jointMap.find(rootNode.name) != skeletonData->skeleton.jointMap.end());
+
+    // ルートノードがジョイントである場合は、ルートエンティティの子としてジョイントツリーを作成
+    if (isRootJoint)
+    {
+        Entity jointRoot = CreateNodeEntity(0, rootEntity);
+        if (auto rootJointHierarchy = registry->GetComponent<JointHierarchyComponent>(rootEntity))
+        {
+            rootJointHierarchy->children.push_back(jointRoot);
+        }
+    }
+    else
+    {
+        // ルートノードがジョイントでない場合は、ルートエンティティの子としてメッシュツリーを作成
+        Entity meshRoot = CreateNodeEntity(0, rootEntity);
+        if (auto rootMeshHierarchy = registry->GetComponent<HierarchyComponent>(rootEntity))
+        {
+            rootMeshHierarchy->children.push_back(meshRoot);
+        }
+    }
+
+    return true;
+}
+
 /// @brief スキニング処理を行う
 /// @param commandList 
 /// @param priority 
@@ -912,4 +963,70 @@ Matrix4x4 Detail::RenderSystem::CalculateGlobalWorldMatrix(Entity entity, Entity
 	}
 
 	return localWorld;
+}
+
+/// @brief モデルをエンティティからデタッチする
+/// @param rootEntity 
+void Detail::RenderSystem::DetachModelFromEntity(Entity rootEntity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return;
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry) return;
+
+    // 再帰的にモデル由来のノードエンティティを破棄するラムダ
+    std::function<void(Entity)> DestroyNodeChildren = [&](Entity parent)
+        {
+            // 通常階層のクリーンアップ
+            if (auto hierarchy = registry->GetComponent<HierarchyComponent>(parent))
+            {
+                std::vector<Entity> remainingChildren;
+                for (Entity child : hierarchy->children)
+                {
+                    if (registry->HasComponent<NodeComponent>(child))
+                    {
+                        DestroyNodeChildren(child);
+                        registry->DestroyEntity(child); // ※環境に合わせて削除関数名を変更
+                    }
+                    else
+                    {
+                        // 手動で追加されたモデル以外の子エンティティは残す
+                        remainingChildren.push_back(child);
+                    }
+                }
+                hierarchy->children = std::move(remainingChildren);
+            }
+
+            // ジョイント階層のクリーンアップ
+            if (auto jointHierarchy = registry->GetComponent<JointHierarchyComponent>(parent))
+            {
+                std::vector<Entity> remainingJoints;
+                for (Entity child : jointHierarchy->children)
+                {
+                    if (registry->HasComponent<NodeComponent>(child))
+                    {
+                        DestroyNodeChildren(child);
+                        registry->DestroyEntity(child);
+                    }
+                    else
+                    {
+                        remainingJoints.push_back(child);
+                    }
+                }
+                jointHierarchy->children = std::move(remainingJoints);
+            }
+        };
+
+    DestroyNodeChildren(rootEntity);
+
+    // ルートのアニメーション／スケルトンを一度リセット
+    if (registry->HasComponent<AnimationComponent>(rootEntity))
+    {
+        registry->RemoveComponent<AnimationComponent>(rootEntity);
+    }
+    if (registry->HasComponent<SkeletonComponent>(rootEntity))
+    {
+        registry->RemoveComponent<SkeletonComponent>(rootEntity);
+    }
 }

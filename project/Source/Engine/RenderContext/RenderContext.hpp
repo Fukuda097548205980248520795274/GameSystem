@@ -151,6 +151,11 @@ namespace Detail
 		/// @return 
 		ModelHandle LoadModel(const std::string& filePath) { return modelStore_->Load(filePath, textureStore_.get(), heap_.get(), core_->GetDevice(), command_->GetCommandList()); }
 
+        /// @brief 指定ハンドルのモデルが未ロードであればロードする（遅延ロード）
+        /// @param modelHandle 
+        /// @return 
+        bool EnsureModelLoaded(ModelHandle modelHandle) { return modelStore_->EnsureLoaded(modelHandle, textureStore_.get(), heap_.get(), core_->GetDevice(), command_->GetCommandList()); }
+
 		/// @brief スケルトンを読み込む
 		/// @param filePath 
 		/// @return 
@@ -215,6 +220,10 @@ namespace Detail
 		/// @brief カメラシステムを取得する
 		/// @return 
 		CameraSystem* GetCameraSystem() const { return cameraSystem_.get(); }
+
+        /// @brief レンダーシステムを取得する
+        /// @return 
+        RenderSystem* GetRenderSystem() const { return renderSystem_.get(); }
 
 		/// @brief ライトシステムを取得する
 		/// @return 

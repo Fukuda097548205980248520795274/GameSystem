@@ -19,7 +19,7 @@ namespace Detail
 	public:
 
 		/// @brief コンストラクタ
-		ModelStore() = default;
+        ModelStore();
 
 		/// @brief デストラクタ
 		~ModelStore() = default;
@@ -67,6 +67,34 @@ namespace Detail
 		ModelHandle GetHandleByIndex(uint32_t index) const;
 
 
+        /// @brief 指定フォルダを走査してメタデータを登録する
+        void ScanModelDirectory();
+
+        /// @brief モデルのメタデータのみを登録する（実データはロードしない）
+        /// @param filePath 
+        /// @return 
+        ModelHandle RegisterModelMetadata(const std::string& filePath);
+
+        /// @brief 指定ハンドルのモデルが未ロードであればロードする（遅延ロード）
+        /// @param handle 
+        /// @param textureStore 
+        /// @param heap 
+        /// @param device 
+        /// @param commandList 
+        /// @return 
+        bool EnsureLoaded(ModelHandle handle, TextureStore* textureStore, DXHeap* heap, ID3D12Device* device, ID3D12GraphicsCommandList* commandList);
+
+        /// @brief モデルがロード済みか確認する
+        /// @param handle 
+        /// @return 
+        bool IsLoaded(ModelHandle handle) const;
+
+        /// @brief 指定ハンドルのモデルのファイルパスを取得する
+        /// @param handle 
+        /// @return 
+        std::string GetFilePath(ModelHandle handle) const;
+
+
 	private:
 
 		// スロット内部情報
@@ -80,6 +108,12 @@ namespace Detail
 
 			// スロットが使用中かどうか
 			bool inUse = false;
+
+            // モデルがロード済みかどうか
+            bool isLoaded = false;
+
+            // モデルのファイルパス
+            std::string filePath = "";
 		};
 
 		// データテーブル
@@ -111,6 +145,9 @@ namespace Detail
 
 
 	private:
+
+        // モデルの格納ディレクトリ
+        const std::string kModelDir = "./Assets/Model/";
 
 		// 出力用ディレクトリ
 		const std::string kCookedDir = "./Cooked/Model/";

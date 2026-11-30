@@ -39,11 +39,5 @@ private:
 
     /// @brief ビヘイビアツリービューア
     std::unique_ptr<BehaviorTreeViewer> behaviorTreeViewer_;
-
-
-private:
-
-    // ビヘイビアツリー
-    Entity btEntity_ = kNullEntity;
 };
 

@@ -237,22 +237,46 @@ void Detail::ECSEditor::DrawInspector()
 {
 #ifdef DEVELOPMENT
 
-	ImGui::Begin("インスペクター");
+    ImGui::Begin("インスペクター");
 
-	if (selectedEntity_ == kNullEntity)
-	{
-		ImGui::Text("Entityが選択されていません。");
-		ImGui::End();
-		return;
-	}
+    if (selectedEntity_ == kNullEntity)
+    {
+        ImGui::Text("Entityが選択されていません。");
+        ImGui::End();
+        return;
+    }
 
-	ImGui::Text("選択中 Entity ID: %u", selectedEntity_);
-	ImGui::Separator();
+    ImGui::Text("選択中 Entity ID: %u", selectedEntity_);
+    ImGui::Separator();
 
-	// 選択中のエンティティをルートとして再帰的にコンポーネントを描画
-	DrawEntityComponents(selectedEntity_);
+    // 選択中のエンティティをルートとして再帰的にコンポーネントを描画
+    DrawEntityComponents(selectedEntity_);
 
-	ImGui::End();
+    // インスペクターの空き領域へのアセット直接ドロップ受付
+    ImVec2 remainSize = ImGui::GetContentRegionAvail();
+    if (remainSize.y < 40.0f) remainSize.y = 40.0f;
+    ImGui::InvisibleButton("##InspectorDropArea", ImVec2(-1.0f, remainSize.y));
+
+    if (ImGui::BeginDragDropTarget())
+    {
+        // モデルを直接ドロップしたら一気にモデル系コンポーネント・子ノードを構築
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MODEL_HANDLE"))
+        {
+            IM_ASSERT(payload->DataSize == sizeof(Detail::ModelHandle));
+            Detail::ModelHandle droppedHandle = *(const Detail::ModelHandle*)payload->Data;
+            AssignModelToEntity(selectedEntity_, droppedHandle);
+        }
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
+        {
+            // スクリプトを直接ドロップしたら ScriptComponent を追加
+            IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
+            Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
+            AssignScriptToEntity(selectedEntity_, droppedHandle);
+        }
+        ImGui::EndDragDropTarget();
+    }
+
+    ImGui::End();
 
 #endif
 }
@@ -351,7 +375,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         // InstanceCountComponent
         DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [this, engine](InstanceCountComponent* instanceCount)
             {
-                ImGui::Text("インスタンス数##インスタンス数 : %d", &instanceCount->count);
+                ImGui::Text("インスタンス数##インスタンス数 : %d", instanceCount->count);
             });
 
         // SkyboxComponent
@@ -515,7 +539,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             });
 
         // ModelComponent
-        DrawComponent<ModelComponent>(entity, "モデル", [this, engine](ModelComponent* model)
+        DrawComponent<ModelComponent>(entity, "モデル", [this, engine, entity](ModelComponent* model)
             {
                 ImGui::Text("ハンドル : Index(%u), Gen(%u)", model->handle.index, model->handle.generation);
 
@@ -529,15 +553,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     {
                         IM_ASSERT(payload->DataSize == sizeof(Detail::ModelHandle));
                         Detail::ModelHandle droppedHandle = *(const Detail::ModelHandle*)payload->Data;
-
-                        if (engine)
-                        {
-                            if (auto modelStore = engine->GetRenderContext()->GetModelStore())
-                            {
-                                // モデルハンドルを変更する
-                                model->handle = droppedHandle;
-                            }
-                        }
+                        AssignModelToEntity(entity, droppedHandle);
                     }
                     ImGui::EndDragDropTarget();
                 }
@@ -895,6 +911,52 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
             if (!registry_->HasComponent<CameraComponent>(entity) && ImGui::MenuItem("カメラ"))
                 registry_->AddComponent<CameraComponent>(entity, CameraComponent{});
+
+            if (ImGui::BeginMenu("モデル (Model 一括設定)"))
+            {
+                auto modelStore = engine ? engine->GetRenderContext()->GetModelStore() : nullptr;
+
+                if (modelStore)
+                {
+                    size_t modelCount = modelStore->GetModelCount();
+                    bool hasAnyModel = false;
+
+                    for (uint32_t i = 0; i < static_cast<uint32_t>(modelCount); ++i)
+                    {
+                        ModelHandle handle = modelStore->GetHandleByIndex(i);
+                        if (!handle.IsValid()) continue;
+
+                        std::string filePath = modelStore->GetFilePath(handle);
+                        if (filePath.empty()) continue;
+
+                        hasAnyModel = true;
+
+                        std::filesystem::path fsPath(filePath);
+                        std::string folderName = fsPath.parent_path().filename().string();
+                        std::string fileName = fsPath.filename().string();
+                        std::string label = folderName.empty() ? fileName : (folderName + "/" + fileName);
+
+                        if (!modelStore->IsLoaded(handle))
+                        {
+                            label += " [未ロード]";
+                        }
+                        label += "##AddModel_" + std::to_string(i);
+
+                        if (ImGui::MenuItem(label.c_str()))
+                        {
+                            AssignModelToEntity(entity, handle);
+                            ImGui::CloseCurrentPopup();
+                        }
+                    }
+
+                    if (!hasAnyModel)
+                    {
+                        ImGui::TextDisabled("モデルアセットがありません");
+                    }
+                }
+
+                ImGui::EndMenu();
+            }
 
             if (!registry_->HasComponent<PivotPointComponent>(entity) && ImGui::MenuItem("ピボットポイント"))
                 registry_->AddComponent<PivotPointComponent>(entity, PivotPointComponent{});

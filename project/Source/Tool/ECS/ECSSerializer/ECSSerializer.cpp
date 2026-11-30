@@ -17,6 +17,10 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
     nlohmann::json rootJson;
     rootJson["entities"] = nlohmann::json::array();
 
+    auto engine = Engine::GetInstance();
+    auto renderContext = engine ? engine->GetRenderContext() : nullptr;
+    auto modelStore = renderContext ? renderContext->GetModelStore() : nullptr;
+
     // カメラの記録（有効なカメラコンポーネントを持つエンティティのみ記録）
     Entity currentCamera = kNullEntity;
     if (auto engine = Engine::GetInstance())
@@ -113,6 +117,122 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             entityJson["components"]["MeshComponent"] = {
                 {"meshType", static_cast<int>(c->meshType)}
             };
+        }
+
+        // ModelComponent
+        std::string entityModelFilePath = "";
+        if (registry->HasComponent<ModelComponent>(entity))
+        {
+            auto* c = registry->GetComponent<ModelComponent>(entity);
+            if (modelStore)
+            {
+                if (auto* modelData = modelStore->GetModelData(c->handle))
+                {
+                    entityModelFilePath = modelData->filePath;
+                }
+            }
+            entityJson["components"]["ModelComponent"] = {
+                { "filePath", entityModelFilePath }
+            };
+        }
+
+        // NodeComponent
+        if (registry->HasComponent<NodeComponent>(entity))
+        {
+            auto* c = registry->GetComponent<NodeComponent>(entity);
+            entityJson["components"]["NodeComponent"] = {
+                { "name", c->name },
+                { "index", c->index }
+            };
+        }
+
+        // RenderComponent
+        if (registry->HasComponent<RenderComponent>(entity))
+        {
+            auto* c = registry->GetComponent<RenderComponent>(entity);
+            entityJson["components"]["RenderComponent"] = {
+                { "isEnabled", c->isEnabled },
+                { "priority", c->priority }
+            };
+        }
+
+        // MeshDrawComponent
+        if (registry->HasComponent<MeshDrawComponent>(entity))
+        {
+            auto* c = registry->GetComponent<MeshDrawComponent>(entity);
+            std::string meshModelPath = "";
+            if (modelStore)
+            {
+                if (auto* modelData = modelStore->GetModelData(c->handle))
+                {
+                    meshModelPath = modelData->filePath;
+                }
+            }
+            entityJson["components"]["MeshDrawComponent"] = {
+                { "filePath", meshModelPath },
+                { "meshIndex", c->meshIndex },
+                { "rootMeshEntity", c->rootMeshEntity }
+            };
+        }
+
+        // PSOComponent
+        if (registry->HasComponent<PSOComponent>(entity))
+        {
+            auto* c = registry->GetComponent<PSOComponent>(entity);
+            entityJson["components"]["PSOComponent"] = {
+                { "psoName", c->psoName }
+            };
+        }
+
+        // UVTransformComponent
+        if (registry->HasComponent<UVTransformComponent>(entity))
+        {
+            auto* c = registry->GetComponent<UVTransformComponent>(entity);
+            entityJson["components"]["UVTransformComponent"] = {
+                { "offset",{ c->offset.x, c->offset.y } },
+                { "scale",{ c->scale.x,  c->scale.y } },
+                { "radian", c->radian }
+            };
+        }
+
+        // SkeletonComponent
+        if (registry->HasComponent<SkeletonComponent>(entity))
+        {
+            // SkeletonData側にfilePathがある場合はそちらを優先、なければ同エンティティのModelComponentのパスを使用
+            entityJson["components"]["SkeletonComponent"] = {
+                { "filePath", entityModelFilePath }
+            };
+        }
+
+        // AnimationComponent
+        if (registry->HasComponent<AnimationComponent>(entity))
+        {
+            auto* c = registry->GetComponent<AnimationComponent>(entity);
+            entityJson["components"]["AnimationComponent"] = {
+                { "filePath", entityModelFilePath },
+                { "currentTime", c->currentTime },
+                { "playbackSpeed", c->playbackSpeed },
+                { "isPlaying", c->isPlaying },
+                { "isLoop", c->isLoop }
+            };
+        }
+
+        // GPUリソース系（存在することのみ記録し、ロード時に再生成する）
+        if (registry->HasComponent<TransformConstantBufferComponent>(entity))
+        {
+            entityJson["components"]["TransformConstantBufferComponent"] = nlohmann::json::object();
+        }
+        if (registry->HasComponent<MaterialConstantBufferComponent>(entity))
+        {
+            entityJson["components"]["MaterialConstantBufferComponent"] = nlohmann::json::object();
+        }
+        if (registry->HasComponent<SkinningInstanceComponent>(entity))
+        {
+            entityJson["components"]["SkinningInstanceComponent"] = nlohmann::json::object();
+        }
+        if (registry->HasComponent<SkinClusterComponent>(entity))
+        {
+            entityJson["components"]["SkinClusterComponent"] = nlohmann::json::object();
         }
 
         // MaterialComponent
@@ -385,7 +505,16 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 {
     if (!rootJson.contains("entities")) return false;
 
-	auto engine = Engine::GetInstance();
+    auto engine = Engine::GetInstance();
+    auto renderContext = engine ? engine->GetRenderContext() : nullptr;
+    auto resourceStore = renderContext ? renderContext->GetResourceStore() : nullptr;
+    auto uploadBufferAllocator = resourceStore ? resourceStore->GetUploadBufferAllocator() : nullptr;
+    auto modelStore = renderContext ? renderContext->GetModelStore() : nullptr;
+    auto skeletonStore = renderContext ? renderContext->GetSkeletonStore() : nullptr;
+    auto animationStore = renderContext ? renderContext->GetAnimationStore() : nullptr;
+    auto skinInstanceStore = renderContext ? renderContext->GetSkinningInstanceStore() : nullptr;
+    auto skinClusterStore = renderContext ? renderContext->GetSkinClusterStore() : nullptr;
+    int32_t maxBufferCount = engine ? engine->GetMaxBufferCount() : 0;
 
     // 古いエンティティIDから新しいエンティティIDへの対応表
     std::unordered_map<Entity, Entity> idMap;
@@ -482,6 +611,130 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 			comp.meshType = static_cast<Detail::ProceduralMeshType>(componentsJson["MeshComponent"]["meshType"]);
 			registry->AddComponent<MeshComponent>(newId, comp);
 		}
+
+        // ModelComponent の復元
+        if (componentsJson.contains("ModelComponent"))
+        {
+            ModelComponent comp;
+            std::string filePath = componentsJson["ModelComponent"].value("filePath", "");
+            if (!filePath.empty() && engine)
+            {
+                // ※プロジェクトのロード関数名に合わせて調整してください（例: modelStore->Load(filePath) 等）
+                comp.handle = engine->LoadModel(filePath);
+            }
+            registry->AddComponent<ModelComponent>(newId, comp);
+        }
+
+        // NodeComponent の復元
+        if (componentsJson.contains("NodeComponent"))
+        {
+            NodeComponent comp;
+            const auto& cJson = componentsJson["NodeComponent"];
+            comp.name = cJson.value("name", "");
+            comp.index = cJson.value("index", 0);
+            registry->AddComponent<NodeComponent>(newId, comp);
+        }
+
+        // RenderComponent の復元
+        if (componentsJson.contains("RenderComponent"))
+        {
+            RenderComponent comp;
+            const auto& cJson = componentsJson["RenderComponent"];
+            comp.isEnabled = cJson.value("isEnabled", true);
+            comp.priority = cJson.value("priority", 0);
+            registry->AddComponent<RenderComponent>(newId, comp);
+        }
+
+        // MeshDrawComponent の復元
+        if (componentsJson.contains("MeshDrawComponent"))
+        {
+            const auto& cJson = componentsJson["MeshDrawComponent"];
+            MeshDrawComponent comp(cJson.value("meshIndex", 0));
+
+            std::string filePath = cJson.value("filePath", "");
+            if (!filePath.empty() && engine)
+            {
+                // ※プロジェクトのロード関数名に合わせて調整してください
+                comp.handle = engine->LoadModel(filePath);
+            }
+
+            Entity oldRoot = cJson.value("rootMeshEntity", kNullEntity);
+            if (oldRoot != kNullEntity && idMap.find(oldRoot) != idMap.end())
+            {
+                comp.rootMeshEntity = idMap[oldRoot];
+            }
+            else
+            {
+                comp.rootMeshEntity = kNullEntity;
+            }
+
+            registry->AddComponent<MeshDrawComponent>(newId, comp);
+        }
+
+        // PSOComponent の復元
+        if (componentsJson.contains("PSOComponent"))
+        {
+            std::string psoName = componentsJson["PSOComponent"].value("psoName", "Default_Render3D");
+            registry->AddComponent<PSOComponent>(newId, PSOComponent(psoName));
+        }
+
+        // UVTransformComponent の復元
+        if (componentsJson.contains("UVTransformComponent"))
+        {
+            UVTransformComponent comp;
+            const auto& cJson = componentsJson["UVTransformComponent"];
+            comp.offset = Vector2(cJson["offset"][0], cJson["offset"][1]);
+            comp.scale = Vector2(cJson["scale"][0], cJson["scale"][1]);
+            comp.radian = cJson.value("radian", 0.0f);
+            registry->AddComponent<UVTransformComponent>(newId, comp);
+        }
+
+        // SkeletonComponent の復元
+        if (componentsJson.contains("SkeletonComponent"))
+        {
+            SkeletonComponent comp;
+            std::string filePath = componentsJson["SkeletonComponent"].value("filePath", "");
+            if (!filePath.empty() && skeletonStore)
+            {
+                comp.handle = skeletonStore->Load(filePath);
+                if (auto* skeletonData = skeletonStore->GetSkeletonData(comp.handle))
+                {
+                    comp.pose.Initialize(skeletonData->skeleton);
+                }
+            }
+            registry->AddComponent<SkeletonComponent>(newId, comp);
+        }
+
+        // AnimationComponent の復元
+        if (componentsJson.contains("AnimationComponent"))
+        {
+            AnimationComponent comp;
+            const auto& cJson = componentsJson["AnimationComponent"];
+            std::string filePath = cJson.value("filePath", "");
+            if (!filePath.empty() && animationStore)
+            {
+                comp.handle = animationStore->Load(filePath);
+            }
+            comp.currentTime = cJson.value("currentTime", 0.0f);
+            comp.playbackSpeed = cJson.value("playbackSpeed", 1.0f);
+            comp.isPlaying = cJson.value("isPlaying", true);
+            comp.isLoop = cJson.value("isLoop", true);
+            registry->AddComponent<AnimationComponent>(newId, comp);
+        }
+
+        // TransformConstantBufferComponent の再生成
+        if (componentsJson.contains("TransformConstantBufferComponent") && resourceStore && uploadBufferAllocator)
+        {
+            registry->AddComponent<TransformConstantBufferComponent>(newId, TransformConstantBufferComponent(
+                resourceStore->Create<ConstantBufferResource<TransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
+        }
+
+        // MaterialConstantBufferComponent の再生成
+        if (componentsJson.contains("MaterialConstantBufferComponent") && resourceStore && uploadBufferAllocator)
+        {
+            registry->AddComponent<MaterialConstantBufferComponent>(newId, MaterialConstantBufferComponent(
+                resourceStore->Create<ConstantBufferResource<UnLightingMaterialDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
+        }
 
 		// ScriptComponent の復元
         if (componentsJson.contains("ScriptComponent"))
@@ -803,6 +1056,69 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             registry->AddComponent<JointHierarchyComponent>(newId, comp);
         }
     }
+
+
+    auto device = renderContext ? renderContext->GetCore()->GetDevice() : nullptr;
+    auto commandList = renderContext ? renderContext->GetCommand()->GetCommandList() : nullptr;
+    auto heap = renderContext ? renderContext->GetHeap() : nullptr;
+
+    for (const auto& entityJson : rootJson["entities"])
+    {
+        Entity newId = idMap[entityJson["id"]];
+        const auto& componentsJson = entityJson["components"];
+
+        auto* meshDrawComp = registry->GetComponent<MeshDrawComponent>(newId);
+        if (!meshDrawComp || !modelStore) continue;
+
+        auto* modelData = modelStore->GetModelData(meshDrawComp->handle);
+        if (!modelData || meshDrawComp->meshIndex < 0 || meshDrawComp->meshIndex >= static_cast<int32_t>(modelData->meshes.size()))
+        {
+            continue;
+        }
+
+        // TextureComponent の filePath が空だった場合、モデル本来のマテリアルテクスチャを補完する
+        if (auto* texComp = registry->GetComponent<TextureComponent>(newId))
+        {
+            if (texComp->filePath.empty())
+            {
+                texComp->handle = modelData->meshes[meshDrawComp->meshIndex].material.handle;
+            }
+        }
+
+        // スキニング関連の再生成（ルートエンティティの SkeletonComponent を参照）
+        bool needSkinInstance = componentsJson.contains("SkinningInstanceComponent");
+        bool needSkinCluster = componentsJson.contains("SkinClusterComponent");
+
+        if ((needSkinInstance || needSkinCluster) && skeletonStore && device && commandList && heap)
+        {
+            auto* skeletonComp = registry->GetComponent<SkeletonComponent>(meshDrawComp->rootMeshEntity);
+            auto* skeletonData = skeletonComp ? skeletonStore->GetSkeletonData(skeletonComp->handle) : nullptr;
+
+            if (skeletonData)
+            {
+                const int32_t meshIdx = meshDrawComp->meshIndex;
+
+                if (needSkinInstance && skinInstanceStore)
+                {
+                    SkinningInstanceComponent skinningInstanceComp;
+                    skinningInstanceComp.handle = skinInstanceStore->Load(
+                        heap, device, skeletonData->skeleton,
+                        modelData->meshes[meshIdx], skeletonData->boneData.meshes[meshIdx]);
+                    registry->AddComponent<SkinningInstanceComponent>(newId, skinningInstanceComp);
+                }
+
+                if (needSkinCluster && skinClusterStore)
+                {
+                    SkinClusterComponent skinClusterComp;
+                    skinClusterComp.handle = skinClusterStore->Load(
+                        heap, device, commandList,
+                        modelData->meshes[meshIdx], skeletonData->skeleton);
+                    registry->AddComponent<SkinClusterComponent>(newId, skinClusterComp);
+                }
+            }
+        }
+    }
+
 
     // カメラの復元
     if (engine && engine->GetCameraSystem())
