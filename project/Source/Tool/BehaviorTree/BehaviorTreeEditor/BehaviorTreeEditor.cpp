@@ -1,6 +1,7 @@
 #include "BehaviorTreeEditor.hpp"
 #include "Engine.hpp"
 #include "BehaviorTreeFactory/BehaviorTreeFactory.hpp"
+#include "BehaviorTreeSerializer/BehaviorTreeSerializer.hpp"
 
 /// @brief コンストラクタ
 BehaviorTreeEditor::BehaviorTreeEditor()
@@ -223,7 +224,7 @@ void BehaviorTreeEditor::SaveCurrentTree()
     if (currentFileName_.empty()) return;
 
     // 変更を保存する
-    saver_.SaveTree(currentFileName_, nodes_, links_);
+    ToJson(nodes_, links_, currentFileName_);
 
     // 変更が保存されたのでフラグを下ろす
     isDirty_ = false;
@@ -236,7 +237,23 @@ void BehaviorTreeEditor::LoadTree(const std::string& fileName)
     // ファイルから読み込む前にエディタを初期状態にリセットする
     ClearEditor();
     currentFileName_ = fileName;
-    saver_.LoadTree(fileName, nodes_, links_);
+
+    // バイナリファイルから読み込む
+    bool isLoaded = LoadBin(nodes_, links_, fileName);
+
+    // バイナリファイルが存在しない場合はJSONファイルから読み込む
+    if (!isLoaded)
+    {
+        isLoaded = LoadJson(nodes_, links_, fileName);
+
+        if (!isLoaded)
+        {
+            // JSONファイルも存在しない場合は、エディタを初期状態に戻す
+            ClearEditor();
+            currentFileName_.clear();
+            return;
+        }
+    }
 
     // ノードの展開状態を管理するマップと前のフレームで展開されていたノードのセットをクリアする
     prevHiddenNodes_.clear();
@@ -309,8 +326,17 @@ std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& 
     std::vector<EditorNode> nodes;
     std::vector<EditorLink> links;
 
-    // ファイルからノードとリンクの情報を読み込む
-    saver_.LoadTree(fileName, nodes, links);
+    // バイナリファイルから読み込む
+    bool isLoaded = LoadBin(nodes, links, fileName);
+
+    // バイナリファイルが存在しない場合はJSONファイルから読み込む
+    if(!isLoaded)
+    {
+        isLoaded = LoadJson(nodes, links, fileName);
+
+        // JSONファイルも存在しない場合はnullptrを返す
+        if (!isLoaded)return nullptr;
+    }
 
     return BehaviorTreeFactory::CreateTree(nodes, links, npc, fileName);
 }

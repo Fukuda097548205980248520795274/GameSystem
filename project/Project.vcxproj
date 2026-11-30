@@ -338,8 +338,8 @@
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI\BehaviorTreeEditorUI.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.cpp" />
-    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.cpp" />
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
@@ -555,8 +555,8 @@
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorHistory\BehaviorTreeEditorHistory.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.hpp" />
-    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.hpp" />
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.hpp" />
     <ClInclude Include="Source\Engine\Audio\AudioStore\AudioData.hpp" />
     <ClInclude Include="Source\Engine\Audio\AudioSystem\AudioSystem.hpp" />

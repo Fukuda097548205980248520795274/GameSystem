@@ -428,9 +428,6 @@
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory">
       <UniqueIdentifier>{f18ce418-1286-4d74-8f78-bf50418eeb7c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager">
-      <UniqueIdentifier>{456de1ba-7d02-4de7-a219-df5b1e99c2cc}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager">
       <UniqueIdentifier>{3aad6fad-f3ce-45dc-b7db-a5c98e26bdf5}</UniqueIdentifier>
     </Filter>
@@ -442,6 +439,9 @@
     </Filter>
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI">
       <UniqueIdentifier>{3ae8c888-5f93-4017-b9f5-90178f6ac095}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer">
+      <UniqueIdentifier>{87f61d78-301f-442d-8157-1a889510a123}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -766,9 +766,6 @@
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.cpp">
-      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager</Filter>
-    </ClCompile>
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager</Filter>
     </ClCompile>
@@ -780,6 +777,9 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI\BehaviorTreeEditorUI.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1143,9 +1143,6 @@
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory\BehaviorTreeFactory.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFactory</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager\BehaviorTreeFileManager.hpp">
-      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeFileManager</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager</Filter>
     </ClInclude>
@@ -1154,6 +1151,9 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard\BehaviorTreeEditorClipboard.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditorClipboard</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

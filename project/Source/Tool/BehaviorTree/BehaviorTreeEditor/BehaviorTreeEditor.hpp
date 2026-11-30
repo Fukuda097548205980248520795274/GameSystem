@@ -7,7 +7,6 @@
 #include <unordered_set>
 #include "BehaviorTreeEditorHistory/BehaviorTreeEditorHistory.hpp"
 #include "BehaviorTreeEditorClipboard/BehaviorTreeEditorClipboard.hpp"
-#include "BehaviorTreeFileManager/BehaviorTreeFileManager.hpp"
 #include "BehaviorTreeProjectManager/BehaviorTreeProjectManager.hpp"
 
 struct ImNodesEditorContext;
@@ -101,9 +100,6 @@ private:
 
     /// @brief プロジェクトマネージャー
     BehaviorTreeProjectManager projectManager_;
-
-    /// @brief ツリー構造の保存と読み込みを担当するクラス
-    BehaviorTreeFileManager saver_;
 
 
     /// @brief 履歴管理クラス

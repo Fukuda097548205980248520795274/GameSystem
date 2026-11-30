@@ -11,7 +11,7 @@
 #include "Node/CompositeNode/UtilitySelectorNode/UtilitySelectorNode.hpp"
 #include "Node/CompositeNode/WeightedRandomSelectorNode/WeightedRandomSelectorNode.hpp"
 
-#include "../BehaviorTreeFileManager/BehaviorTreeFileManager.hpp"
+#include "../BehaviorTreeSerializer/BehaviorTreeSerializer.hpp"
 
 /// @brief エディタ上のノードとリンクからビヘイビアツリーを生成する
 /// @param editorNodes 
@@ -85,8 +85,19 @@ std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& 
         // サブツリーのファイルからノードとリンクを読み込む
         std::vector<EditorNode> subNodes;
         std::vector<EditorLink> subLinks;
-        BehaviorTreeFileManager setting;
-        setting.LoadTree(subName, subNodes, subLinks);
+
+
+        // バイナリファイルから読み込む
+        bool isLoaded = LoadBin(subNodes, subLinks, subName);
+
+        if (!isLoaded)
+        {
+            // バイナリファイルが存在しない場合はJSONファイルから読み込む
+            isLoaded = LoadJson(subNodes, subLinks, subName);
+
+            // JSONファイルも存在しない場合はnullptrを返す
+            if (!isLoaded) return nullptr;
+        }
 
         // サブツリーのルートノードを見つけて再帰的に構築する
         const EditorNode* subRoot = FindRootNode(subNodes, subLinks);
