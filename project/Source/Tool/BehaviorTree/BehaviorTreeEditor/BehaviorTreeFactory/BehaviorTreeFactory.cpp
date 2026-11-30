@@ -146,7 +146,13 @@ std::unique_ptr<Node> BehaviorTreeFactory::BuildNodeRecursive(const EditorNode& 
             // 子ノードが生成できた場合のみ、UtilitySelectorNodeに追加する
             if (childRuntimeNode)
             {
-                utilitySelector->AddChildWithScriptUtility(std::move(childRuntimeNode), childEditorNode.utilityMethodName);
+                std::string methodName = "";
+                auto it = editorNode.childUtilityMethodMap.find(childId);
+                if (it != editorNode.childUtilityMethodMap.end())
+                {
+                    methodName = it->second;
+                }
+                utilitySelector->AddChildWithScriptUtility(std::move(childRuntimeNode), methodName);
             }
         }
 

@@ -1,6 +1,8 @@
 #include "ScriptSystem.hpp"
 #include "Engine.hpp"
 
+#include <unordered_set>
+
 namespace
 {
     /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
@@ -556,6 +558,135 @@ asIScriptObject* Detail::ScriptSystem::GetBehaviorTreeScriptObject(Entity entity
 
     // なければ従来の本体 ScriptComponent のオブジェクトを返す
     return scriptManager_->GetScriptFromEntity(entity);
+}
+
+/// @brief ロード済みスクリプトから指定種別のメソッド名一覧を取得する
+/// @param type 
+/// @param filterClassName 
+/// @return 
+std::vector<std::string> Detail::ScriptSystem::GetBehaviorTreeMethods(BTMethodType type, const std::string& filterClassName) const
+{
+    // スクリプトマネージャが存在しない場合は空のリストを返す
+    std::vector<std::string> result;
+    if (!scriptManager_) return result;
+
+    // スクリプトエンジンを取得
+    asIScriptEngine* engine = scriptManager_->GetScriptEngine();
+    if (!engine) return result;
+
+    // 重複を避けるために一時的にunordered_setを使用
+    std::unordered_set<std::string> uniqueMethods;
+    asUINT modCount = engine->GetModuleCount();
+
+    // モジュールごとにループ
+    for (asUINT m = 0; m < modCount; ++m)
+    {
+        // モジュールを取得
+        asIScriptModule* mod = engine->GetModuleByIndex(m);
+        if (!mod) continue;
+
+        // モジュール内の型情報を取得
+        asUINT typeCount = mod->GetObjectTypeCount();
+        for (asUINT t = 0; t < typeCount; ++t)
+        {
+            asITypeInfo* typeInfo = mod->GetObjectTypeByIndex(t);
+            if (!typeInfo) continue;
+
+            // クラス名フィルタが指定されている場合は一致するもののみ対象
+            if (!filterClassName.empty() && filterClassName != typeInfo->GetName())
+                continue;
+
+            // メソッドごとにループ
+            asUINT methodCount = typeInfo->GetMethodCount();
+            for (asUINT f = 0; f < methodCount; ++f)
+            {
+                asIScriptFunction* func = typeInfo->GetMethodByIndex(f);
+                if (!func) continue;
+
+                // private / protected や引数ありのメソッドは除外
+                if (func->IsPrivate() || func->IsProtected()) continue;
+                if (func->GetParamCount() != 0) continue;
+
+                // 戻り値の型を取得
+                int returnTypeId = func->GetReturnTypeId();
+                std::string methodName = func->GetName();
+
+                // Conditionメソッドはbool型
+                if (type == BTMethodType::Condition && returnTypeId == asTYPEID_BOOL)
+                {
+                    if (uniqueMethods.insert(methodName).second)
+                        result.push_back(methodName);
+                }
+                else if (type == BTMethodType::Utility && returnTypeId == asTYPEID_FLOAT)
+                {
+                    // Utilityメソッドはfloat型
+                    if (uniqueMethods.insert(methodName).second)
+                        result.push_back(methodName);
+                }
+                else if (type == BTMethodType::Action && returnTypeId == asTYPEID_INT32)
+                {
+                    // "<ActionName>_Update" から "<ActionName>" を抽出
+                    const std::string suffix = "_Update";
+                    if (methodName.size() > suffix.size() &&
+                        methodName.compare(methodName.size() - suffix.size(), suffix.size(), suffix) == 0)
+                    {
+                        std::string actionName = methodName.substr(0, methodName.size() - suffix.size());
+                        if (uniqueMethods.insert(actionName).second)
+                            result.push_back(actionName);
+                    }
+                }
+            }
+        }
+    }
+
+    // ソートして返す
+    std::sort(result.begin(), result.end());
+    return result;
+}
+
+/// @brief ロード済みのスクリプトクラス名一覧を取得する
+/// @return 
+std::vector<std::string> Detail::ScriptSystem::GetLoadedScriptClassNames() const
+{
+    // スクリプトマネージャが存在しない場合は空のリストを返す
+    std::vector<std::string> classNames;
+    if (!scriptManager_) return classNames;
+
+    // スクリプトエンジンを取得
+    asIScriptEngine* engine = scriptManager_->GetScriptEngine();
+    if (!engine) return classNames;
+
+    // 重複を避けるために一時的にunordered_setを使用
+    std::unordered_set<std::string> uniqueNames;
+
+    // モジュールの数を取得
+    asUINT modCount = engine->GetModuleCount();
+    for (asUINT m = 0; m < modCount; ++m)
+    {
+        // モジュールを取得
+        asIScriptModule* mod = engine->GetModuleByIndex(m);
+        if (!mod) continue;
+
+        // モジュール内の型情報を取得
+        asUINT typeCount = mod->GetObjectTypeCount();
+        for (asUINT t = 0; t < typeCount; ++t)
+        {
+            // 型情報を取得
+            asITypeInfo* typeInfo = mod->GetObjectTypeByIndex(t);
+            if (!typeInfo) continue;
+
+            // クラス名を取得して、重複がなければリストに追加
+            std::string name = typeInfo->GetName();
+            if (uniqueNames.insert(name).second)
+            {
+                classNames.push_back(name);
+            }
+        }
+    }
+
+    // ソートして返す
+    std::sort(classNames.begin(), classNames.end());
+    return classNames;
 }
 
 /// @brief デバッグ用コールバック

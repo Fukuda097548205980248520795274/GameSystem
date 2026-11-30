@@ -31,6 +31,19 @@ namespace Detail
 		Script
 	};
 
+    // スクリプトの用途
+    enum class ScriptUseType
+    {
+        // 通常の挙動スクリプト (Initialize / Update)
+        Component,
+
+        // ビヘイビアツリーAI用 (Condition / Action / Utility)
+        BehaviorTree,
+
+        // 空のクラス（共通処理・データ構造など）
+        Empty
+    };
+
 	/// @brief アセットウィンドウ
 	class AssetsWindow
 	{
@@ -74,6 +87,12 @@ namespace Detail
 		/// @param scriptManager 
 		void DrawScriptTab(ScriptManager* scriptManager);
 
+        /// @brief 新規スクリプト作成時の初期コードを生成
+        /// @param className 
+        /// @param useType 
+        /// @return 
+        std::string GenerateInitialScriptCode(const std::string& className, ScriptUseType useType) const;
+
 	private:
 
 		// ドロップされたファイルのキュー
@@ -94,5 +113,17 @@ namespace Detail
 		const std::string kTextureDir = "./Cooked/Texture/";
 		const std::string kModelDir = "./Assets/Model/";
 		const std::string kScriptDir = "./Assets/Script/";
+
+
+    private:
+
+        // 新規スクリプト作成モーダルの表示フラグ
+        bool isOpenCreateScriptModal_ = false;
+
+        // 新規スクリプト名のバッファ
+        char newScriptNameBuffer_[128] = "";
+
+        // スクリプトの用途
+        ScriptUseType selectedScriptUseType_ = ScriptUseType::Component;
 	};
 }

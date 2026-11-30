@@ -21,6 +21,7 @@ bool ToJson(const std::vector<EditorNode>& nodes, const std::vector<EditorLink>&
         n["name"] = node.name;
         n["is_collapsed"] = node.isCollapsed;
 
+        // ノードの種類に応じて追加情報を保存する
         if (node.type == EditorNodeType::Condition || node.type == EditorNodeType::Action)
         {
             n["script_method_name"] = node.scriptMethodName;
@@ -36,11 +37,13 @@ bool ToJson(const std::vector<EditorNode>& nodes, const std::vector<EditorLink>&
         {
             n["sub_tree_file_name"] = node.subTreeFileName;
         }
-
-        // どのノードタイプでも UtilitySelector の子になり得るため、空でなければ保存する
-        if (!node.utilityMethodName.empty())
+        else if (node.type == EditorNodeType::UtilitySelector)
         {
-            n["utility_method_name"] = node.utilityMethodName;
+            // 子ノードごとのユーティリティメソッド名を保存する
+            for (auto& [childId, methodName] : node.childUtilityMethodMap)
+            {
+                n["child_utility_method_map"][std::to_string(childId)] = methodName;
+            }
         }
 
         rootJson["nodes"].push_back(n);
@@ -180,9 +183,14 @@ bool Deserialize(std::vector<EditorNode>& outNodes, std::vector<EditorLink>& out
         {
             node.scriptMethodName = n["script_method_name"].get<std::string>();
         }
-        if (n.contains("utility_method_name"))
+        else if (n.contains("child_utility_method_map"))
         {
-            node.utilityMethodName = n["utility_method_name"].get<std::string>();
+            // UtilitySelectorノードの場合は子ノードごとのユーティリティメソッド名を読み込む
+            for (auto& [childIdStr, methodName] : n["child_utility_method_map"].items())
+            {
+                int childId = std::stoi(childIdStr);
+                node.childUtilityMethodMap[childId] = methodName.get<std::string>();
+            }
         }
 
         // nodeの復元部分に追加

@@ -367,75 +367,78 @@ void Detail::AssetsWindow::DrawScriptTab(ScriptManager* scriptManager)
 	// 新規スクリプト作成ボタン
 	if (ImGui::Button("新規スクリプト作成"))
 	{
-		ImGui::OpenPopup("CreateScriptPopup");
+		ImGui::OpenPopup("Create New Script");
+        isOpenCreateScriptModal_ = false;
 	}
 
-	// 新規スクリプト作成のポップアップモーダル
-	if (ImGui::BeginPopupModal("CreateScriptPopup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-	{
-		// static変数で入力を保持する
-		static char scriptName[128] = "";
+    if (ImGui::BeginPopupModal("Create New Script", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("スクリプト名（クラス名）を入力してください : ");
+        ImGui::InputText("##ScriptName", newScriptNameBuffer_, sizeof(newScriptNameBuffer_));
 
-		ImGui::Text("新しいスクリプトの名前を入力してください。");
-		ImGui::TextDisabled("※この名前が「ファイル名」および「クラス名」になります。");
-		ImGui::InputText("名前", scriptName, sizeof(scriptName));
+        ImGui::Separator();
+        ImGui::Text("スクリプトの用途:");
 
-		ImGui::Separator();
+        int useTypeInt = static_cast<int>(selectedScriptUseType_);
+        ImGui::RadioButton("キャラクター / オブジェクトの挙動 (Initialize / Update)", &useTypeInt, static_cast<int>(ScriptUseType::Component));
+        ImGui::RadioButton("ビヘイビアツリー AI (Condition / Action / Utility)", &useTypeInt, static_cast<int>(ScriptUseType::BehaviorTree));
+        ImGui::RadioButton("空のクラス (共通処理・データ定義など)", &useTypeInt, static_cast<int>(ScriptUseType::Empty));
+        selectedScriptUseType_ = static_cast<ScriptUseType>(useTypeInt);
 
-		if (ImGui::Button("作成", ImVec2(120, 0)))
-		{
-			if (strlen(scriptName) > 0)
-			{
-				const std::string kAssetsDir = "./Assets/Script/";
-				if (!std::filesystem::exists(kAssetsDir))
-				{
-					std::filesystem::create_directories(kAssetsDir);
-				}
+        ImGui::Separator();
 
-				std::string fileName = kAssetsDir + std::string(scriptName) + ".as";
+        std::string className(newScriptNameBuffer_);
+        bool isValidName = !className.empty();
 
-				// 同名ファイルが存在しない場合のみ作成
-				if (!std::filesystem::exists(fileName))
-				{
-					std::ofstream ofs(fileName);
-					if (ofs.is_open())
-					{
-						ofs << "class " << scriptName << "\n";
-						ofs << "{\n";
-						ofs << "\t" << scriptName << "()\n";
-						ofs << "\t{\n";
-						ofs << "\t\t// コンストラクタ\n";
-						ofs << "\t}\n\n";
-						ofs << "\tvoid Initialize()\n";
-						ofs << "\t{\n";
-						ofs << "\t\t// 初期化処理\n";
-						ofs << "\t}\n\n";
-						ofs << "\tvoid Update()\n";
-						ofs << "\t{\n";
-						ofs << "\t\t// 更新処理\n";
-						ofs << "\t}\n";
-						ofs << "}\n";
-						ofs.close();
-					}
-				}
+        if (!isValidName)
+        {
+            ImGui::BeginDisabled();
+        }
 
-				// 入力をクリアしてポップアップを閉じる
-				memset(scriptName, 0, sizeof(scriptName));
-				ImGui::CloseCurrentPopup();
-			}
-		}
+        if (ImGui::Button("作成", ImVec2(120, 0)))
+        {
+            if (!std::filesystem::exists(kScriptDir))
+            {
+                std::filesystem::create_directories(kScriptDir);
+            }
 
-		ImGui::SameLine();
+            std::string filePath = kScriptDir + className + ".as";
 
-		if (ImGui::Button("キャンセル", ImVec2(120, 0)))
-		{
-			// 入力をクリアしてポップアップを閉じる
-			memset(scriptName, 0, sizeof(scriptName));
-			ImGui::CloseCurrentPopup();
-		}
+            // 同名ファイルが存在しない場合のみ作成
+            if (!std::filesystem::exists(filePath))
+            {
+                std::ofstream ofs(filePath);
+                if (ofs.is_open())
+                {
+                    ofs << GenerateInitialScriptCode(className, selectedScriptUseType_);
+                    ofs.close();
 
-		ImGui::EndPopup();
-	}
+                    // ScriptManager に即座にメタデータを登録して一覧に反映
+                    if (scriptManager)
+                    {
+                        scriptManager->RegisterScriptMetadata(className, className, filePath);
+                    }
+                }
+            }
+
+            newScriptNameBuffer_[0] = '\0';
+            ImGui::CloseCurrentPopup();
+        }
+
+        if (!isValidName)
+        {
+            ImGui::EndDisabled();
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル", ImVec2(120, 0)))
+        {
+            newScriptNameBuffer_[0] = '\0';
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
 
 
 
@@ -513,4 +516,86 @@ void Detail::AssetsWindow::DrawScriptTab(ScriptManager* scriptManager)
 	{
 		ImGui::TextDisabled("スクリプトを選択すると削除ボタンが表示されます");
 	}
+}
+
+/// @brief 新規スクリプト作成時の初期コードを生成
+/// @param className 
+/// @param useType 
+/// @return 
+std::string Detail::AssetsWindow::GenerateInitialScriptCode(const std::string& className, ScriptUseType useType) const
+{
+    std::string code;
+
+    switch (useType)
+    {
+    case ScriptUseType::Component:
+        code += "class " + className + "\n";
+        code += "{\n";
+        code += "    // public 変数はインスペクターから編集・保存できます\n";
+        code += "    // float speed = 5.0f;\n\n";
+        code += "    " + className + "()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    void Initialize()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    void Update()\n";
+        code += "    {\n";
+        code += "    }\n";
+        code += "}\n";
+        break;
+
+    case ScriptUseType::BehaviorTree:
+        code += "class " + className + "\n";
+        code += "{\n";
+        code += "    // public 変数はインスペクターから編集・保存できます\n";
+        code += "    // float detectRange = 10.0f;\n\n";
+        code += "    " + className + "()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    void Initialize()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // Condition ノード用 (戻り値: bool)\n";
+        code += "    // ==========================================\n";
+        code += "    bool IsTargetFound()\n";
+        code += "    {\n";
+        code += "        return false;\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // UtilitySelector ノード用 (戻り値: float スコア)\n";
+        code += "    // ==========================================\n";
+        code += "    float CalcAttackUtility()\n";
+        code += "    {\n";
+        code += "        return 0.0f;\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // Action ノード用 (<ActionName>_Exec / _Update / _Exit)\n";
+        code += "    // _Update 戻り値 -> 0: Success, 1: Failure, 2: Running\n";
+        code += "    // ==========================================\n";
+        code += "    void SampleAction_Exec()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    int SampleAction_Update()\n";
+        code += "    {\n";
+        code += "        return 0;\n";
+        code += "    }\n\n";
+        code += "    void SampleAction_Exit()\n";
+        code += "    {\n";
+        code += "    }\n";
+        code += "}\n";
+        break;
+
+    case ScriptUseType::Empty:
+        code += "class " + className + "\n";
+        code += "{\n";
+        code += "    " + className + "()\n";
+        code += "    {\n";
+        code += "    }\n";
+        code += "}\n";
+        break;
+    }
+
+    return code;
 }

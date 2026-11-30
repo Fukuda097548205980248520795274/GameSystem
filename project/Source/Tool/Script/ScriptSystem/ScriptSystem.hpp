@@ -8,6 +8,22 @@ namespace Detail
 
 	class ScriptSystem
 	{
+    public:
+
+        // @brief BehaviorTreeのメソッド種別
+        enum class BTMethodType
+        {
+            // bool Method()
+            Condition,
+
+            // int <Name>_Update() -> <Name> を抽出
+            Action,
+
+            // float Method()
+            Utility
+        };
+
+
 	public:
 
 		/// @brief コンストラクタ
@@ -63,6 +79,16 @@ namespace Detail
         /// @param entity 
         /// @return 
         asIScriptObject* GetBehaviorTreeScriptObject(Entity entity);
+
+        /// @brief ロード済みスクリプトから指定種別のメソッド名一覧を取得する
+        /// @param type 
+        /// @param filterClassName 
+        /// @return 
+        std::vector<std::string> GetBehaviorTreeMethods(BTMethodType type, const std::string& filterClassName = "") const;
+
+        /// @brief ロード済みのスクリプトクラス名一覧を取得する
+        /// @return 
+        std::vector<std::string> GetLoadedScriptClassNames() const;
 
 
 	private:

@@ -53,8 +53,8 @@ struct EditorNode
     // Actionノードの場合のアクションタイプ
     std::string scriptMethodName = "";
 
-    // UtilitySelectorノードのメソッド名を保持するための文字列
-    std::string utilityMethodName = "";
+    // UtilitySelectorノードの場合のユーティリティメソッド名を保持するマップ
+    std::unordered_map<int, std::string> childUtilityMethodMap;
 };
 
 // エディタ上のリンクを表す構造体

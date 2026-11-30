@@ -101,6 +101,9 @@ private:
     /// @brief プロジェクトマネージャー
     BehaviorTreeProjectManager projectManager_;
 
+    // / @brief スクリプトクラス名の絞り込み用の文字列
+    std::string filterScriptClassName_ = "";
+
 
     /// @brief 履歴管理クラス
     std::unique_ptr<BehaviorTreeEditorHistory> history_ = nullptr;
@@ -222,10 +225,14 @@ private:
     /// @param node 
     void DrawSubTreeNodeSettings(EditorNode& node);
 
-    /// @brief スクリプトドロップスロットを描画する
+    /// @brief スクリプトメソッド選択用のコンボボックスを描画する
     /// @param label 
-    /// @param targetScriptName 
+    /// @param targetMethodName 
+    /// @param methods 
     /// @return 
-    bool DrawScriptDropSlot(const char* label, std::string& targetScriptName);
+    bool DrawScriptMethodCombo(const char* label, std::string& targetMethodName, const std::vector<std::string>& methods);
+
+    /// @brief 対象スクリプトクラスの絞り込みコンボボックスを描画する
+    void DrawScriptClassFilterCombo();
 };
 

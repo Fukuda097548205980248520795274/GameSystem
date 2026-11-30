@@ -1076,37 +1076,42 @@ void BehaviorTreeEditor::DrawNodeContent(EditorNode& node)
 /// @param node 
 void BehaviorTreeEditor::DrawUtilitySelectorNodeSettings(EditorNode& node)
 {
-    ImGui::Text("子ノードの評価関数設定 :");
-    ImGui::Separator();
-
     ImGui::SeparatorText("ユーティリティスクリプト設定");
-    ImGui::InputText("関数名", node.utilityMethodName.data(), node.utilityMethodName.size());
+    DrawScriptClassFilterCombo();
+
+    auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
+    if (!scriptSystem) return;
+
+    auto methods = scriptSystem->GetBehaviorTreeMethods(
+        Detail::ScriptSystem::BTMethodType::Utility, filterScriptClassName_);
+
+    ImGui::Separator();
+    ImGui::Text("子ノードごとの評価関数設定 :");
 
     bool hasChildren = false;
-
-    // エディタ上のすべての接続線（リンク）から、このノードが出発点（親）になっているものを探す
     for (const auto& link : links_)
     {
         if (link.startNodeId == node.id)
         {
             hasChildren = true;
-            int childId = link.endNodeId; // 繋がっている子ノードのID
+            int childId = link.endNodeId;
 
-            // UIをわかりやすくするため、子ノードの名前を取得する（Action名など）
+            // 子ノードの表示名を取得
             std::string childName = "Node ID: " + std::to_string(childId);
-            auto childIt = std::find_if(nodes_.begin(), nodes_.end(), [childId](const EditorNode& n) { return n.id == childId; });
-            if (childIt != nodes_.end())
+            auto childIt = std::find_if(nodes_.begin(), nodes_.end(),
+                [childId](const EditorNode& n) { return n.id == childId; });
+            if (childIt != nodes_.end() && childIt->name[0] != '\0')
             {
                 childName = childIt->name;
             }
 
-            // 子ノードの名前を表示
             ImGui::Text("▶ %s", childName.c_str());
 
-            // ImGuiでは同じラベルのUIが複数あるとバグるため、ラベル名にIDを混ぜて一意にする（##以降は画面に表示されない）
-            std::string comboLabel = "##UtilityCombo_" + std::to_string(childId);
+            // 子ノードIDごとにマップへアクセスしてコンボボックスを描画
+            std::string comboLabel = "評価関数##UtilityCombo_" + std::to_string(childId);
+            DrawScriptMethodCombo(comboLabel.c_str(), node.childUtilityMethodMap[childId], methods);
 
-            ImGui::Spacing(); // 少し隙間を空ける
+            ImGui::Spacing();
         }
     }
 
@@ -1172,7 +1177,22 @@ void BehaviorTreeEditor::DrawWeightedRandomSelectorNodeSettings(EditorNode& node
 void BehaviorTreeEditor::DrawConditionNodeSettings(EditorNode& node)
 {
     ImGui::SeparatorText("条件スクリプト設定");
-    ImGui::InputText("関数名", node.scriptMethodName.data(), node.scriptMethodName.size());
+    DrawScriptClassFilterCombo();
+
+    auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
+    if (!scriptSystem) return;
+
+    auto methods = scriptSystem->GetBehaviorTreeMethods(
+        Detail::ScriptSystem::BTMethodType::Condition, filterScriptClassName_);
+
+    if (DrawScriptMethodCombo("条件関数##ConditionCombo", node.scriptMethodName, methods))
+    {
+        // ノード名が未設定なら選択した関数名を自動入力
+        if (node.name[0] == '\0' && !node.scriptMethodName.empty())
+        {
+            strncpy_s(node.name, node.scriptMethodName.c_str(), sizeof(node.name) - 1);
+        }
+    }
 }
 
 /// @brief アクションノードの設定UIを描画する
@@ -1180,7 +1200,21 @@ void BehaviorTreeEditor::DrawConditionNodeSettings(EditorNode& node)
 void BehaviorTreeEditor::DrawActionNodeSettings(EditorNode& node)
 {
     ImGui::SeparatorText("アクションスクリプト設定");
-    ImGui::InputText("アクション名", node.scriptMethodName.data(), node.scriptMethodName.size());
+    DrawScriptClassFilterCombo();
+
+    auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
+    if (!scriptSystem) return;
+
+    auto methods = scriptSystem->GetBehaviorTreeMethods(
+        Detail::ScriptSystem::BTMethodType::Action, filterScriptClassName_);
+
+    if (DrawScriptMethodCombo("アクション##ActionCombo", node.scriptMethodName, methods))
+    {
+        if (node.name[0] == '\0' && !node.scriptMethodName.empty())
+        {
+            strncpy_s(node.name, node.scriptMethodName.c_str(), sizeof(node.name) - 1);
+        }
+    }
 }
 
 /// @brief サブツリーノードの設定UIを描画する
@@ -1244,6 +1278,109 @@ void BehaviorTreeEditor::DrawSubTreeNodeSettings(EditorNode& node)
                 ImGui::SetItemDefaultFocus();
         }
 
+        ImGui::EndCombo();
+    }
+}
+
+/// @brief スクリプトメソッド選択用のコンボボックスを描画する
+/// @param label 
+/// @param targetMethodName 
+/// @param methods 
+/// @return 
+bool BehaviorTreeEditor::DrawScriptMethodCombo(const char* label, std::string& targetMethodName, const std::vector<std::string>& methods)
+{
+    bool changed = false;
+
+    // 現在の設定値がリスト内に存在するかチェック（リネーム・削除時の警告表示用）
+    bool existsInList = targetMethodName.empty() ||
+        (std::find(methods.begin(), methods.end(), targetMethodName) != methods.end());
+
+    const char* preview = targetMethodName.empty() ? "メソッドを選択..." : targetMethodName.c_str();
+
+    if (!existsInList)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+    }
+
+    if (ImGui::BeginCombo(label, preview))
+    {
+        if (!existsInList) ImGui::PopStyleColor(); // ドロップダウン内は通常色に戻す
+
+        // 未設定に戻す選択肢
+        if (ImGui::Selectable("(なし)", targetMethodName.empty()))
+        {
+            if (!targetMethodName.empty())
+            {
+                history_->SaveHistory(nodes_, links_, currentId_);
+                targetMethodName.clear();
+                isDirty_ = true;
+                changed = true;
+            }
+        }
+
+        for (const auto& method : methods)
+        {
+            bool isSelected = (targetMethodName == method);
+            if (ImGui::Selectable(method.c_str(), isSelected))
+            {
+                if (!isSelected)
+                {
+                    history_->SaveHistory(nodes_, links_, currentId_);
+                    targetMethodName = method;
+                    isDirty_ = true;
+                    changed = true;
+                }
+            }
+            if (isSelected) ImGui::SetItemDefaultFocus();
+        }
+
+        ImGui::EndCombo();
+    }
+    else if (!existsInList)
+    {
+        ImGui::PopStyleColor();
+    }
+
+    if (!existsInList)
+    {
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "※スクリプト内に該当メソッドが見つかりません");
+    }
+
+    if (methods.empty())
+    {
+        ImGui::TextDisabled("※利用可能なメソッドがロードされていません");
+    }
+
+    return changed;
+}
+
+/// @brief 対象スクリプトクラスの絞り込みコンボボックスを描画する
+void BehaviorTreeEditor::DrawScriptClassFilterCombo()
+{
+    auto* engine = Engine::GetInstance();
+    if (!engine || !engine->GetScriptSystem()) return;
+
+    auto classNames = engine->GetScriptSystem()->GetLoadedScriptClassNames();
+    const char* preview = filterScriptClassName_.empty() ? "すべて表示" : filterScriptClassName_.c_str();
+
+    if (ImGui::BeginCombo("参照クラス", preview))
+    {
+        bool isAllSelected = filterScriptClassName_.empty();
+        if (ImGui::Selectable("すべて表示", isAllSelected))
+        {
+            filterScriptClassName_.clear();
+        }
+        if (isAllSelected) ImGui::SetItemDefaultFocus();
+
+        for (const auto& className : classNames)
+        {
+            bool isSelected = (filterScriptClassName_ == className);
+            if (ImGui::Selectable(className.c_str(), isSelected))
+            {
+                filterScriptClassName_ = className;
+            }
+            if (isSelected) ImGui::SetItemDefaultFocus();
+        }
         ImGui::EndCombo();
     }
 }
