@@ -443,6 +443,15 @@
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer">
       <UniqueIdentifier>{87f61d78-301f-442d-8157-1a889510a123}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Game\Collision">
+      <UniqueIdentifier>{e9510111-21d4-4ab5-9722-bbef62297cf2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Collision\CollisionShape">
+      <UniqueIdentifier>{7586c2ce-2b96-4db0-9407-98278b5bf7cf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Collision\CollisionFunc">
+      <UniqueIdentifier>{cfd259ab-27e1-4f9e-9c56-1362395b214b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -780,6 +789,9 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\Collision\CollisionFunc\CollisionFunc.cpp">
+      <Filter>Source\Game\Collision\CollisionFunc</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1154,6 +1166,12 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Collision\CollisionShape\CollisionShape.hpp">
+      <Filter>Source\Game\Collision\CollisionShape</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\Collision\CollisionFunc\CollisionFunc.hpp">
+      <Filter>Source\Game\Collision\CollisionFunc</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
