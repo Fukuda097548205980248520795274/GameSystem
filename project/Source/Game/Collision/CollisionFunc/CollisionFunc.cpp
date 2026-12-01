@@ -16,11 +16,7 @@ namespace
     inline Vector3 WorldPointToOBBLocal(const Vector3& point, const OBBShape& obb)
     {
         Vector3 d = point - obb.center;
-        return {
-            Dot(d, obb.oriented[0]),
-            Dot(d, obb.oriented[1]),
-            Dot(d, obb.oriented[2])
-        };
+        return { Dot(d, obb.oriented[0]), Dot(d, obb.oriented[1]), Dot(d, obb.oriented[2]) };
     }
 
     /// @brief ワールド空間の方向ベクトルをOBBのローカル空間へ変換（平行移動なし）
@@ -29,11 +25,7 @@ namespace
     /// @return 
     inline Vector3 WorldVectorToOBBLocal(const Vector3& vec, const OBBShape& obb)
     {
-        return {
-            Dot(vec, obb.oriented[0]),
-            Dot(vec, obb.oriented[1]),
-            Dot(vec, obb.oriented[2])
-        };
+        return { Dot(vec, obb.oriented[0]), Dot(vec, obb.oriented[1]), Dot(vec, obb.oriented[2]) };
     }
 
     /// @brief AABBと直線/半直線/線分の共通スラブ判定（ゼロ除算対策済み）
@@ -45,23 +37,29 @@ namespace
     /// @return 
     bool IntersectAABBSlab(const AABBShape& aabb, const Vector3& start, const Vector3& diff, float tMinLimit, float tMaxLimit)
     {
+        // AABBの最小・最大座標を計算
         const float minBound[3] = { aabb.center.x - aabb.radius.x, aabb.center.y - aabb.radius.y, aabb.center.z - aabb.radius.z };
         const float maxBound[3] = { aabb.center.x + aabb.radius.x, aabb.center.y + aabb.radius.y, aabb.center.z + aabb.radius.z };
         const float s[3] = { start.x, start.y, start.z };
         const float d[3] = { diff.x, diff.y, diff.z };
 
+        // tMinとtMaxの初期値を設定
         float tMin = tMinLimit;
         float tMax = tMaxLimit;
 
+        // 各軸ごとにスラブ判定
         for (int i = 0; i < 3; ++i)
         {
+            // 軸に平行な場合、始点がスラブ外なら交差しない
             if (std::fabs(d[i]) < kEpsilon)
             {
                 // 軸に平行な場合、始点がスラブ外なら交差しない
                 if (s[i] < minBound[i] || s[i] > maxBound[i])
                     return false;
-            } else
+            }
+            else
             {
+                // 軸に平行でない場合、スラブの交点を計算
                 float invD = 1.0f / d[i];
                 float t1 = (minBound[i] - s[i]) * invD;
                 float t2 = (maxBound[i] - s[i]) * invD;
@@ -74,6 +72,7 @@ namespace
                     return false;
             }
         }
+
         return true;
     }
 }
@@ -138,7 +137,7 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
 
     float ra, rb;
 
-    // 1. OBB1 の各軸 (A0, A1, A2)
+    // OBB1 の各軸 (A0, A1, A2)
     for (int i = 0; i < 3; ++i)
     {
         ra = e1[i];
@@ -146,7 +145,7 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
         if (std::fabs(t[i]) > ra + rb) return result;
     }
 
-    // 2. OBB2 の各軸 (B0, B1, B2)
+    // OBB2 の各軸 (B0, B1, B2)
     for (int i = 0; i < 3; ++i)
     {
         ra = e1[0] * AbsR[0][i] + e1[1] * AbsR[1][i] + e1[2] * AbsR[2][i];
@@ -154,7 +153,8 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
         if (std::fabs(t[0] * R[0][i] + t[1] * R[1][i] + t[2] * R[2][i]) > ra + rb) return result;
     }
 
-    // 3. 外積軸 (A0 x B0, B1, B2)
+
+    // 外積軸 (A0 x B0, B1, B2)
     ra = e1[1] * AbsR[2][0] + e1[2] * AbsR[1][0];
     rb = e2[1] * AbsR[0][2] + e2[2] * AbsR[0][1];
     if (std::fabs(t[2] * R[1][0] - t[1] * R[2][0]) > ra + rb) return result;
@@ -167,7 +167,8 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
     rb = e2[0] * AbsR[0][1] + e2[1] * AbsR[0][0];
     if (std::fabs(t[2] * R[1][2] - t[1] * R[2][2]) > ra + rb) return result;
 
-    // 4. 外積軸 (A1 x B0, B1, B2)
+
+    // 外積軸 (A1 x B0, B1, B2)
     ra = e1[0] * AbsR[2][0] + e1[2] * AbsR[0][0];
     rb = e2[1] * AbsR[1][2] + e2[2] * AbsR[1][1];
     if (std::fabs(t[0] * R[2][0] - t[2] * R[0][0]) > ra + rb) return result;
@@ -180,7 +181,8 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
     rb = e2[0] * AbsR[1][1] + e2[1] * AbsR[1][0];
     if (std::fabs(t[0] * R[2][2] - t[2] * R[0][2]) > ra + rb) return result;
 
-    // 5. 外積軸 (A2 x B0, B1, B2)
+
+    // 外積軸 (A2 x B0, B1, B2)
     ra = e1[0] * AbsR[1][0] + e1[1] * AbsR[0][0];
     rb = e2[1] * AbsR[2][2] + e2[2] * AbsR[2][1];
     if (std::fabs(t[1] * R[0][0] - t[0] * R[1][0]) > ra + rb) return result;
@@ -194,6 +196,7 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
     if (std::fabs(t[1] * R[0][2] - t[0] * R[1][2]) > ra + rb) return result;
 
     result.isHit = true;
+
     return result;
 }
 
@@ -205,6 +208,7 @@ CollisionResult CollisionCheckFunc(const SphereShape& sphere, const AABBShape& a
 {
     CollisionResult result;
 
+    // 球の中心点をAABBの範囲内にクランプして、最も近い点を求める
     Vector3 closestPoint = {
         std::clamp(sphere.center.x, aabb.center.x - aabb.radius.x, aabb.center.x + aabb.radius.x),
         std::clamp(sphere.center.y, aabb.center.y - aabb.radius.y, aabb.center.y + aabb.radius.y),
@@ -235,6 +239,7 @@ CollisionResult CollisionCheckFunc(const CapsuleShape& capsule, const SphereShap
     float diffLenSq = capsule.diff.LengthSq();
     Vector3 closestPoint = capsule.start;
 
+    // カプセルの線分上の最近接点を求める
     if (diffLenSq > kEpsilon)
     {
         float t = Dot(sphere.center - capsule.start, capsule.diff) / diffLenSq;
@@ -257,6 +262,7 @@ CollisionResult CollisionCheckFunc(const CapsuleShape& capsule, const AABBShape&
     const Vector3 min = aabb.center - aabb.radius;
     const Vector3 max = aabb.center + aabb.radius;
 
+    // AABBの範囲内にクランプして、最も近い点を求める関数
     auto GetClosestPointDistanceSq = [&min, &max](const Vector3& p) -> float
         {
             float dx = std::clamp(p.x, min.x, max.x) - p.x;
@@ -276,11 +282,12 @@ CollisionResult CollisionCheckFunc(const CapsuleShape& capsule, const AABBShape&
         float m1 = low + third;
         float m2 = high - third;
 
-        if (GetClosestPointDistanceSq(capsule.start + capsule.diff * m1) <
-            GetClosestPointDistanceSq(capsule.start + capsule.diff * m2))
+        // AABBに最も近い点を求める距離の二乗を比較して、探索範囲を絞る
+        if (GetClosestPointDistanceSq(capsule.start + capsule.diff * m1) < GetClosestPointDistanceSq(capsule.start + capsule.diff * m2))
         {
             high = m2;
-        } else
+        }
+        else
         {
             low = m1;
         }
@@ -300,11 +307,7 @@ CollisionResult CollisionCheckFunc(const CapsuleShape& capsule, const AABBShape&
 CollisionResult CollisionCheckFunc(const CapsuleShape& capsule, const OBBShape& obb)
 {
     AABBShape aabbOBBLocal = { Vector3(0.0f, 0.0f, 0.0f), obb.radius };
-    CapsuleShape capsuleOBBLocal = {
-        WorldPointToOBBLocal(capsule.start, obb),
-        WorldVectorToOBBLocal(capsule.diff, obb),
-        capsule.radius
-    };
+    CapsuleShape capsuleOBBLocal = { WorldPointToOBBLocal(capsule.start, obb),WorldVectorToOBBLocal(capsule.diff, obb),capsule.radius };
     return CollisionCheckFunc(capsuleOBBLocal, aabbOBBLocal);
 }
 
@@ -345,9 +348,9 @@ CollisionResult CollisionCheckFunc(const PlaneShape& plane, const LineShape& lin
     CollisionResult result;
     float NdotD = Dot(plane.normal, line.diff);
 
+    // 直線が平行な場合、始点が平面上にあるかどうかで判定
     if (std::fabs(NdotD) < kEpsilon)
     {
-        // 平行だが平面上に乗っている場合はヒット
         result.isHit = std::fabs(Dot(plane.normal, line.start) - plane.distance) < kEpsilon;
         return result;
     }
@@ -366,6 +369,7 @@ CollisionResult CollisionCheckFunc(const PlaneShape& plane, const RayShape& ray)
     CollisionResult result;
     float NdotD = Dot(plane.normal, ray.diff);
 
+    // 半直線が平行な場合、始点が平面上にあるかどうかで判定
     if (std::fabs(NdotD) < kEpsilon)
     {
         result.isHit = std::fabs(Dot(plane.normal, ray.start) - plane.distance) < kEpsilon;
@@ -386,6 +390,7 @@ CollisionResult CollisionCheckFunc(const PlaneShape& plane, const SegmentShape& 
     CollisionResult result;
     float NdotD = Dot(plane.normal, segment.diff);
 
+    // 線分が平行な場合、始点が平面上にあるかどうかで判定
     if (std::fabs(NdotD) < kEpsilon)
     {
         result.isHit = std::fabs(Dot(plane.normal, segment.start) - plane.distance) < kEpsilon;
@@ -477,6 +482,7 @@ float IntersectSegmentOBB(const SegmentShape& segment, const OBBShape& obb)
     Vector3 p = segment.start - obb.center;
     const float kRadius[3] = { obb.radius.x, obb.radius.y, obb.radius.z };
 
+    // 各軸ごとにスラブ判定
     for (int i = 0; i < 3; ++i)
     {
         const Vector3& axis = obb.oriented[i];
@@ -485,6 +491,7 @@ float IntersectSegmentOBB(const SegmentShape& segment, const OBBShape& obb)
         float f = Dot(p, axis);
         float g = Dot(segment.diff, axis);
 
+        // 軸に平行な場合、始点がスラブ外なら交差しない
         if (std::fabs(g) > kEpsilon)
         {
             float invG = 1.0f / g;
@@ -496,7 +503,8 @@ float IntersectSegmentOBB(const SegmentShape& segment, const OBBShape& obb)
             if (t2 < tMax) tMax = t2;
 
             if (tMin > tMax) return -1.0f;
-        } else
+        }
+        else
         {
             if (-e - f > 0.0f || e - f < 0.0f) return -1.0f;
         }
