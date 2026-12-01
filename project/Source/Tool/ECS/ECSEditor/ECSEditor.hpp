@@ -52,6 +52,10 @@ namespace Detail
 		/// @brief プレイコントロールの描画
 		void DrawPlayControls(SceneManager* sceneManager);
 
+        /// @brief エンティティにモデルをアタッチする
+        /// @param entity 
+        void DetachModelFromEntity(Entity entity);
+
 
     private:
 

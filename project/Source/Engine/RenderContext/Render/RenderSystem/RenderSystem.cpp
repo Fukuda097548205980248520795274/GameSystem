@@ -969,64 +969,91 @@ Matrix4x4 Detail::RenderSystem::CalculateGlobalWorldMatrix(Entity entity, Entity
 /// @param rootEntity 
 void Detail::RenderSystem::DetachModelFromEntity(Entity rootEntity)
 {
+    if (rootEntity == kNullEntity) return;
+
     auto engine = Engine::GetInstance();
     if (!engine) return;
 
     auto registry = engine->GetRegistryECS();
     if (!registry) return;
 
-    // 再帰的にモデル由来のノードエンティティを破棄するラムダ
-    std::function<void(Entity)> DestroyNodeChildren = [&](Entity parent)
+    // モデル由来のノード（NodeComponentを持つ子エンティティ）を再帰的に破棄するラムダ
+    std::function<void(Entity)> DestroyModelNodeRecursive = [&](Entity target)
         {
-            // 通常階層のクリーンアップ
-            if (auto hierarchy = registry->GetComponent<HierarchyComponent>(parent))
+            if (auto hierarchy = registry->GetComponent<HierarchyComponent>(target))
             {
-                std::vector<Entity> remainingChildren;
-                for (Entity child : hierarchy->children)
+                auto childrenCopy = hierarchy->children;
+                for (Entity child : childrenCopy)
                 {
-                    if (registry->HasComponent<NodeComponent>(child))
-                    {
-                        DestroyNodeChildren(child);
-                        registry->DestroyEntity(child); // ※環境に合わせて削除関数名を変更
-                    }
-                    else
-                    {
-                        // 手動で追加されたモデル以外の子エンティティは残す
-                        remainingChildren.push_back(child);
-                    }
+                    DestroyModelNodeRecursive(child);
                 }
-                hierarchy->children = std::move(remainingChildren);
             }
-
-            // ジョイント階層のクリーンアップ
-            if (auto jointHierarchy = registry->GetComponent<JointHierarchyComponent>(parent))
+            if (auto jointHierarchy = registry->GetComponent<JointHierarchyComponent>(target))
             {
-                std::vector<Entity> remainingJoints;
-                for (Entity child : jointHierarchy->children)
+                auto childrenCopy = jointHierarchy->children;
+                for (Entity child : childrenCopy)
                 {
-                    if (registry->HasComponent<NodeComponent>(child))
-                    {
-                        DestroyNodeChildren(child);
-                        registry->DestroyEntity(child);
-                    }
-                    else
-                    {
-                        remainingJoints.push_back(child);
-                    }
+                    DestroyModelNodeRecursive(child);
                 }
-                jointHierarchy->children = std::move(remainingJoints);
+            }
+            registry->DestroyEntity(target);
+        };
+
+    // 1. 通常階層（HierarchyComponent）からモデル由来のノードだけを削除
+    if (auto hierarchy = registry->GetComponent<HierarchyComponent>(rootEntity))
+    {
+        std::vector<Entity> remainingChildren;
+        for (Entity child : hierarchy->children)
+        {
+            if (registry->HasComponent<NodeComponent>(child))
+            {
+                DestroyModelNodeRecursive(child);
+            } else
+            {
+                remainingChildren.push_back(child);
+            }
+        }
+        hierarchy->children = std::move(remainingChildren);
+
+        // 親も子も無くなった場合は HierarchyComponent 自体も削除
+        if (hierarchy->parent == kNullEntity && hierarchy->children.empty())
+        {
+            registry->RemoveComponent<HierarchyComponent>(rootEntity);
+        }
+    }
+
+    // 2. ジョイント階層（JointHierarchyComponent）の子をすべて破棄してコンポーネントを削除
+    if (auto jointHierarchy = registry->GetComponent<JointHierarchyComponent>(rootEntity))
+    {
+        auto childrenCopy = jointHierarchy->children;
+        for (Entity child : childrenCopy)
+        {
+            DestroyModelNodeRecursive(child);
+        }
+        registry->RemoveComponent<JointHierarchyComponent>(rootEntity);
+    }
+
+    // 3. ルートエンティティからモデル関連コンポーネントを一括削除
+    auto removeIfHas = [&](auto tag)
+        {
+            using CompT = decltype(tag);
+            if (registry->HasComponent<CompT>(rootEntity))
+            {
+                registry->RemoveComponent<CompT>(rootEntity);
             }
         };
 
-    DestroyNodeChildren(rootEntity);
-
-    // ルートのアニメーション／スケルトンを一度リセット
-    if (registry->HasComponent<AnimationComponent>(rootEntity))
-    {
-        registry->RemoveComponent<AnimationComponent>(rootEntity);
-    }
-    if (registry->HasComponent<SkeletonComponent>(rootEntity))
-    {
-        registry->RemoveComponent<SkeletonComponent>(rootEntity);
-    }
+    removeIfHas(ModelComponent{});
+    removeIfHas(AnimationComponent{});
+    removeIfHas(SkeletonComponent{});
+    removeIfHas(RenderComponent{});
+    removeIfHas(MeshDrawComponent{ 0 });
+    removeIfHas(PSOComponent{ "" });
+    removeIfHas(MaterialComponent{});
+    removeIfHas(UVTransformComponent{});
+    removeIfHas(TextureComponent{});
+    removeIfHas(TransformConstantBufferComponent{ 0 });
+    removeIfHas(MaterialConstantBufferComponent{ 0 });
+    removeIfHas(SkinClusterComponent{});
+    removeIfHas(SkinningInstanceComponent{});
 }

@@ -238,6 +238,19 @@ void Detail::ECSEditor::DrawPlayControls(SceneManager* sceneManager)
     }
 }
 
+/// @brief エンティティにモデルをアタッチする
+/// @param entity 
+void Detail::ECSEditor::DetachModelFromEntity(Entity entity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine || entity == kNullEntity) return;
+
+    if (auto renderSystem = engine->GetRenderSystem())
+    {
+        renderSystem->DetachModelFromEntity(entity);
+    }
+}
+
 /// @brief エンティティにスクリプトを割り当てる
 /// @param entity 
 /// @param scriptHandle 

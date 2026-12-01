@@ -539,7 +539,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             });
 
         // ModelComponent
-        DrawComponent<ModelComponent>(entity, "モデル", [this, engine, entity](ModelComponent* model)
+        bool shouldDetachModel = false;
+        DrawComponent<ModelComponent>(entity, "モデル", [this, engine, entity, &shouldDetachModel](ModelComponent* model)
             {
                 ImGui::Text("ハンドル : Index(%u), Gen(%u)", model->handle.index, model->handle.generation);
 
@@ -557,7 +558,22 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     }
                     ImGui::EndDragDropTarget();
                 }
-            });
+
+                // モデル関連コンポーネントの一括削除ボタン
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.2f, 0.2f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.85f, 0.25f, 0.25f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.6f, 0.15f, 0.15f, 1.0f));
+                if (ImGui::Button("モデル関連を一括削除", ImVec2(-1, 0)))
+                {
+                    shouldDetachModel = true;
+                }
+                ImGui::PopStyleColor(3);
+            }, false);
+
+        if (shouldDetachModel)
+        {
+            DetachModelFromEntity(entity);
+        }
 
         // UVTransformComponent
         DrawComponent<UVTransformComponent>(entity, "UVトランスフォーム", [this, engine](UVTransformComponent* uvTransform)
