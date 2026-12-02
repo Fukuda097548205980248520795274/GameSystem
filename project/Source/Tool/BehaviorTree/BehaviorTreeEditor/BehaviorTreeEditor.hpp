@@ -55,6 +55,10 @@ public:
     /// @return 
     std::unique_ptr<BehaviorTree> CreateTree(const std::string& fileName, Entity npc);
 
+    /// @brief ビヘイビアツリーファイルの一覧を取得する
+    /// @return 
+    std::vector<std::string> GetBehaviorTreeFileList() { return projectManager_.GetFileList(); }
+
     /// @brief UIを描画する
     void DrawUI();
 
@@ -190,10 +194,6 @@ private:
     /// @brief ルートノードのIDを取得する関数
     /// @return 
     int FindRootNodeId() const;
-
-    /// @brief 保存されているビヘイビアツリーファイルの一覧を取得する
-    /// @return 
-    std::vector<std::string> GetBehaviorTreeFileList() { return projectManager_.GetFileList(); }
 
 
 private:

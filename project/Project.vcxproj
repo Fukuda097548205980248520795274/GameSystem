@@ -314,6 +314,7 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Source\Game\BehaviorTree\BehaviorTree.cpp" />
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.cpp" />
     <ClCompile Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -556,6 +557,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp" />
     <ClInclude Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.hpp" />
     <ClInclude Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.hpp" />
     <ClInclude Include="Source\Tool\Collision\CollisionShape\CollisionShape.hpp" />

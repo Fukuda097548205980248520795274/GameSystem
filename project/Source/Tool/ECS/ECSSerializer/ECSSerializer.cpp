@@ -416,6 +416,7 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             auto* c = registry->GetComponent<BehaviorTreeComponent>(entity);
             auto& btJson = entityJson["components"]["BehaviorTreeComponent"];
 
+            btJson["treeFileName"] = c->treeFileName;
             btJson["filePath"] = c->filePath;
             btJson["moduleName"] = c->moduleName;
             btJson["className"] = c->className;
@@ -1025,6 +1026,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             const auto& btJson = componentsJson["BehaviorTreeComponent"];
             BehaviorTreeComponent comp;
 
+            comp.treeFileName = btJson.value("treeFileName", "");
             comp.filePath = btJson.value("filePath", "");
             comp.moduleName = btJson.value("moduleName", "");
             comp.className = btJson.value("className", "");
@@ -1098,6 +1100,9 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
                     );
                 }
             }
+
+            // レジストリに BehaviorTreeComponent を追加
+            registry->AddComponent<BehaviorTreeComponent>(newId, comp);
         }
 
         // TagComponent の復元

@@ -312,6 +312,162 @@
                 }
             },
             "id": 7
+        },
+        {
+            "components": {
+                "BehaviorTreeComponent": {
+                    "className": "EnemyAI",
+                    "filePath": "./Assets/Script/EnemyAI.as",
+                    "moduleName": "EnemyAI",
+                    "savedBoolProperties": {},
+                    "savedEntityProperties": {},
+                    "savedFloatProperties": {
+                        "attackCooldown": 1.5,
+                        "attackDuration": 0.20000000298023224,
+                        "attackRange": 2.0,
+                        "attackRecovery": 0.6000000238418579,
+                        "attackWindup": 0.4000000059604645,
+                        "detectRange": 12.0,
+                        "moveSpeed": 3.0,
+                        "patrolRadius": 5.0,
+                        "turnSpeed": 8.0
+                    },
+                    "savedIntProperties": {},
+                    "savedStringProperties": {},
+                    "savedVector2Properties": {},
+                    "savedVector3Properties": {},
+                    "treeFileName": "EnemyAI"
+                },
+                "HierarchyComponent": {
+                    "children": [
+                        9
+                    ],
+                    "parent": 4294967295
+                },
+                "JointHierarchyComponent": {
+                    "children": [],
+                    "parent": 4294967295
+                },
+                "ModelComponent": {
+                    "filePath": "./Assets/Model/Player/Player.obj"
+                },
+                "TransformComponent": {
+                    "position": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 8
+        },
+        {
+            "components": {
+                "HierarchyComponent": {
+                    "children": [
+                        10
+                    ],
+                    "parent": 8
+                },
+                "NodeComponent": {
+                    "index": 0,
+                    "name": "Player.obj"
+                },
+                "TransformComponent": {
+                    "position": [
+                        -0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        -0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 9
+        },
+        {
+            "components": {
+                "HierarchyComponent": {
+                    "children": [],
+                    "parent": 9
+                },
+                "MaterialComponent": {
+                    "color": [
+                        0.0,
+                        0.08450698852539063,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "MaterialConstantBufferComponent": {},
+                "MeshDrawComponent": {
+                    "filePath": "./Assets/Model/Player/Player.obj",
+                    "meshIndex": 0,
+                    "rootMeshEntity": 8
+                },
+                "NodeComponent": {
+                    "index": 1,
+                    "name": "Cube"
+                },
+                "PSOComponent": {
+                    "psoName": "Default_Render3D"
+                },
+                "RenderComponent": {
+                    "isEnabled": true,
+                    "priority": 0
+                },
+                "TextureComponent": {
+                    "filePath": ""
+                },
+                "TransformComponent": {
+                    "position": [
+                        -0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        -0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "TransformConstantBufferComponent": {},
+                "UVTransformComponent": {
+                    "offset": [
+                        0.0,
+                        0.0
+                    ],
+                    "radian": 0.0,
+                    "scale": [
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 10
         }
     ]
 }

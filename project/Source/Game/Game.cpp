@@ -7,14 +7,18 @@
 Game::Game(int32_t screenWidth, int32_t screenHeight, const std::string& title)
 {
 	// エンジンを取得
-	Engine::GetInstance(screenWidth, screenHeight, title);
+    engine_ = Engine::GetInstance(screenWidth, screenHeight, title);
 }
 
 /// @brief 初期化
 void Game::Initialize()
 {
+    // アセットウィンドウの取得
+    auto assetsWindow = engine_->GetAssetsWindow();
+
     // ビヘイビアツリーエディタの生成
     behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
+    assetsWindow->SetBehaviorTreeEditor(behaviorTreeEditor_.get());
 
 
     // ビヘイビアツリービューアの生成
@@ -24,6 +28,27 @@ void Game::Initialize()
 /// @brief 更新処理
 void Game::Update()
 {
+    if (engine_->IsPlaying())
+    {
+        // ビヘイビアツリーの更新
+        auto registry = engine_->GetRegistryECS();
+        if (registry)
+        {
+            auto behaviorTreeComps = registry->GetComponentArray<BehaviorTreeComponent>();
+            const auto& entities = behaviorTreeComps->GetEntities();
+
+            for (Entity entity : entities)
+            {
+                auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+                if (btComp && btComp->behaviorTree)
+                {
+                    // ビヘイビアツリーの更新
+                    btComp->behaviorTree->Exec();
+                }
+            }
+        }
+    }
+
     // ビヘイビアツリーエディタのUIを描画
     behaviorTreeEditor_->DrawUI();
 

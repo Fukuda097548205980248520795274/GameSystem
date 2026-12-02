@@ -209,6 +209,8 @@ public:
 	/// @return 
 	Detail::RenderContext* GetRenderContext() { return renderContext_.get(); }
 
+    /// @brief レンダーシステムを取得する
+    /// @return 
     Detail::RenderSystem* GetRenderSystem() { return renderContext_->GetRenderSystem(); }
 
     /// @brief カメラシステムを取得する
@@ -280,6 +282,10 @@ public:
 	/// @param scriptPath 
 	/// @return 
 	Detail::ScriptHandle BuildScriptModule(const std::string& moduleName, const std::string& scriptClass, const std::string& scriptPath) { return scriptSystem_->BuildScriptModule(moduleName, scriptClass, scriptPath); }
+
+    /// @brief ECSエディタを取得する
+    /// @return 
+    Detail::AssetsWindow* GetAssetsWindow() { return renderContext_->GetECSEditor()->GetAssetsWindow(); }
 
 
 

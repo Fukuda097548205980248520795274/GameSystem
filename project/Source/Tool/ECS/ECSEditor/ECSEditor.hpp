@@ -28,6 +28,14 @@ namespace Detail
 		/// @param filePath 
 		void OnTextureDropped(const std::string& filePath){ assetsWindow_->OnFileDropped(filePath); }
 
+        /// @brief アセットウィンドウを取得する
+        /// @return 
+        AssetsWindow* GetAssetsWindow() { return assetsWindow_.get(); }
+
+        /// @brief ビヘイビアツリーエディタを取得する
+        /// @return 
+        BehaviorTreeEditor* GetBehaviorTreeEditor() { return assetsWindow_->GetBehaviorTreeEditor(); }
+
 
 	private:
 

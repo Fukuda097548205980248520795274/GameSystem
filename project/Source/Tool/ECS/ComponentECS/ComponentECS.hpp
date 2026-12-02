@@ -934,6 +934,9 @@ struct BehaviorTreeComponent
     /// @brief AI専用スクリプトのインスタンス
     asIScriptObject* aiScriptObject = nullptr;
 
+    // @brief ビヘイビアツリーのファイル名
+    std::string treeFileName = "";
+
     // @brief スクリプトのファイルパス
     std::string filePath;
 

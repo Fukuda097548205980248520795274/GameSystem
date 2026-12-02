@@ -233,6 +233,10 @@ namespace Detail
 		/// @return 
 		DXSwapChain* GetSwapChain() const { return swapChain_.get(); }
 
+        /// @brief ECSエディタを取得する
+        /// @return 
+        ECSEditor* GetECSEditor() const { return ecsEditor_.get(); }
+
 		/// @brief テクスチャファイルがドロップされたときの処理
 		/// @param filePath 
 		void OnTextureDropped(const std::string& filePath);

@@ -31,6 +31,9 @@ private:
 	/// @brief 更新処理
 	void Update();
 
+    // @brief エンジンのインスタンス
+    Engine* engine_ = nullptr;
+
 
 private:
 

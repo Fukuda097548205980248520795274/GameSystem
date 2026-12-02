@@ -8,6 +8,9 @@
 #include "Store/ModelStore/ModelData.hpp"
 #include "Script/ScriptManager/ScriptManager.hpp"
 
+// ビヘイビアツリーエディタ
+class BehaviorTreeEditor;
+
 namespace Detail
 {
 	// レンダーコンテキスト
@@ -28,7 +31,8 @@ namespace Detail
 		Texture,
 		Model,
 		Audio,
-		Script
+		Script,
+        BehaviorTree
 	};
 
     // スクリプトの用途
@@ -65,6 +69,15 @@ namespace Detail
 		/// @brief ドロップされたファイルの処理
 		/// @param filePath 
 		void OnFileDropped(const std::string& filePath);
+
+        /// @brief ビヘイビアツリーエディタを設定する
+        /// @param editor 
+        void SetBehaviorTreeEditor(BehaviorTreeEditor* editor) { behaviorTreeEditor_ = editor; }
+
+        /// @brief ビヘイビアツリーエディタを取得する
+        /// @return 
+        BehaviorTreeEditor* GetBehaviorTreeEditor() { return behaviorTreeEditor_; }
+
 
 	private:
 
@@ -125,5 +138,18 @@ namespace Detail
 
         // スクリプトの用途
         ScriptUseType selectedScriptUseType_ = ScriptUseType::Component;
+
+
+    private:
+
+        /// @brief ビヘイビアツリータブの描画
+        /// @param btEditor 
+        void DrawBehaviorTreeTab();
+
+        // ビヘイビアツリーエディタ
+        BehaviorTreeEditor* behaviorTreeEditor_ = nullptr;
+
+        // 選択中のビヘイビアツリーファイル名
+        std::string selectedBehaviorTreeFile_;
 	};
 }

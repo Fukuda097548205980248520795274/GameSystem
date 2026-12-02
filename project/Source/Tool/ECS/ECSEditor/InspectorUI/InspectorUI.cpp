@@ -1,6 +1,6 @@
 #include "../ECSEditor.hpp"
 #include "Engine.hpp"
-
+#include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
 
 namespace
 {
@@ -900,8 +900,84 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         DrawComponent<BehaviorTreeComponent>(entity, "ビヘイビアツリー (AI)", [this, engine , entity](BehaviorTreeComponent* bt)
             {
                 auto scriptManager = engine ? engine->GetScriptSystem()->GetScriptManager() : nullptr;
+                auto btEditor = GetBehaviorTreeEditor();
+                if (!btEditor)
+                {
+                    ImGui::TextColored(ImVec4(1, 0, 0, 1), "BehaviorTreeEditor が設定されていません。");
+                    return;
+                }
 
-                // 現在割り当てられているAIスクリプト名を取得
+                const float labelWidth = 100.0f;
+                const float clearBtnWidth = 28.0f;
+                const float spacing = ImGui::GetStyle().ItemSpacing.x;
+
+                // ビヘイビアツリーファイル割り当てスロット（コンボ選択 + D&D）
+                ImGui::Text("ツリーファイル");
+                ImGui::SameLine(labelWidth);
+
+                const char* treeLabel = bt->treeFileName.empty() ? "None (Behavior Tree)" : bt->treeFileName.c_str();
+
+                // クリアボタン分の幅を残してコンボボックスを描画
+                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing);
+                if (ImGui::BeginCombo("##BTTreeSlot", treeLabel))
+                {
+                    if (btEditor)
+                    {
+                        auto fileList = btEditor->GetBehaviorTreeFileList();
+                        for (const auto& fileName : fileList)
+                        {
+                            bool isSelected = (bt->treeFileName == fileName);
+                            if (ImGui::Selectable(fileName.c_str(), isSelected))
+                            {
+                                bt->treeFileName = fileName;
+                                bt->behaviorTree = btEditor->CreateTree(fileName, entity);
+                            }
+                            if (isSelected)
+                            {
+                                ImGui::SetItemDefaultFocus();
+                            }
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                // AssetsWindow からのドラッグ＆ドロップ受け取り
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("BEHAVIOR_TREE_FILE"))
+                    {
+                        std::string droppedFile(static_cast<const char*>(payload->Data));
+                        bt->treeFileName = droppedFile;
+                        if (btEditor)
+                        {
+                            bt->behaviorTree = btEditor->CreateTree(droppedFile, entity);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+
+                // ツリー割り当て解除ボタン
+                ImGui::SameLine();
+                if (ImGui::Button("×##ClearBTTree", ImVec2(clearBtnWidth, 0)))
+                {
+                    bt->treeFileName.clear();
+                    bt->behaviorTree.reset();
+                }
+
+                // ツリー状態と再読み込みボタン
+                ImGui::Text("ツリー状態: %s", bt->behaviorTree ? "構築済み" : "未設定");
+                if (!bt->treeFileName.empty() && btEditor)
+                {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("再読み込み##ReloadBT"))
+                    {
+                        bt->behaviorTree = btEditor->CreateTree(bt->treeFileName, entity);
+                    }
+                }
+
+                ImGui::Separator();
+
+                // AIスクリプト割り当てスロット
                 std::string scriptName = "None (AI Script)";
                 std::string filePath = "";
                 if (bt->aiScriptHandle.IsValid() && scriptManager)
@@ -911,16 +987,11 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     filePath = scriptManager->GetFilePath(bt->aiScriptHandle);
                 }
 
-                // AIスクリプト割り当てスロット
                 ImGui::Text("AIスクリプト");
-                ImGui::SameLine(100.0f);
+                ImGui::SameLine(labelWidth);
 
-                // クリアボタン分の幅を残してスロットボタンを描画
-                float clearBtnWidth = 28.0f;
-                float spacing = ImGui::GetStyle().ItemSpacing.x;
                 ImGui::Button((scriptName + "##AIScriptSlot").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing, 0));
 
-                // ドラッグ＆ドロップ受け取り
                 if (ImGui::BeginDragDropTarget())
                 {
                     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
@@ -928,21 +999,17 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
                         Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
 
-                        if (engine)
+                        if (scriptManager)
                         {
-                            if (auto scriptManager = engine->GetScriptSystem()->GetScriptManager())
-                            {
-                                bt->aiScriptHandle = droppedHandle;
-                                bt->filePath = scriptManager->GetFilePath(droppedHandle);
-                                bt->moduleName = scriptManager->GetModuleName(droppedHandle);
-                                bt->className = scriptManager->GetScriptClass(droppedHandle);
-                            }
+                            bt->aiScriptHandle = droppedHandle;
+                            bt->filePath = scriptManager->GetFilePath(droppedHandle);
+                            bt->moduleName = scriptManager->GetModuleName(droppedHandle);
+                            bt->className = scriptManager->GetScriptClass(droppedHandle);
                         }
                     }
                     ImGui::EndDragDropTarget();
                 }
 
-                // 割り当て解除ボタン
                 ImGui::SameLine();
                 if (ImGui::Button("×##ClearAIScript", ImVec2(clearBtnWidth, 0)))
                 {
@@ -953,19 +1020,15 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         bt->aiScriptObject = nullptr;
                     }
 
-                    // スクリプト関連の情報をクリア
                     bt->filePath.clear();
                     bt->moduleName.clear();
                     bt->className.clear();
                 }
 
-                // パスとツリーの状態を表示（確認用）
                 if (!filePath.empty())
                 {
                     ImGui::TextDisabled("パス: %s", filePath.c_str());
                 }
-                ImGui::Text("ツリー状態: %s", bt->behaviorTree ? "構築済み" : "未設定");
-
 
                 ImGui::Separator();
 

@@ -455,6 +455,9 @@
     <Filter Include="Source\Tool\Collision\CollisionSystem">
       <UniqueIdentifier>{e646b64f-bcc6-4048-a5c4-15d31d20b174}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeSystem">
+      <UniqueIdentifier>{fda8103f-fbf7-4c68-abe5-f71a3cd947ca}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -798,6 +801,9 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.cpp">
       <Filter>Source\Tool\Collision\CollisionSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.cpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeSystem</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1181,6 +1187,9 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.hpp">
       <Filter>Source\Tool\Collision\CollisionSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp">
+      <Filter>Source\Tool\BehaviorTree\BehaviorTreeSystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

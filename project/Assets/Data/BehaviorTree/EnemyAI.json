@@ -1,0 +1,195 @@
+{
+    "links": [
+        {
+            "end": 5,
+            "end_node": 4,
+            "id": 7,
+            "start": 3,
+            "start_node": 1
+        },
+        {
+            "end": 9,
+            "end_node": 8,
+            "id": 10,
+            "start": 3,
+            "start_node": 1
+        },
+        {
+            "end": 12,
+            "end_node": 11,
+            "id": 13,
+            "start": 6,
+            "start_node": 4
+        },
+        {
+            "end": 15,
+            "end_node": 14,
+            "id": 17,
+            "start": 6,
+            "start_node": 4
+        },
+        {
+            "end": 19,
+            "end_node": 18,
+            "id": 21,
+            "start": 16,
+            "start_node": 14
+        },
+        {
+            "end": 23,
+            "end_node": 22,
+            "id": 24,
+            "start": 16,
+            "start_node": 14
+        },
+        {
+            "end": 26,
+            "end_node": 25,
+            "id": 31,
+            "start": 20,
+            "start_node": 18
+        },
+        {
+            "end": 28,
+            "end_node": 27,
+            "id": 32,
+            "start": 20,
+            "start_node": 18
+        },
+        {
+            "end": 30,
+            "end_node": 29,
+            "id": 33,
+            "start": 20,
+            "start_node": 18
+        }
+    ],
+    "nodes": [
+        {
+            "id": 1,
+            "input_pin": 2,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": 3,
+            "pos": [
+                0.0,
+                0.0
+            ],
+            "type": 2
+        },
+        {
+            "id": 4,
+            "input_pin": 5,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": 6,
+            "pos": [
+                150.0,
+                0.0
+            ],
+            "type": 3
+        },
+        {
+            "id": 8,
+            "input_pin": 9,
+            "is_collapsed": false,
+            "name": "Patrol",
+            "output_pin": -1,
+            "pos": [
+                150.0,
+                600.0
+            ],
+            "script_method_name": "Patrol",
+            "type": 7
+        },
+        {
+            "id": 11,
+            "input_pin": 12,
+            "is_collapsed": false,
+            "name": "IsPlayerInDetectRange",
+            "output_pin": -1,
+            "pos": [
+                300.0,
+                0.0
+            ],
+            "script_method_name": "IsPlayerInDetectRange",
+            "type": 6
+        },
+        {
+            "id": 14,
+            "input_pin": 15,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": 16,
+            "pos": [
+                300.0,
+                120.0
+            ],
+            "type": 2
+        },
+        {
+            "id": 18,
+            "input_pin": 19,
+            "is_collapsed": false,
+            "name": "",
+            "output_pin": 20,
+            "pos": [
+                450.0,
+                120.0
+            ],
+            "type": 3
+        },
+        {
+            "id": 22,
+            "input_pin": 23,
+            "is_collapsed": false,
+            "name": "Chase",
+            "output_pin": -1,
+            "pos": [
+                450.0,
+                480.0
+            ],
+            "script_method_name": "Chase",
+            "type": 7
+        },
+        {
+            "id": 25,
+            "input_pin": 26,
+            "is_collapsed": false,
+            "name": "IsPlayerInAttackRange",
+            "output_pin": -1,
+            "pos": [
+                600.0,
+                120.0
+            ],
+            "script_method_name": "IsPlayerInAttackRange",
+            "type": 6
+        },
+        {
+            "id": 27,
+            "input_pin": 28,
+            "is_collapsed": false,
+            "name": "CanAttack",
+            "output_pin": -1,
+            "pos": [
+                600.0,
+                240.0
+            ],
+            "script_method_name": "CanAttack",
+            "type": 6
+        },
+        {
+            "id": 29,
+            "input_pin": 30,
+            "is_collapsed": false,
+            "name": "MeleeAttack",
+            "output_pin": -1,
+            "pos": [
+                600.0,
+                360.0
+            ],
+            "script_method_name": "MeleeAttack",
+            "type": 7
+        }
+    ]
+}
