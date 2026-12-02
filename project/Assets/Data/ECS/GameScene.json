@@ -3,6 +3,19 @@
     "entities": [
         {
             "components": {
+                "HierarchyComponent": {
+                    "children": [
+                        6
+                    ],
+                    "parent": 4294967295
+                },
+                "JointHierarchyComponent": {
+                    "children": [],
+                    "parent": 4294967295
+                },
+                "ModelComponent": {
+                    "filePath": "./Assets/Model/Player/Player.obj"
+                },
                 "ScriptComponent": {
                     "className": "Player",
                     "filePath": "./Assets/Script/Player.as",
@@ -12,7 +25,8 @@
                         "playerCamera_": 2
                     },
                     "savedFloatProperties": {
-                        "moveSpeed_": 1.0
+                        "moveSpeed_": 1.0,
+                        "turnSpeed_": 10.0
                     },
                     "savedIntProperties": {
                         "currentHp_": 1,
@@ -64,18 +78,18 @@
                     "farPlane": 800.0,
                     "fov": 0.3499999940395355,
                     "nearPlane": 0.029999999329447746,
-                    "orthographicSize": 1.0,
-                    "projectionMode": 1
+                    "orthographicSize": 10.0,
+                    "projectionMode": 0
                 },
                 "PivotPointComponent": {
-                    "length": 1.0,
-                    "phi": 0.0,
+                    "length": 10.0,
+                    "phi": 0.6000000238418579,
                     "pivotPoint": [
                         0.0,
                         0.0,
                         0.0
                     ],
-                    "theta": 0.0
+                    "theta": 0.75
                 },
                 "ScriptComponent": {
                     "className": "PlayerCamera",
@@ -97,7 +111,7 @@
                     "savedVector3Properties": {
                         "targetOffset": [
                             0.0,
-                            1.5,
+                            0.5,
                             0.0
                         ]
                     }
@@ -200,6 +214,104 @@
                 }
             },
             "id": 5
+        },
+        {
+            "components": {
+                "HierarchyComponent": {
+                    "children": [
+                        7
+                    ],
+                    "parent": 0
+                },
+                "NodeComponent": {
+                    "index": 0,
+                    "name": "Player.obj"
+                },
+                "TransformComponent": {
+                    "position": [
+                        -0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        -0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 6
+        },
+        {
+            "components": {
+                "HierarchyComponent": {
+                    "children": [],
+                    "parent": 6
+                },
+                "MaterialComponent": {
+                    "color": [
+                        0.47887325286865234,
+                        0.2685527801513672,
+                        0.11465979367494583,
+                        1.0
+                    ]
+                },
+                "MaterialConstantBufferComponent": {},
+                "MeshDrawComponent": {
+                    "filePath": "./Assets/Model/Player/Player.obj",
+                    "meshIndex": 0,
+                    "rootMeshEntity": 0
+                },
+                "NodeComponent": {
+                    "index": 1,
+                    "name": "Cube"
+                },
+                "PSOComponent": {
+                    "psoName": "Default_Render3D"
+                },
+                "RenderComponent": {
+                    "isEnabled": true,
+                    "priority": 0
+                },
+                "TextureComponent": {
+                    "filePath": ""
+                },
+                "TransformComponent": {
+                    "position": [
+                        -0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        -0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "TransformConstantBufferComponent": {},
+                "UVTransformComponent": {
+                    "offset": [
+                        0.0,
+                        0.0
+                    ],
+                    "radian": 0.0,
+                    "scale": [
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 7
         }
     ]
 }

@@ -6,6 +6,9 @@ class Player
 	// 移動速度
 	float moveSpeed_ = 1.0f;
 
+	// 旋回速度（ラジアン/秒）
+	float turnSpeed_ = 10.0f;
+
 	// 初期HP
 	int currentHp_ = 100;
 
@@ -54,7 +57,7 @@ class Player
 		}
 
 		// コントローラの更新
-		controller_.Update(moveSpeed_, playerCamera_);
+		controller_.Update(moveSpeed_, turnSpeed_, playerCamera_);
 	}
 
 	// ダメージを受ける
