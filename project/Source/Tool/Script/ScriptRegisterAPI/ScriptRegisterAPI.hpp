@@ -25,5 +25,9 @@ namespace Detail
         /// @brief 入力処理APIをスクリプトエンジンに登録する
         /// @param scriptEngine 
         void RegisterInputAPI(asIScriptEngine* scriptEngine);
+
+        /// @brief 衝突判定APIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterCollisionAPI(asIScriptEngine* scriptEngine);
     }
 }

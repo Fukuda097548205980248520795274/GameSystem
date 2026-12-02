@@ -68,4 +68,21 @@ class Player
 	{
 		currentHp_ = health_.Heal(currentHp_, maxHp_, amount);
 	}
+
+
+	void OnCollisionStay(Entity other)
+    {
+        if (GetTag(other) == "Enemy")
+        {
+            Log("敵と衝突しました！");
+        }
+    }
+
+    void OnTriggerEnter(Entity other)
+    {
+        if (GetTag(other) == "Item")
+        {
+            Log("アイテムを取得しました！");
+        }
+    }
 }

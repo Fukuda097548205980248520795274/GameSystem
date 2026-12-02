@@ -299,6 +299,21 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
         asFUNCTIONPR([](void* memory) { *static_cast<Entity*>(memory) = kNullEntity; }, (void*), void),
         asCALL_CDECL_OBJLAST);
 
+
+    // Entity の比較演算子の登録
+    scriptEngine->RegisterObjectMethod("Entity", "bool opEquals(const Entity &in) const",
+        asFUNCTIONPR([](const Entity& a, const Entity& b) -> bool { return a == b; }, (const Entity&, const Entity&), bool),
+        asCALL_CDECL_OBJFIRST);
+
+    // Entity のタグ取得関数の登録
+    scriptEngine->RegisterGlobalFunction("string GetTag(Entity target)",
+        asFUNCTIONPR([](Entity target) -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (!registry || !registry->HasComponent<TagComponent>(target)) return "";
+            return registry->GetComponent<TagComponent>(target)->tag;
+            }, (Entity), std::string), asCALL_CDECL);
+
+
     // FindEntitiesWithTag 関数の登録
     scriptEngine->RegisterGlobalFunction("array<Entity>@ FindEntitiesWithTag(const string &in tag)",
         asFUNCTION(FindEntitiesWithTag), asCALL_CDECL);
@@ -544,5 +559,51 @@ void Detail::ScriptRegisterAPI::RegisterInputAPI(asIScriptEngine* scriptEngine)
             }, (float, float, uint32_t), void), asCALL_CDECL);
 
     // デフォルトの名前空間に戻す
+    scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief 衝突判定APIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngine)
+{
+    scriptEngine->SetDefaultNamespace("Collider");
+
+    // ColliderComponent の登録
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(bool enabled)",
+        asFUNCTIONPR([](bool enabled) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                registry->GetComponent<ColliderComponent>(entity)->isEnabled = enabled;
+            }, (bool), void), asCALL_CDECL);
+
+    // ColliderComponent の有効状態を取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                return registry->GetComponent<ColliderComponent>(entity)->isEnabled;
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    // ColliderComponent のトリガー状態を設定する関数の登録
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(bool isTrigger)",
+        asFUNCTIONPR([](bool isTrigger) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                registry->GetComponent<ColliderComponent>(entity)->isTrigger = isTrigger;
+            }, (bool), void), asCALL_CDECL);
+    
+    // ColliderComponent のオフセットを設定する関数の登録
+    scriptEngine->RegisterGlobalFunction("void SetOffset(const Vector3 &in offset)",
+        asFUNCTIONPR([](const Vector3& offset) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                registry->GetComponent<ColliderComponent>(entity)->offset = offset;
+            }, (const Vector3&), void), asCALL_CDECL);
+
     scriptEngine->SetDefaultNamespace("");
 }

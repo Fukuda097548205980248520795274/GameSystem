@@ -10,6 +10,7 @@
 #include "ECS/ECSSerializer/ECSSerializer.hpp"
 #include "RenderContext/RenderContext.hpp"
 #include "Audio/AudioSystem/AudioSystem.hpp"
+#include "Collision/CollisionSystem/CollisionSystem.hpp"
 #include "Input/Input.hpp"
 
 // ゲームの状態
@@ -311,6 +312,9 @@ private:
 
 	/// @brief スクリプトシステム
 	std::unique_ptr<Detail::ScriptSystem> scriptSystem_;
+
+    /// @brief コリジョンシステム
+    std::unique_ptr<Detail::CollisionSystem> collisionSystem_;
 
 	/// @brief ウィンドウアプリケーション
 	std::unique_ptr<Detail::WinApp> winApp_;

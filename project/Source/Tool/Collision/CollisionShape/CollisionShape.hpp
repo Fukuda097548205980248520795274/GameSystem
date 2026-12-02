@@ -1,5 +1,6 @@
 #pragma once
 #include "Vector/Vector3/Vector3.hpp"
+#include <variant>
 
 /// @brief 衝突判定結果
 struct CollisionResult
@@ -93,3 +94,6 @@ struct CapsuleShape
     /// @brief 半径
     float radius;
 };
+
+// @brief 衝突判定用の形状
+using ColliderShape = std::variant<SphereShape, AABBShape, OBBShape, PlaneShape, LineShape, RayShape, SegmentShape, CapsuleShape>;

@@ -671,6 +671,9 @@ void Detail::ScriptManager::RegisterEngineAPI()
 
     // Input API の登録
     ScriptRegisterAPI::RegisterInputAPI(scriptEngine_);
+
+    // Collision API の登録
+    ScriptRegisterAPI::RegisterCollisionAPI(scriptEngine_);
 }
 
 /// @brief 事前定義されたスクリプトファイルをエクスポートする

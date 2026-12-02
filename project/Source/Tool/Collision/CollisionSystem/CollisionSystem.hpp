@@ -1,0 +1,103 @@
+#pragma once
+#include "ECS/EntityECS/EntityECS.hpp"
+#include "ECS/RegistryECS/RegistryECS.hpp"
+
+#include <set>
+
+namespace Detail
+{
+    /// @brief 衝突イベントの種類
+    enum class CollisionEventType
+    {
+        // 衝突開始
+        Enter,
+
+        // 衝突継続
+        Stay,
+
+        // 衝突終了
+        Exit
+    };
+
+    /// @brief 衝突イベント情報
+    struct CollisionEvent
+    {
+        // 衝突したエンティティの一方
+        Entity entityA = kNullEntity;
+
+        // 衝突相手のエンティティ
+        Entity entityB = kNullEntity;
+
+        // 衝突イベントの種類
+        CollisionEventType type = CollisionEventType::Enter;
+
+        // どちらか一方がトリガーなら true
+        bool isTrigger = false;
+    };
+
+    /// @brief コリジョンシステム
+    class CollisionSystem
+    {
+    public:
+
+        /// @brief 衝突イベントのコールバック型
+        using CollisionCallback = std::function<void(const CollisionEvent&)>;
+
+        /// @brief コンストラクタ
+        CollisionSystem() = default;
+
+        /// @brief デストラクタ
+        ~CollisionSystem() = default;
+
+        /// @brief 毎フレームの衝突更新処理
+        /// @param registry 
+        void Update(RegistryECS* registry);
+
+        /// @brief 衝突イベントのコールバックを登録する
+        /// @param callback 
+        void SetOnCollisionCallback(CollisionCallback callback) { onCollisionCallback_ = std::move(callback); }
+
+        /// @brief 今フレームで発生した衝突イベント一覧を取得する
+        /// @return 
+        const std::vector<CollisionEvent>& GetEvents() const { return events_; }
+
+        /// @brief 衝突履歴をリセットする（シーン切り替え時など）
+        void Clear();
+
+    private:
+
+        /// @brief エンティティのペアを表す型
+        using EntityPair = std::pair<Entity, Entity>;
+
+        /// @brief 全コライダーの worldShape を TransformComponent から更新する
+        /// @param registry 
+        void UpdateWorldShapes(RegistryECS* registry);
+
+        /// @brief 正規化されたエンティティペアを生成する (first < second)
+        /// @param a 
+        /// @param b 
+        /// @return 
+        static EntityPair MakePair(Entity a, Entity b);
+
+        /// @brief イベントを記録し、コールバックがあれば通知する
+        /// @param a 
+        /// @param b 
+        /// @param type 
+        /// @param isTrigger 
+        void EmitEvent(Entity a, Entity b, CollisionEventType type, bool isTrigger);
+
+    private:
+
+        // 前フレームで衝突していたペアの集合
+        std::set<EntityPair> prevCollisions_;
+
+        // 今フレームで衝突しているペアの集合
+        std::set<EntityPair> currCollisions_;
+
+        // 今フレームで発生したイベント一覧
+        std::vector<CollisionEvent> events_;
+
+        // イベント通知用コールバック
+        CollisionCallback onCollisionCallback_ = nullptr;
+    };
+}

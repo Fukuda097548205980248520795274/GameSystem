@@ -314,7 +314,10 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Source\Game\BehaviorTree\BehaviorTree.cpp" />
-    <ClCompile Include="Source\Game\Collision\CollisionFunc\CollisionFunc.cpp" />
+    <ClCompile Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
     <ClCompile Include="Source\Game\NavMesh\NavMesh.cpp" />
     <ClCompile Include="Source\Game\Node\ActionNode\ActionNode.cpp" />
     <ClCompile Include="Source\Game\Node\CompositeNode\CompositeNode.cpp" />
@@ -342,6 +345,10 @@
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeProjectManager\BehaviorTreeProjectManager.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeViewer\BehaviorTreeViewer.cpp" />
+    <ClCompile Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -549,8 +556,9 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Game\Collision\CollisionFunc\CollisionFunc.hpp" />
-    <ClInclude Include="Source\Game\Collision\CollisionShape\CollisionShape.hpp" />
+    <ClInclude Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.hpp" />
+    <ClInclude Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.hpp" />
+    <ClInclude Include="Source\Tool\Collision\CollisionShape\CollisionShape.hpp" />
     <ClInclude Include="Source\Game\NavMesh\NavMesh.hpp" />
     <ClInclude Include="Source\Game\Node\ActionNode\ActionNode.hpp" />
     <ClInclude Include="Source\Game\Node\ConditionNode\ConditionNode.hpp" />

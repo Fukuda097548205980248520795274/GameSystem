@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include "../ScriptManager/ScriptManager.hpp"
+#include "Collision/CollisionSystem/CollisionSystem.hpp"
 
 namespace Detail
 {
@@ -91,6 +92,11 @@ namespace Detail
         std::vector<std::string> GetLoadedScriptClassNames() const;
 
 
+        /// @brief 衝突判定イベントのコールバック
+        /// @param ev 
+        void OnCollision(const CollisionEvent& ev);
+
+
 	private:
 
 		/// @brief 初期化
@@ -105,6 +111,13 @@ namespace Detail
 		/// @param ctx 
 		/// @param param 
 		static void ExceptionCallback(asIScriptContext* ctx, void* param);
+
+        /// @brief 衝突判定イベントに関連するスクリプトメソッドを呼び出す
+        /// @param self 
+        /// @param other 
+        /// @param type 
+        /// @param isTrigger 
+        void InvokeCollisionMethod(Entity self, Entity other, CollisionEventType type, bool isTrigger);
 
 		// @brief スクリプトマネージャ
 		std::unique_ptr<ScriptManager> scriptManager_;

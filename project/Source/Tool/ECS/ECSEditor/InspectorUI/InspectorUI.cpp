@@ -345,6 +345,100 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             });
 
 
+        // ColliderComponent
+        DrawComponent<ColliderComponent>(entity, "コライダー", [this, engine, entity](ColliderComponent* collider)
+            {
+                bool changed = false;
+
+                // 有効化・トリガー化のチェックボックス
+                ImGui::Checkbox("Is Active", &collider->isEnabled);
+                ImGui::Checkbox("Is Trigger", &collider->isTrigger);
+
+                // 形状タイプ（ShapeType）の切り替え
+                const char* shapeNames[] = {
+                    "Sphere", "AABB", "OBB", "Capsule", "Segment", "Ray", "Line"
+                };
+
+                int currentShapeIndex = 0;
+
+                // 現在の形状タイプを判定して currentShapeIndex を設定
+                std::visit([&](const auto& shape)
+                    {
+                        using T = std::decay_t<decltype(shape)>;
+                        if constexpr (std::is_same_v<T, SphereShape>)       currentShapeIndex = 0;
+                        else if constexpr (std::is_same_v<T, AABBShape>)    currentShapeIndex = 1;
+                        else if constexpr (std::is_same_v<T, OBBShape>)     currentShapeIndex = 2;
+                        else if constexpr (std::is_same_v<T, CapsuleShape>) currentShapeIndex = 3;
+                        else if constexpr (std::is_same_v<T, SegmentShape>) currentShapeIndex = 4;
+                        else if constexpr (std::is_same_v<T, RayShape>)     currentShapeIndex = 5;
+                        else if constexpr (std::is_same_v<T, LineShape>)    currentShapeIndex = 6;
+                    }, collider->localShape);
+
+                // 形状タイプのコンボボックス
+                if (ImGui::Combo("Shape Type", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
+                {
+                    switch (currentShapeIndex)
+                    {
+                    case 0: collider->localShape = SphereShape{};  break;
+                    case 1: collider->localShape = AABBShape{};    break;
+                    case 2: collider->localShape = OBBShape{};     break;
+                    case 3: collider->localShape = CapsuleShape{}; break;
+                    case 4: collider->localShape = SegmentShape{}; break;
+                    case 5: collider->localShape = RayShape{};     break;
+                    case 6: collider->localShape = LineShape{};    break;
+                    }
+                    changed = true;
+                }
+
+                ImGui::Separator();
+
+                // 選択中の形状ごとのパラメータ編集
+                std::visit([&](auto& shape)
+                    {
+                        using T = std::decay_t<decltype(shape)>;
+
+                        if constexpr (std::is_same_v<T, SphereShape>)
+                        {
+                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
+                            changed |= ImGui::DragFloat("Radius", &shape.radius, 0.05f, 0.01f, 1000.0f);
+                        }
+                        else if constexpr (std::is_same_v<T, AABBShape>)
+                        {
+                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
+                            changed |= ImGui::DragFloat3("Radius", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
+                        }
+                        else if constexpr (std::is_same_v<T, OBBShape>)
+                        {
+                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
+                        }
+                        else if constexpr (std::is_same_v<T, CapsuleShape>)
+                        {
+                            changed |= ImGui::DragFloat3("Start", &shape.start.x, 0.05f);
+                            changed |= ImGui::DragFloat3("Diff", &shape.diff.x, 0.05f);
+                            changed |= ImGui::DragFloat("Radius", &shape.radius, 0.05f, 0.01f, 1000.0f);
+                        }
+                        else if constexpr (std::is_same_v<T, SegmentShape> || std::is_same_v<T, RayShape> || std::is_same_v<T, LineShape>)
+                        {
+                            changed |= ImGui::DragFloat3("Start", &shape.start.x, 0.05f);
+                            changed |= ImGui::DragFloat3("Diff", &shape.diff.x, 0.05f);
+                        }
+                    }, collider->localShape);
+
+                // 変更があった場合は worldShape にも即時反映（毎フレーム更新システムがない場合用）
+                if (changed)
+                {
+                    collider->worldShape = collider->localShape;
+                }
+
+                // コンポーネント削除ボタン（既存の削除UIに合わせて調整）
+                if (ImGui::Button("Remove Collider"))
+                {
+                    registry_->RemoveComponent<ColliderComponent>(entity);
+                }
+            }
+        );
+
+
         // BlendComponent
         DrawComponent<BlendComponent>(entity, "ブレンド", [this, engine](BlendComponent* blend)
             {
@@ -973,6 +1067,9 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                 ImGui::EndMenu();
             }
+
+            if (!registry_->HasComponent<ColliderComponent>(entity) && ImGui::MenuItem("コライダー"))
+                registry_->AddComponent<ColliderComponent>(entity, ColliderComponent{});
 
             if (!registry_->HasComponent<PivotPointComponent>(entity) && ImGui::MenuItem("ピボットポイント"))
                 registry_->AddComponent<PivotPointComponent>(entity, PivotPointComponent{});

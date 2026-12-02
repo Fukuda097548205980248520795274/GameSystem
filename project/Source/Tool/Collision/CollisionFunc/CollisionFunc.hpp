@@ -120,3 +120,29 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb, const SegmentShape& segm
 /// @param obb 
 /// @return 
 float IntersectSegmentOBB(const SegmentShape& segment, const OBBShape& obb);
+
+/// @brief 衝突判定をディスパッチする関数
+/// @tparam ShapeA 
+/// @tparam ShapeB 
+/// @param a 
+/// @param b 
+/// @return 
+template<typename ShapeA, typename ShapeB>
+CollisionResult DispatchCollision(const ShapeA& a, const ShapeB& b)
+{
+    // まず、ShapeAとShapeBの型に基づいて適切な衝突判定関数を呼び出す
+    if constexpr (requires { CollisionCheckFunc(a, b); })
+    {
+        return CollisionCheckFunc(a, b);
+    }
+    else if constexpr (requires { CollisionCheckFunc(b, a); })
+    {
+        // 逆の順序での衝突判定関数が存在する場合は、それを呼び出す
+        return CollisionCheckFunc(b, a);
+    }
+    else
+    {
+        // 衝突判定関数が見つからない場合は、デフォルトの結果を返す
+        return CollisionResult{ false };
+    }
+}

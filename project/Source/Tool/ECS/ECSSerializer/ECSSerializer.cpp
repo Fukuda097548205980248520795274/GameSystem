@@ -304,6 +304,112 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
                 scriptJson["savedStringProperties"][propName] = stringValue;
 		}
 
+        // ColliderComponent
+        if (registry->HasComponent<ColliderComponent>(entity))
+        {
+            auto* c = registry->GetComponent<ColliderComponent>(entity);
+            nlohmann::json colliderJson = {
+                { "isEnabled", c->isEnabled },
+                { "isTrigger", c->isTrigger },
+                { "layer", c->layer },
+                { "mask", c->mask },
+                { "offset",{ c->offset.x, c->offset.y, c->offset.z } }
+            };
+
+            // localShape の型に応じて形状データをシリアライズ
+            std::visit([&colliderJson](const auto& shape)
+                {
+                    using T = std::decay_t<decltype(shape)>;
+                    if constexpr (std::is_same_v<T, SphereShape>)
+                    {
+                        colliderJson["shapeType"] = "Sphere";
+                        colliderJson["shape"] = {
+                            { "center",{ shape.center.x, shape.center.y, shape.center.z } },
+                            { "radius", shape.radius }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, AABBShape>)
+                    {
+                        colliderJson["shapeType"] = "AABB";
+                        colliderJson["shape"] =
+                        {
+                            {"center",{ shape.center.x, shape.center.y, shape.center.z } },
+                            { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, OBBShape>)
+                    {
+                        colliderJson["shapeType"] = "OBB";
+                        colliderJson["shape"] =
+                        {
+                            { "center",{ shape.center.x, shape.center.y, shape.center.z } },
+                            { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } },
+                            { "oriented",{ { shape.oriented[0].x, shape.oriented[0].y, shape.oriented[0].z },
+                                            { shape.oriented[1].x, shape.oriented[1].y, shape.oriented[1].z },
+                                            { shape.oriented[2].x, shape.oriented[2].y, shape.oriented[2].z } } }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, CapsuleShape>)
+                    {
+                        colliderJson["shapeType"] = "Capsule";
+                        colliderJson["shape"] =
+                        {
+                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } },
+                            { "radius", shape.radius }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, PlaneShape>)
+                    {
+                        colliderJson["shapeType"] = "Plane";
+                        colliderJson["shape"] =
+                        {
+                            { "normal",{ shape.normal.x, shape.normal.y, shape.normal.z } },
+                            { "distance", shape.distance }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, LineShape>)
+                    {
+                        colliderJson["shapeType"] = "Line";
+                        colliderJson["shape"] =
+                        {
+                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                        };
+
+                    }
+                    else if constexpr (std::is_same_v<T, RayShape>)
+                    {
+                        colliderJson["shapeType"] = "Ray";
+                        colliderJson["shape"] =
+                        {
+                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                        };
+                    }
+                    else if constexpr(std::is_same_v<T, SegmentShape>)
+                    {
+                        colliderJson["shapeType"] = "Segment";
+                        colliderJson["shape"] =
+                        {
+                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                        };
+                    }
+                    else if constexpr (std::is_same_v<T, LineShape>)
+                    {
+                        colliderJson["shapeType"] = "Line";
+                        colliderJson["shape"] =
+                        {
+                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                        };
+                    }
+                }, c->localShape);
+
+            entityJson["components"]["ColliderComponent"] = colliderJson;
+        }
+
         // BehaviorTreeComponent
         if (registry->HasComponent<BehaviorTreeComponent>(entity))
         {
@@ -825,6 +931,92 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             }
 
             registry->AddComponent<ScriptComponent>(newId, comp);
+        }
+
+        // ColliderComponent
+        if (componentsJson.contains("ColliderComponent"))
+        {
+            ColliderComponent comp;
+            const auto& cJson = componentsJson["ColliderComponent"];
+
+            comp.isEnabled = cJson.value("isEnabled", true);
+            comp.isTrigger = cJson.value("isTrigger", false);
+            comp.layer = cJson.value("layer", 1u << 0);
+            comp.mask = cJson.value("mask", 0xFFFFFFFFu);
+
+            if (cJson.contains("offset") && cJson["offset"].is_array() && cJson["offset"].size() == 3)
+            {
+                comp.offset = Vector3(cJson["offset"][0], cJson["offset"][1], cJson["offset"][2]);
+            }
+
+            std::string shapeType = cJson.value("shapeType", "");
+            if (cJson.contains("shape"))
+            {
+                const auto& shapeData = cJson["shape"];
+                if (shapeType == "Sphere")
+                {
+                    SphereShape sphere;
+                    sphere.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+                    sphere.radius = shapeData.value("radius", 1.0f);
+                    comp.localShape = sphere;
+                }
+                else if (shapeType == "AABB")
+                {
+                    AABBShape aabb;
+                    aabb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+                    aabb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
+                    comp.localShape = aabb;
+                }
+                else if (shapeType == "OBB")
+                {
+                    OBBShape obb;
+                    obb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+                    obb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
+                    obb.oriented[0] = Vector3(shapeData["oriented"][0][0], shapeData["oriented"][0][1], shapeData["oriented"][0][2]);
+                    obb.oriented[1] = Vector3(shapeData["oriented"][1][0], shapeData["oriented"][1][1], shapeData["oriented"][1][2]);
+                    obb.oriented[2] = Vector3(shapeData["oriented"][2][0], shapeData["oriented"][2][1], shapeData["oriented"][2][2]);
+                    comp.localShape = obb;
+                }
+                else if (shapeType == "Capsule")
+                {
+                    CapsuleShape capsule;
+                    capsule.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+                    capsule.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+                    capsule.radius = shapeData.value("radius", 1.0f);
+                    comp.localShape = capsule;
+                }
+                else if (shapeType == "Plane")
+                {
+                    PlaneShape plane;
+                    plane.normal = Vector3(shapeData["normal"][0], shapeData["normal"][1], shapeData["normal"][2]);
+                    plane.distance = shapeData.value("distance", 0.0f);
+                    comp.localShape = plane;
+                }
+                else if (shapeType == "Line")
+                {
+                    LineShape line;
+                    line.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+                    line.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+                    comp.localShape = line;
+                }
+                else if (shapeType == "Ray")
+                {
+                    RayShape ray;
+                    ray.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+                    ray.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+                    comp.localShape = ray;
+                }
+                else if (shapeType == "Segment")
+                {
+                    SegmentShape segment;
+                    segment.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+                    segment.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+                    comp.localShape = segment;
+                }
+
+                comp.worldShape = comp.localShape;
+                registry->AddComponent<ColliderComponent>(newId, comp);
+            }
         }
 
         // BehaviorTreeComponent の復元

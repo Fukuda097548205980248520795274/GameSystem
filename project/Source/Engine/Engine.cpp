@@ -40,6 +40,10 @@ Engine::~Engine()
 	input_.reset();
 	input_ = nullptr;
 
+    // コリジョンシステムを破棄
+    collisionSystem_.reset();
+    collisionSystem_ = nullptr;
+
 	// スクリプトシステムを破棄
 	scriptSystem_.reset();
 	scriptSystem_ = nullptr;
@@ -111,6 +115,12 @@ void Engine::NewFrame()
 	{
 		registry_ = std::move(pendingRestoreRegistry_);
 		pendingRestoreRegistry_ = nullptr;
+
+        // コリジョンシステムの履歴をクリアする
+        collisionSystem_->Clear();
+
+        // 衝突イベントのコールバックを設定する
+        collisionSystem_->SetOnCollisionCallback([this](const Detail::CollisionEvent& ev) {scriptSystem_->OnCollision(ev);});
 	}
 
 	// 全ての入力情報を取得する
@@ -137,6 +147,9 @@ void Engine::PostDraw()
 
 		// スクリプトシステムの更新
 		scriptSystem_->Update(registry_.get());
+
+        // コリジョンシステムの更新
+        collisionSystem_->Update(registry_.get());
 	}
 
 	// 描画後処理
@@ -210,6 +223,12 @@ void Engine::Initialize(int32_t screenWidth, int32_t screenHeight, const std::st
 
 	// スクリプトシステムを作成
 	scriptSystem_ = std::make_unique<Detail::ScriptSystem>();
+
+    // コリジョンシステムを作成 
+    collisionSystem_ = std::make_unique<Detail::CollisionSystem>();
+
+    // 衝突イベントのコールバックを設定する
+    collisionSystem_->SetOnCollisionCallback([this](const Detail::CollisionEvent& ev) {scriptSystem_->OnCollision(ev);});
 
 	// 入力処理を作成
 	input_ = std::make_unique<Detail::Input>(winApp_.get());

@@ -18,6 +18,7 @@
 #include "Store/AnimationStore/AnimationData.hpp"
 #include "Store/SkinningInstanceStore/SkinningInstance/SkinningInstance.hpp"
 #include "Store/SkinClusterStore/SkinCluster/SkinCluster.hpp"
+#include "Collision/CollisionShape/CollisionShape.hpp"
 
 /// @brief スクリプトコンポーネント
 struct ScriptComponent
@@ -45,7 +46,13 @@ struct ScriptComponent
         savedBoolProperties(other.savedBoolProperties),
         savedVector2Properties(other.savedVector2Properties),
         savedVector3Properties(other.savedVector3Properties),
-        savedStringProperties(other.savedStringProperties)
+        savedStringProperties(other.savedStringProperties),
+        onCollisionEnterFunc(other.onCollisionEnterFunc),
+        onCollisionStayFunc(other.onCollisionStayFunc),
+        onCollisionExitFunc(other.onCollisionExitFunc),
+        onTriggerEnterFunc(other.onTriggerEnterFunc),
+        onTriggerStayFunc(other.onTriggerStayFunc),
+        onTriggerExitFunc(other.onTriggerExitFunc)
     {
         scriptObject = other.scriptObject;
         if (scriptObject)
@@ -85,6 +92,12 @@ struct ScriptComponent
         savedVector2Properties = other.savedVector2Properties;
         savedVector3Properties = other.savedVector3Properties;
         savedStringProperties = other.savedStringProperties;
+        onCollisionEnterFunc = other.onCollisionEnterFunc;
+        onCollisionStayFunc = other.onCollisionStayFunc;
+        onCollisionExitFunc = other.onCollisionExitFunc;
+        onTriggerEnterFunc = other.onTriggerEnterFunc;
+        onTriggerStayFunc = other.onTriggerStayFunc;
+        onTriggerExitFunc = other.onTriggerExitFunc;
 
         scriptObject = other.scriptObject;
 
@@ -143,6 +156,25 @@ struct ScriptComponent
 
     // @brief Vector4型のプロパティを保存するためのマップ
     std::unordered_map<std::string, std::string> savedStringProperties;
+
+
+    // @brief 衝突イベントのコールバック関数
+    asIScriptFunction* onCollisionEnterFunc = nullptr;
+
+    // @brief 衝突イベントのコールバック関数
+    asIScriptFunction* onCollisionStayFunc = nullptr;
+
+    // @brief 衝突イベントのコールバック関数
+    asIScriptFunction* onCollisionExitFunc = nullptr;
+
+    // @brief トリガーイベントのコールバック関数
+    asIScriptFunction* onTriggerEnterFunc = nullptr;
+
+    // @brief トリガーイベントのコールバック関数
+    asIScriptFunction* onTriggerStayFunc = nullptr;
+
+    // @brief トリガーイベントのコールバック関数
+    asIScriptFunction* onTriggerExitFunc = nullptr;
 };
 
 /// @brief タグコンポーネント
@@ -769,6 +801,33 @@ struct InputComponent
 	Vector2 cameraInput;
 	bool isActionPressed;
 	bool isActionTriggered;
+};
+
+/// @brief 衝突判定コンポーネント
+struct ColliderComponent
+{
+    ColliderComponent() = default;
+
+    /// @brief 有効/無効フラグ
+    bool isEnabled = true;
+
+    /// @brief トリガー判定か（trueなら押し戻しせずイベント通知のみ）
+    bool isTrigger = false;
+
+    /// @brief 自身の衝突レイヤー（ビットフラグ）
+    uint32_t layer = 1 << 0;
+
+    /// @brief 衝突対象とするレイヤーマスク（ビットフラグ）
+    uint32_t mask = 0xFFFFFFFF;
+
+    /// @brief ローカル空間でのオフセット（Transform.position からのズレ）
+    Vector3 offset = { 0.0f, 0.0f, 0.0f };
+
+    /// @brief ローカル空間での形状データ（インスペクターで編集する値）
+    ColliderShape localShape = SphereShape{ { 0.0f, 0.0f, 0.0f }, 1.0f };
+
+    /// @brief ワールド空間に変換済みの形状キャッシュ（CollisionSystemが毎フレーム更新）
+    ColliderShape worldShape = SphereShape{ { 0.0f, 0.0f, 0.0f }, 1.0f };
 };
 
 /// @brief ワールドタイムコンポーネント

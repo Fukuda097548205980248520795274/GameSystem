@@ -443,14 +443,17 @@
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer">
       <UniqueIdentifier>{87f61d78-301f-442d-8157-1a889510a123}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Game\Collision">
+    <Filter Include="Source\Tool\Collision">
       <UniqueIdentifier>{e9510111-21d4-4ab5-9722-bbef62297cf2}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Game\Collision\CollisionShape">
+    <Filter Include="Source\Tool\Collision\CollisionShape">
       <UniqueIdentifier>{7586c2ce-2b96-4db0-9407-98278b5bf7cf}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Game\Collision\CollisionFunc">
+    <Filter Include="Source\Tool\Collision\CollisionFunc">
       <UniqueIdentifier>{cfd259ab-27e1-4f9e-9c56-1362395b214b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\Collision\CollisionSystem">
+      <UniqueIdentifier>{e646b64f-bcc6-4048-a5c4-15d31d20b174}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -790,8 +793,11 @@
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Game\Collision\CollisionFunc\CollisionFunc.cpp">
-      <Filter>Source\Game\Collision\CollisionFunc</Filter>
+    <ClCompile Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.cpp">
+      <Filter>Source\Tool\Collision\CollisionFunc</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.cpp">
+      <Filter>Source\Tool\Collision\CollisionSystem</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1167,11 +1173,14 @@
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer\BehaviorTreeSerializer.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeSerializer</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Game\Collision\CollisionShape\CollisionShape.hpp">
-      <Filter>Source\Game\Collision\CollisionShape</Filter>
+    <ClInclude Include="Source\Tool\Collision\CollisionShape\CollisionShape.hpp">
+      <Filter>Source\Tool\Collision\CollisionShape</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Game\Collision\CollisionFunc\CollisionFunc.hpp">
-      <Filter>Source\Game\Collision\CollisionFunc</Filter>
+    <ClInclude Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.hpp">
+      <Filter>Source\Tool\Collision\CollisionFunc</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.hpp">
+      <Filter>Source\Tool\Collision\CollisionSystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

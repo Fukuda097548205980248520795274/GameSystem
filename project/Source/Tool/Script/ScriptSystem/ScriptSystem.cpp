@@ -153,6 +153,14 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 scriptComp->initFunc = type->GetMethodByDecl("void Initialize()");
                 scriptComp->updateFunc = type->GetMethodByDecl("void Update()");
 
+                // 衝突判定関連のメソッドを取得
+                scriptComp->onCollisionEnterFunc = type->GetMethodByDecl("void OnCollisionEnter(Entity)");
+                scriptComp->onCollisionStayFunc = type->GetMethodByDecl("void OnCollisionStay(Entity)");
+                scriptComp->onCollisionExitFunc = type->GetMethodByDecl("void OnCollisionExit(Entity)");
+                scriptComp->onTriggerEnterFunc = type->GetMethodByDecl("void OnTriggerEnter(Entity)");
+                scriptComp->onTriggerStayFunc = type->GetMethodByDecl("void OnTriggerStay(Entity)");
+                scriptComp->onTriggerExitFunc = type->GetMethodByDecl("void OnTriggerExit(Entity)");
+
                 // Initialize の実行
                 if (scriptComp->initFunc)
                 {
@@ -687,6 +695,74 @@ std::vector<std::string> Detail::ScriptSystem::GetLoadedScriptClassNames() const
     // ソートして返す
     std::sort(classNames.begin(), classNames.end());
     return classNames;
+}
+
+/// @brief 衝突判定イベントのコールバック
+/// @param ev 
+void Detail::ScriptSystem::OnCollision(const CollisionEvent& ev)
+{
+    InvokeCollisionMethod(ev.entityA, ev.entityB, ev.type, ev.isTrigger);
+    InvokeCollisionMethod(ev.entityB, ev.entityA, ev.type, ev.isTrigger);
+}
+
+/// @brief 衝突判定イベントに関連するスクリプトメソッドを呼び出す
+/// @param self 
+/// @param other 
+/// @param type 
+/// @param isTrigger 
+void Detail::ScriptSystem::InvokeCollisionMethod(Entity self, Entity other, CollisionEventType type, bool isTrigger)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry || !registry->HasComponent<ScriptComponent>(self)) return;
+
+    auto* scriptComp = registry->GetComponent<ScriptComponent>(self);
+    if (!scriptComp || !scriptComp->scriptObject) return;
+
+    // 呼び出すメソッドを選択
+    asIScriptFunction* func = nullptr;
+    if (isTrigger)
+    {
+        if (type == CollisionEventType::Enter) func = scriptComp->onTriggerEnterFunc;
+        else if (type == CollisionEventType::Stay) func = scriptComp->onTriggerStayFunc;
+        else if (type == CollisionEventType::Exit) func = scriptComp->onTriggerExitFunc;
+    }
+    else
+    {
+        if (type == CollisionEventType::Enter) func = scriptComp->onCollisionEnterFunc;
+        else if (type == CollisionEventType::Stay) func = scriptComp->onCollisionStayFunc;
+        else if (type == CollisionEventType::Exit) func = scriptComp->onCollisionExitFunc;
+    }
+
+    if (!func) return;
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptComp->scriptObject);
+
+    // 値型 (asOBJ_VALUE) として登録されている Entity を第0引数にセット
+    ctx->SetArgObject(0, &other);
+
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(self)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int r = ctx->Execute();
+    if (r != asEXECUTION_FINISHED)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "衝突コールバック実行時にエラーが発生しました");
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
 }
 
 /// @brief デバッグ用コールバック
