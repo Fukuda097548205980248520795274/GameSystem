@@ -81,7 +81,8 @@ namespace Detail
         /// @param handle 
         /// @return 
         template<class ResType>
-        [[nodiscard]] ResType* Get(int32_t handle) const
+        [[nodiscard]]
+        ResType* Get(int32_t handle) const
         {
             // ハンドルが有効かチェック
             if (!IsValid(handle))return nullptr;

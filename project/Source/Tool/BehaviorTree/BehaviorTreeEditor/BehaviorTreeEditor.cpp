@@ -266,6 +266,7 @@ void BehaviorTreeEditor::LoadTree(const std::string& fileName)
         if (n.outputPinId >= currentId_) currentId_ = n.outputPinId + 1;
     }
 
+    // リンクのIDの最大値も確認する
     for (const auto& l : links_)
     {
         if (l.id >= currentId_) currentId_ = l.id + 1;
@@ -338,6 +339,7 @@ std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& 
         if (!isLoaded)return nullptr;
     }
 
+    // ビヘイビアツリーを生成する
     return BehaviorTreeFactory::CreateTree(nodes, links, npc, fileName);
 }
 
@@ -345,9 +347,16 @@ std::unique_ptr<BehaviorTree> BehaviorTreeEditor::CreateTree(const std::string& 
 void BehaviorTreeEditor::DrawUI()
 {
 #ifdef DEVELOPMENT
+
+    // プロジェクトウィンドウを描画する
     DrawProjectWindow();
+
+    // ノードテーブルを描画する
     DrawNodeTable();
+
+    // ノードのプロパティウィンドウを描画する
     DrawPropertyWindow();
+
 #endif
 }
 
@@ -399,6 +408,7 @@ bool BehaviorTreeEditor::IsChildOfUtilitySelector(int nodeId) const
             // 親ノードのIDを取得
             int parentNodeId = GetNodeIdFromPinId(link.startPinId);
             const EditorNode& parentNode = GetEditorNode(nodes_, parentNodeId);
+
             // 親ノードがユーティリティセレクタであるかを確認
             if (parentNode.type == EditorNodeType::UtilitySelector)
             {
@@ -571,13 +581,17 @@ void BehaviorTreeEditor::AutoArrangeNodes()
     std::function<void(int, int)> arrangeNode = [&](int nodeId, int depthX)
         {
             if (visited.count(nodeId) > 0) return;
+
+            // ノードを訪問済みとしてマーク
             visited.insert(nodeId);
 
+            // ノードの位置を設定
             EditorNode* node = nodeMap[nodeId];
             node->pos.x = depthX * kSpacingX;
             node->pos.y = currentY;
             node->needSetPos = true;
 
+            // 子ノードが存在する場合は再帰的に配置
             if (!childrenMap[nodeId].empty())
             {
                 arrangeNode(childrenMap[nodeId][0], depthX + 1);

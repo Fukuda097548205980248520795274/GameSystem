@@ -92,6 +92,7 @@ Microsoft::WRL::ComPtr<IDxcBlob> Detail::ShaderCompiler::Compile(const std::wstr
 	hr = dxcCompiler_->Compile(&shaderSourceBuffer, arguments, _countof(arguments), includeHandler_.Get(), IID_PPV_ARGS(&shaderResult));
 	assert(SUCCEEDED(hr));
 
+    // エラー・警告ログの取得
 	IDxcBlobUtf8* shaderError = nullptr;
 	shaderResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
 	if (shaderError != nullptr && shaderError->GetStringLength() != 0)
@@ -134,9 +135,10 @@ Detail::ShaderCompileResult Detail::ShaderCompiler::CompileSource(const std::str
 	ShaderCompileResult result;
 	auto engine = Engine::GetInstance();
 
+    // DXCが初期化されているか確認
 	if (!dxcUtils_ || !dxcCompiler_)
 	{
-		result.errorMessage = "DXC Compiler is not initialized.";
+		result.errorMessage = "DXCが初期化されていません。";
 		return result;
 	}
 
@@ -148,24 +150,19 @@ Detail::ShaderCompileResult Detail::ShaderCompiler::CompileSource(const std::str
 
 	// コンパイル引数の構築
 	std::vector<LPCWSTR> arguments = {
-		sourceName.c_str(),      // ソース名
-		L"-E", entryPoint,       // エントリーポイント
-		L"-T", profile,          // プロファイル
-		L"-Zi", L"-Qembed_debug",// デバッグ情報
-		L"-Od",                  // 最適化オフ
-		L"-Zpr"                  // 行優先
+		sourceName.c_str(), // ソース名
+		L"-E", entryPoint, // エントリーポイント
+		L"-T", profile, // プロファイル
+		L"-Zi", L"-Qembed_debug", // デバッグ情報
+		L"-Od", // 最適化オフ
+		L"-Zpr" // 行優先
 	};
 
 	// コンパイル実行
 	Microsoft::WRL::ComPtr<IDxcResult> dxcResult;
-	HRESULT hr = dxcCompiler_->Compile(
-		&shaderSourceBuffer,
-		arguments.data(),
-		static_cast<UINT32>(arguments.size()),
-		includeHandler_.Get(),
-		IID_PPV_ARGS(&dxcResult)
-	);
+    HRESULT hr = dxcCompiler_->Compile(&shaderSourceBuffer, arguments.data(), static_cast<UINT32>(arguments.size()), includeHandler_.Get(), IID_PPV_ARGS(&dxcResult));
 
+    // コンパイル結果の確認
 	if (FAILED(hr))
 	{
 		result.errorMessage = "DXC Compile API Call Failed (HRESULT: " + std::to_string(hr) + ")";
@@ -175,24 +172,27 @@ Detail::ShaderCompileResult Detail::ShaderCompiler::CompileSource(const std::str
 	// エラー・警告ログの取得
 	Microsoft::WRL::ComPtr<IDxcBlobUtf8> shaderError = nullptr;
 	dxcResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
-	if (shaderError != nullptr && shaderError->GetStringLength() > 0) {
+	if (shaderError != nullptr && shaderError->GetStringLength() > 0)
+    {
 		result.errorMessage = shaderError->GetStringPointer();
 	}
 
 	// コンパイルステータス（成功判定）の確認
 	HRESULT status;
 	dxcResult->GetStatus(&status);
-	if (FAILED(status)) {
+	if (FAILED(status))
+    {
 		result.success = false;
-		if (engine) engine->Log(LogLevel::Error, "Shader Compile Failed: " + ConvertString(sourceName));
+		if (engine) engine->Log(LogLevel::Error, "シェーダコンパイル失敗 : " + ConvertString(sourceName));
 		return result; // エラーメッセージが result.errorMessage に入った状態で返す
 	}
 
 	// バイナリ取得
 	hr = dxcResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&result.blob), nullptr);
-	if (SUCCEEDED(hr)) {
+	if (SUCCEEDED(hr))
+    {
 		result.success = true;
-		if (engine) engine->Log(LogLevel::Info, "Shader Compiled Successfully: " + ConvertString(sourceName));
+		if (engine) engine->Log(LogLevel::Info, "シェーダコンパイル成功 : " + ConvertString(sourceName));
 	}
 
 	return result;
@@ -244,11 +244,13 @@ Detail::ShaderCompileResult Detail::ShaderCompiler::CompileFile(const std::wstri
 
 	// キャッシュがない、または古い場合は通常通り文字列化してCompileSourceへ
 	std::ifstream file(filePath, std::ios::in | std::ios::binary);
-	if (!file.is_open()) {
-		result.errorMessage = "Failed to open file: " + ConvertString(filePath);
+	if (!file.is_open())
+    {
+		result.errorMessage = "ファイルを開けませんでした : " + ConvertString(filePath);
 		return result;
 	}
 
+    // ファイル内容を文字列に読み込む
 	std::ostringstream ss;
 	ss << file.rdbuf();
 	std::string source = ss.str();
