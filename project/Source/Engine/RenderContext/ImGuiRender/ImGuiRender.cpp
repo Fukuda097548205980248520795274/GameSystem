@@ -40,7 +40,7 @@ Collapsed=0
 Pos=284,39
 Size=716,449
 Collapsed=0
-DockId=0x00000002,2
+DockId=0x00000002,1
 
 [Window][シェーダエディタ]
 Pos=284,39
@@ -107,6 +107,60 @@ Size=1073,230
 Collapsed=0
 DockId=0x00000011,0
 
+[Window][シーンエディタ]
+Pos=0,490
+Size=1073,230
+Collapsed=0
+DockId=0x00000011,1
+
+[Window][Tree Project Assets]
+Pos=0,490
+Size=1073,230
+Collapsed=0
+DockId=0x00000011,2
+
+[Window][Behavior Tree Editor]
+Pos=284,39
+Size=716,449
+Collapsed=0
+DockId=0x00000002,2
+
+[Window][Node Properties]
+Pos=1002,39
+Size=278,449
+Collapsed=0
+DockId=0x0000000A,1
+
+[Window][BTターゲット選択]
+Pos=1002,39
+Size=278,449
+Collapsed=0
+DockId=0x0000000A,2
+
+[Window][ランタイムビヘイビアツリービュー]
+Pos=284,39
+Size=716,449
+Collapsed=0
+DockId=0x00000002,3
+
+[Window][ノードプロパティ]
+Pos=1002,39
+Size=278,449
+Collapsed=0
+DockId=0x0000000A,1
+
+[Window][ツリープロジェクトアセット]
+Pos=0,490
+Size=1073,230
+Collapsed=0
+DockId=0x00000011,2
+
+[Window][ビヘイビアツリーエディタ]
+Pos=284,39
+Size=716,449
+Collapsed=0
+DockId=0x00000002,2
+
 [Docking][Data]
 DockSpace             ID=0x14621557 Window=0x3DA2F1DE Pos=0,0 Size=1280,720 Split=Y Selected=0xCD8A0BD6
   DockNode            ID=0x0000000D Parent=0x14621557 SizeRef=1280,37 HiddenTabBar=1 Selected=0x43950083
@@ -119,7 +173,7 @@ DockSpace             ID=0x14621557 Window=0x3DA2F1DE Pos=0,0 Size=1280,720 Spli
             DockNode  ID=0x00000001 Parent=0x00000003 SizeRef=237,720 Selected=0xBABDAE5E
             DockNode  ID=0x00000002 Parent=0x00000003 SizeRef=777,720 CentralNode=1 Selected=0xCD8A0BD6
           DockNode    ID=0x00000004 Parent=0x00000009 SizeRef=262,720 Selected=0x36DC96AB
-        DockNode      ID=0x0000000A Parent=0x00000008 SizeRef=278,720 Selected=0xC69B6219
+        DockNode      ID=0x0000000A Parent=0x00000008 SizeRef=278,720 Selected=0x5A6F5DAF
     DockNode          ID=0x00000006 Parent=0x0000000E SizeRef=1280,230 Split=X Selected=0x39E1C07C
       DockNode        ID=0x0000000B Parent=0x00000006 SizeRef=1025,270 Selected=0x39E1C07C
       DockNode        ID=0x0000000C Parent=0x00000006 SizeRef=253,270 Split=X Selected=0x73FEE0DF
@@ -127,6 +181,8 @@ DockSpace             ID=0x14621557 Window=0x3DA2F1DE Pos=0,0 Size=1280,720 Spli
         DockNode      ID=0x00000010 Parent=0x0000000C SizeRef=203,222 Split=X Selected=0x73FEE0DF
           DockNode    ID=0x00000011 Parent=0x00000010 SizeRef=1073,230 Selected=0x161060C3
           DockNode    ID=0x00000012 Parent=0x00000010 SizeRef=205,230 Selected=0x73FEE0DF
+
+
 
 )";
 

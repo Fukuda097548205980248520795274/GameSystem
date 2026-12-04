@@ -6,7 +6,7 @@ void BehaviorTreeEditor::DrawNodeTable()
 {
 #ifdef DEVELOPMENT
 
-    ImGui::Begin("Behavior Tree Editor", nullptr, ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
+    ImGui::Begin("ビヘイビアツリーエディタ", nullptr, ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
     if (currentFileName_.empty())
@@ -271,7 +271,7 @@ void BehaviorTreeEditor::DrawPropertyWindow()
 #ifdef DEVELOPMENT
 
     // プロパティウィンドウの開始
-    ImGui::Begin("Node Properties");
+    ImGui::Begin("ノードプロパティ");
 
     // 選択されているノードの数を取得
     int numSelected = ImNodes::NumSelectedNodes();
@@ -431,7 +431,7 @@ void BehaviorTreeEditor::DrawProjectWindow()
 {
 #ifdef DEVELOPMENT
 
-    ImGui::Begin("Tree Project Assets");
+    ImGui::Begin("ツリープロジェクトアセット");
 
     // 次に読み込むファイル名を保留するための変数
     bool requestSavePopup = false;
