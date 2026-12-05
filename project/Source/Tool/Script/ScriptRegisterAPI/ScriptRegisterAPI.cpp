@@ -420,6 +420,10 @@ void Detail::ScriptRegisterAPI::RegisterInputButtonAPI(asIScriptEngine* scriptEn
     scriptEngine->RegisterEnumValue("Key", "A", DIK_A);
     scriptEngine->RegisterEnumValue("Key", "S", DIK_S);
     scriptEngine->RegisterEnumValue("Key", "D", DIK_D);
+    scriptEngine->RegisterEnumValue("Key", "Q", DIK_Q);
+    scriptEngine->RegisterEnumValue("Key", "E", DIK_E);
+    scriptEngine->RegisterEnumValue("Key", "R", DIK_R);
+    scriptEngine->RegisterEnumValue("Key", "J", DIK_J);
     scriptEngine->RegisterEnumValue("Key", "Space", DIK_SPACE);
     scriptEngine->RegisterEnumValue("Key", "Enter", DIK_RETURN);
     scriptEngine->RegisterEnumValue("Key", "Escape", DIK_ESCAPE);

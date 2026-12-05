@@ -25,7 +25,9 @@
                         "playerCamera_": 2
                     },
                     "savedFloatProperties": {
-                        "moveSpeed_": 1.0,
+                        "avoidDistance_": 4.0,
+                        "avoidTime_": 0.30000001192092896,
+                        "moveSpeed_": 5.0,
                         "turnSpeed_": 10.0
                     },
                     "savedIntProperties": {

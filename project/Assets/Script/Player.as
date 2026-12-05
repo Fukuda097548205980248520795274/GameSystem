@@ -6,6 +6,12 @@ class Player
 	// 移動速度
 	float moveSpeed_ = 1.0f;
 
+	// 回避時間（秒）
+	float avoidTime_ = 0.35f;
+
+	// 回避距離（単位）
+	float avoidDistance_ = 4.0f;
+
 	// 旋回速度（ラジアン/秒）
 	float turnSpeed_ = 10.0f;
 
@@ -57,7 +63,7 @@ class Player
 		}
 
 		// コントローラの更新
-		controller_.Update(moveSpeed_, turnSpeed_, playerCamera_);
+		controller_.Update(moveSpeed_, turnSpeed_, avoidTime_, avoidDistance_, playerCamera_);
 	}
 
 	// ダメージを受ける
@@ -75,17 +81,11 @@ class Player
 
 	void OnCollisionStay(Entity other)
     {
-        if (GetTag(other) == "Enemy")
-        {
-            Log("敵と衝突しました！");
-        }
+        
     }
 
     void OnTriggerEnter(Entity other)
     {
-        if (GetTag(other) == "Item")
-        {
-            Log("アイテムを取得しました！");
-        }
+        
     }
 }

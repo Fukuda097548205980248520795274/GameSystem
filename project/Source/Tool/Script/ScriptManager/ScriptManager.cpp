@@ -45,6 +45,9 @@ void Detail::ScriptManager::Initialize()
 	scriptEngine_ = asCreateScriptEngine();
 	assert(scriptEngine_ != nullptr);
 
+    // 参照渡しの安全性を無効化（C++オブジェクトの参照をスクリプト側で保持するため）
+    scriptEngine_->SetEngineProperty(asEP_ALLOW_UNSAFE_REFERENCES, true);
+
 	// メッセージコールバックの設定（エラー・警告ログ）
 	scriptEngine_->SetMessageCallback(asMETHOD(ScriptManager, MessageCallback), this, asCALL_THISCALL);
 
