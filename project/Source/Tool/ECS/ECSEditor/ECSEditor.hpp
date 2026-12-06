@@ -36,6 +36,10 @@ namespace Detail
         /// @return 
         BehaviorTreeEditor* GetBehaviorTreeEditor() { return assetsWindow_->GetBehaviorTreeEditor(); }
 
+        /// @brief コンボツリーエディタを取得する
+        /// @return 
+        ComboTreeEditor* GetComboTreeEditor() { return assetsWindow_->GetComboTreeEditor(); }
+
 
 	private:
 

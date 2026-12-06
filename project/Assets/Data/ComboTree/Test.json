@@ -1,0 +1,54 @@
+{
+    "links": [
+        {
+            "end": 5,
+            "id": 7,
+            "start": 3
+        }
+    ],
+    "nodes": [
+        {
+            "action_name": "Combo1",
+            "branches": [
+                {
+                    "conditions": [
+                        {
+                            "invert": false,
+                            "method_name": "IsWeakAttackTriggered"
+                        }
+                    ],
+                    "label": "",
+                    "match_mode": 0,
+                    "pin_id": 3,
+                    "priority": 0
+                }
+            ],
+            "id": 1,
+            "input_pin": 2,
+            "node_name": "",
+            "pos": [
+                61.0,
+                81.5
+            ]
+        },
+        {
+            "action_name": "Combo2",
+            "branches": [
+                {
+                    "conditions": [],
+                    "label": "",
+                    "match_mode": 0,
+                    "pin_id": 6,
+                    "priority": 0
+                }
+            ],
+            "id": 4,
+            "input_pin": 5,
+            "node_name": "",
+            "pos": [
+                332.0,
+                82.0
+            ]
+        }
+    ]
+}

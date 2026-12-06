@@ -3,6 +3,7 @@
 
 #include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
 #include "BehaviorTree/BehaviorTreeViewer/BehaviorTreeViewer.hpp"
+#include "ComboTree/ComboTreeEditor/ComboTreeEditor.hpp"
 
 /// @brief ゲーム
 class Game
@@ -42,5 +43,8 @@ private:
 
     /// @brief ビヘイビアツリービューア
     std::unique_ptr<BehaviorTreeViewer> behaviorTreeViewer_;
+
+    /// @brief コンボツリーエディタ
+    std::unique_ptr<ComboTreeEditor> comboTreeEditor_;
 };
 

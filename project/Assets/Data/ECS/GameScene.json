@@ -3,6 +3,21 @@
     "entities": [
         {
             "components": {
+                "ComboTreeComponent": {
+                    "className": "TestCombo",
+                    "filePath": "./Assets/Script/TestCombo.as",
+                    "moduleName": "TestCombo",
+                    "savedBoolProperties": {},
+                    "savedEntityProperties": {},
+                    "savedFloatProperties": {
+                        "timer": 0.0
+                    },
+                    "savedIntProperties": {},
+                    "savedStringProperties": {},
+                    "savedVector2Properties": {},
+                    "savedVector3Properties": {},
+                    "treeFileName": "Test"
+                },
                 "HierarchyComponent": {
                     "children": [
                         6
@@ -26,7 +41,7 @@
                     },
                     "savedFloatProperties": {
                         "avoidDistance_": 4.0,
-                        "avoidTime_": 0.30000001192092896,
+                        "avoidTime_": 0.3499999940395355,
                         "moveSpeed_": 5.0,
                         "turnSpeed_": 10.0
                     },

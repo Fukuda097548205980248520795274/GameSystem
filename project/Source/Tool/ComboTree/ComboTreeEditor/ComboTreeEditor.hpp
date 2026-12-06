@@ -1,0 +1,124 @@
+#pragma once
+#include "ComboTreeData/ComboTreeData.hpp"
+#include "ComboTreeEditorClipboard/ComboTreeEditorClipboard.hpp"
+#include "ComboTreeEditorHistory/ComboTreeEditorHistory.hpp"
+#include "ComboTreeProjectManager/ComboTreeProjectManager.hpp"
+
+class ComboTreeEditor
+{
+    // privateメンバにアクセスできるようにするためのフレンドクラス宣言
+    friend class ComboTreeEditorClipboard;
+    friend class ComboTreeEditorHistory;
+
+public:
+
+    /// @brief コンストラクタ
+    ComboTreeEditor();
+
+    /// @brief ノードを追加する
+    /// @param type 
+    void AddNode();
+
+    /// @brief エディタ上のノードとリンクからビヘイビアツリーを生成する
+    /// @param fileName 
+    /// @return 
+    std::unique_ptr<ComboTree> CreateTree(const std::string& fileName, Entity entity);
+
+    /// @brief コンボツリーファイルの一覧を取得する
+    /// @return 
+    std::vector<std::string> GetComboTreeFileList() { return projectManager_->GetFileList(); }
+
+    /// @brief UI描画処理
+    void DrawUI();
+
+
+private:
+
+    /// @brief プロジェクトパネルを描画する
+    void DrawProjectPanel();
+
+    /// @brief ノードエディタを描画する
+    void DrawNodeEditor();
+
+    /// @brief プロパティパネルを描画する
+    void DrawPropertyPanel();
+
+
+private:
+
+    /// @brief エディタを初期状態にリセットする
+    void ClearEditor();
+
+    /// @brief ファイルにコンボツリーを保存する
+    /// @param filePath 
+    void SaveToFile();
+
+    /// @brief ファイルからコンボツリーを読み込む
+    /// @param filePath 
+    void LoadFromFile(const std::string& filePath);
+
+
+private:
+
+    /// @brief 指定ノードに分岐（出力ピン）を追加する
+    /// @param node 
+    void AddBranch(ComboEditorNode& node);
+
+    /// @brief 指定ノードの分岐（出力ピン）と接続リンクを削除する
+    /// @param node 
+    /// @param branchIndex 
+    void RemoveBranch(ComboEditorNode& node, size_t branchIndex);
+
+    /// @brief リンクを削除する
+    void DeleteLink();
+
+    /// @brief 選択されているノードを削除する
+    void DeleteSelectedNodes();
+
+    /// @brief ユニークなIDを発行する関数
+    /// @return 
+    int GetNextId() { return currentId_++; }
+
+    /// @brief 変更があったことを通知する関数
+    void HandleChange();
+
+    /// @brief 指定されたIDのノードを取得する関数
+    /// @param id 
+    /// @return 
+    ComboEditorNode* GetNodeById(int id);
+
+    /// @brief ルートノードのIDを取得する関数
+    /// @return 
+    int FindRootNodeId() const;
+
+
+private:
+
+    /// @brief プロジェクトマネージャー
+    std::unique_ptr<ComboTreeProjectManager> projectManager_;
+
+    // @brief コピー用のクリップボード管理クラス
+    std::unique_ptr<ComboTreeEditorClipboard> clipboard_;
+
+    /// @brief 履歴管理クラス
+    std::unique_ptr<ComboTreeEditorHistory> history_;
+
+    // ノード情報を保持する配列
+    std::vector<ComboEditorNode> nodes_;
+
+    // リンク情報を保持する配列
+    std::vector<ComboEditorLink> links_;
+
+    // ユニークなIDを発行するためのカウンタ
+    int currentId_ = 1;
+
+    // 現在のファイル名を保持する変数
+    std::string currentFileName_{};
+
+    // 関数候補を絞り込むスクリプトクラス名
+    std::string selectedScriptClass_{};
+
+    // ノードをドラッグ中かどうかのフラグ
+    bool isDraggingNode_ = false;
+};
+

@@ -314,6 +314,8 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Source\Game\BehaviorTree\BehaviorTree.cpp" />
+    <ClCompile Include="Source\Game\ComboNode\ComboNode.cpp" />
+    <ClCompile Include="Source\Game\ComboTree\ComboTree.cpp" />
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.cpp" />
     <ClCompile Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
@@ -350,6 +352,13 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditor.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard\ComboTreeEditorClipboard.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory\ComboTreeEditorHistory.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorUI\ComboTreeEditorUI.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.cpp" />
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -557,6 +566,8 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Game\ComboNode\ComboNode.h" />
+    <ClInclude Include="Source\Game\ComboTree\ComboTree.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp" />
     <ClInclude Include="Source\Tool\Collision\CollisionSystem\CollisionSystem.hpp" />
     <ClInclude Include="Source\Tool\Collision\CollisionFunc\CollisionFunc.hpp" />
@@ -630,6 +641,13 @@
     <ClInclude Include="Source\Math\Func\MathFunc.hpp" />
     <ClInclude Include="Source\Tool\AssetsWindow\AssetsWindow.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeEditor.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeData\ComboTreeData.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditor.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard\ComboTreeEditorClipboard.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory\ComboTreeEditorHistory.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\ComponentECS.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\DataForGPU\DataForGPU.hpp" />
     <ClInclude Include="Source\Tool\ECS\ECSEditor\ECSEditor.hpp" />

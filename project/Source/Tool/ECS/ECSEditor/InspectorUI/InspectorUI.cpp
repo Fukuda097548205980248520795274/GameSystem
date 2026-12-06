@@ -1,6 +1,7 @@
 #include "../ECSEditor.hpp"
 #include "Engine.hpp"
 #include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
+#include "ComboTree/ComboTreeEditor/ComboTreeEditor.hpp"
 
 namespace
 {
@@ -1036,6 +1037,146 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 DrawScriptPropertiesUI(engine, bt->aiScriptHandle, bt->aiScriptObject, bt, ("AIScriptProps_" + std::to_string(entity)).c_str());
             });
 
+        // ComboTreeComponent
+        DrawComponent<ComboTreeComponent>(entity, "コンボツリー", [this, engine, entity](ComboTreeComponent* ct)
+            {
+                auto scriptManager = engine ? engine->GetScriptSystem()->GetScriptManager() : nullptr;
+                auto ctEditor = GetComboTreeEditor();
+                if (!ctEditor)
+                {
+                    ImGui::TextColored(ImVec4(1, 0, 0, 1), "ComboTreeEditor が設定されていません。");
+                    return;
+                }
+
+                const float labelWidth = 100.0f;
+                const float clearBtnWidth = 28.0f;
+                const float spacing = ImGui::GetStyle().ItemSpacing.x;
+
+                // ビヘイビアツリーファイル割り当てスロット（コンボ選択 + D&D）
+                ImGui::Text("ツリーファイル");
+                ImGui::SameLine(labelWidth);
+
+                const char* treeLabel = ct->treeFileName.empty() ? "None (Combo Tree)" : ct->treeFileName.c_str();
+
+                // クリアボタン分の幅を残してコンボボックスを描画
+                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing);
+                if (ImGui::BeginCombo("##CTTreeSlot", treeLabel))
+                {
+                    if (ctEditor)
+                    {
+                        auto fileList = ctEditor->GetComboTreeFileList();
+                        for (const auto& fileName : fileList)
+                        {
+                            bool isSelected = (ct->treeFileName == fileName);
+                            if (ImGui::Selectable(fileName.c_str(), isSelected))
+                            {
+                                ct->treeFileName = fileName;
+                                ct->comboTree = ctEditor->CreateTree(fileName, entity);
+                            }
+                            if (isSelected)
+                            {
+                                ImGui::SetItemDefaultFocus();
+                            }
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                // AssetsWindow からのドラッグ＆ドロップ受け取り
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("COMBO_TREE_FILE"))
+                    {
+                        std::string droppedFile(static_cast<const char*>(payload->Data));
+                        ct->treeFileName = droppedFile;
+                        if (ctEditor)
+                        {
+                            ct->comboTree = ctEditor->CreateTree(droppedFile, entity);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+
+                // ツリー割り当て解除ボタン
+                ImGui::SameLine();
+                if (ImGui::Button("×##ClearCTTree", ImVec2(clearBtnWidth, 0)))
+                {
+                    ct->treeFileName.clear();
+                    ct->comboTree.reset();
+                }
+
+                // ツリー状態と再読み込みボタン
+                ImGui::Text("ツリー状態: %s", ct->comboTree ? "構築済み" : "未設定");
+                if (!ct->treeFileName.empty() && ctEditor)
+                {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("再読み込み##ReloadCTTree"))
+                    {
+                        ct->comboTree = ctEditor->CreateTree(ct->treeFileName, entity);
+                    }
+                }
+
+                ImGui::Separator();
+
+                // コンボスクリプト割り当てスロット
+                std::string scriptName = "None (Combo Script)";
+                std::string filePath = "";
+                if (ct->comboScriptHandle.IsValid() && scriptManager)
+                {
+                    std::string className = scriptManager->GetScriptClass(ct->comboScriptHandle);
+                    scriptName = className.empty() ? "Unknown Script" : className;
+                    filePath = scriptManager->GetFilePath(ct->comboScriptHandle);
+                }
+
+                ImGui::Text("コンボスクリプト");
+                ImGui::SameLine(labelWidth);
+
+                ImGui::Button((scriptName + "##AIScriptSlot").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing, 0));
+
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
+                    {
+                        IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
+                        Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
+
+                        if (scriptManager)
+                        {
+                            ct->comboScriptHandle = droppedHandle;
+                            ct->filePath = scriptManager->GetFilePath(droppedHandle);
+                            ct->moduleName = scriptManager->GetModuleName(droppedHandle);
+                            ct->className = scriptManager->GetScriptClass(droppedHandle);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+
+                ImGui::SameLine();
+                if (ImGui::Button("×##ClearAIScript", ImVec2(clearBtnWidth, 0)))
+                {
+                    ct->comboScriptHandle = Detail::ScriptHandle::Invalid();
+                    if (ct->comboScriptObject)
+                    {
+                        ct->comboScriptObject->Release();
+                        ct->comboScriptObject = nullptr;
+                    }
+
+                    ct->filePath.clear();
+                    ct->moduleName.clear();
+                    ct->className.clear();
+                }
+
+                if (!filePath.empty())
+                {
+                    ImGui::TextDisabled("パス: %s", filePath.c_str());
+                }
+
+                ImGui::Separator();
+
+                // AIスクリプトのパラメータUIを描画
+                DrawScriptPropertiesUI(engine, ct->comboScriptHandle, ct->comboScriptObject, ct, ("AIScriptProps_" + std::to_string(entity)).c_str());
+            });
+
         // HierarchyComponent
         DrawComponent<HierarchyComponent>(entity, "階層", [this, engine](HierarchyComponent* hierarchy)
             {
@@ -1154,6 +1295,9 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
             if (!registry_->HasComponent<BehaviorTreeComponent>(entity) && ImGui::MenuItem("ビヘイビアツリー (AI)"))
                 registry_->AddComponent<BehaviorTreeComponent>(entity, BehaviorTreeComponent{});
+
+            if (!registry_->HasComponent<ComboTreeComponent>(entity) && ImGui::MenuItem("コンボツリー"))
+                registry_->AddComponent<ComboTreeComponent>(entity, ComboTreeComponent{});
 
             ImGui::EndPopup();
         }

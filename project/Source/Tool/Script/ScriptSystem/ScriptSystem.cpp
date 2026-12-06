@@ -328,6 +328,91 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 }
             }
         }
+
+        // ComboTreeComponentを持っている場合は、コンボスクリプトの初期化を行う
+        if (auto comboComp = registry->GetComponent<ComboTreeComponent>(entity))
+        {
+            if (comboComp->comboScriptHandle.IsValid() && !comboComp->comboScriptObject)
+            {
+                if (!scriptManager_->EnsureLoaded(comboComp->comboScriptHandle)) continue;
+
+                std::string moduleName = scriptManager_->GetModuleName(comboComp->comboScriptHandle);
+                asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
+                if (!mod) continue;
+
+                std::string className = scriptManager_->GetScriptClass(comboComp->comboScriptHandle);
+                asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
+                if (!type) continue;
+
+                asIScriptFunction* factory = type->GetFactoryByDecl((className + "@ " + className + "()").c_str());
+                if (!factory)
+                {
+                    Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトのコンストラクタが見つかりません: " + className);
+                    continue;
+                }
+
+                asIScriptContext* ctx = scriptEngine->RequestContext();
+                ctx->Prepare(factory);
+                ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+                ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+#ifdef DEVELOPMENT
+                auto startTime = std::chrono::steady_clock::now();
+                ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+                int r = ctx->Execute();
+                bool hasError = (r != asEXECUTION_FINISHED);
+                if (hasError)
+                {
+                    Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトのコンストラクタ実行時にエラーが発生しました");
+                    Engine::GetInstance()->StopExecution();
+                }
+                else
+                {
+                    comboComp->comboScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
+                    if (comboComp->comboScriptObject) comboComp->comboScriptObject->AddRef();
+                }
+#ifdef DEVELOPMENT
+                ctx->ClearLineCallback();
+#endif
+                scriptEngine->ReturnContext(ctx);
+                if (hasError) return;
+
+                // インスペクターで編集した public 変数を反映
+                ApplySavedProperties(scriptEngine, comboComp->comboScriptObject, comboComp);
+
+                // コンボスクリプト側に Initialize() があれば実行
+                if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
+                {
+                    asIScriptContext* initCtx = scriptEngine->RequestContext();
+                    initCtx->Prepare(initFunc);
+                    initCtx->SetObject(comboComp->comboScriptObject);
+                    initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+                    initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+#ifdef DEVELOPMENT
+                    auto initStartTime = std::chrono::steady_clock::now();
+                    initCtx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &initStartTime, asCALL_CDECL);
+#endif
+                    int initR = initCtx->Execute();
+                    bool initErr = (initR != asEXECUTION_FINISHED);
+                    if (initErr)
+                    {
+                        Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトの初期化時にエラーが発生しました");
+                        Engine::GetInstance()->StopExecution();
+                    }
+#ifdef DEVELOPMENT
+                    initCtx->ClearLineCallback();
+#endif
+                    scriptEngine->ReturnContext(initCtx);
+                    if (initErr) return;
+                }
+            }
+
+            // コンボツリーが存在する場合は、コンボツリーの更新を行う
+            if (comboComp->comboTree && GetComboTreeScriptObject(entity))
+            {
+                comboComp->comboTree->Update();
+            }
+        }
     }
 }
 
@@ -546,6 +631,134 @@ int Detail::ScriptSystem::CallIntMethod(Entity entity, const std::string& method
     return result;
 }
 
+/// @brief コンボ用のスクリプトのbool型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param defaultValue 
+/// @return 
+bool Detail::ScriptSystem::CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue)
+{
+    asIScriptObject* scriptObj = GetComboTreeScriptObject(entity);
+    if (!scriptObj) return defaultValue;
+
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return defaultValue;
+
+    std::string decl = "bool " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "NextInputメソッドが見つかりません: " + decl);
+        return defaultValue;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+    bool result = defaultValue;
+    if (ctx->Execute() == asEXECUTION_FINISHED)
+    {
+        result = (ctx->GetReturnByte() != 0);
+    }
+    scriptEngine->ReturnContext(ctx);
+    return result;
+}
+
+/// @brief コンボ用のスクリプトのvoid型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param isOptional 
+void Detail::ScriptSystem::CallComboVoidMethod(Entity entity, const std::string& methodName, bool isOptional)
+{
+    asIScriptObject* scriptObj = GetComboTreeScriptObject(entity);
+    if (!scriptObj) return;
+
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return;
+
+    std::string decl = "void " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        if (!isOptional)
+        {
+            Engine::GetInstance()->Log(LogLevel::Warning, "メソッドが見つかりません: " + decl);
+        }
+        return;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+    ctx->Execute();
+    scriptEngine->ReturnContext(ctx);
+}
+
+/// @brief コンボ用のスクリプトのint型メソッドを呼び出す
+/// @param entity 
+/// @param methodName 
+/// @param defaultValue 
+/// @return 
+int Detail::ScriptSystem::CallComboIntMethod(Entity entity, const std::string& methodName, int defaultValue)
+{
+    asIScriptObject* scriptObj = GetComboTreeScriptObject(entity);
+    if (!scriptObj) return defaultValue;
+
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return defaultValue;
+
+    std::string decl = "int " + methodName + "()";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func)
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "Comboメソッドが見つかりません: " + decl);
+        return defaultValue;
+    }
+
+    auto scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+    int result = defaultValue;
+    if (ctx->Execute() == asEXECUTION_FINISHED)
+    {
+        result = static_cast<int>(ctx->GetReturnDWord());
+    }
+    scriptEngine->ReturnContext(ctx);
+    return result;
+}
+
+/// @brief ComboTreeComponentに関連付けられたスクリプトオブジェクトを取得する
+/// @param entity 
+/// @return 
+asIScriptObject* Detail::ScriptSystem::GetComboTreeScriptObject(Entity entity)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return nullptr;
+
+    if (registry->HasComponent<ComboTreeComponent>(entity))
+    {
+        auto* comboComp = registry->GetComponent<ComboTreeComponent>(entity);
+        if (comboComp->comboScriptObject)
+        {
+            return comboComp->comboScriptObject;
+        }
+    }
+
+    return scriptManager_->GetScriptFromEntity(entity);
+}
+
 /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
 /// @param entity 
 /// @return 
@@ -648,6 +861,75 @@ std::vector<std::string> Detail::ScriptSystem::GetBehaviorTreeMethods(BTMethodTy
     }
 
     // ソートして返す
+    std::sort(result.begin(), result.end());
+    return result;
+}
+
+/// @brief ロード済みスクリプトからコンボツリー用の指定種別のメソッド名一覧を取得する
+/// @param type 
+/// @param filterClassName 
+/// @return 
+std::vector<std::string> Detail::ScriptSystem::GetComboTreeMethods(ComboMethodType type, const std::string& filterClassName) const
+{
+    std::vector<std::string> result;
+    if (!scriptManager_) return result;
+
+    asIScriptEngine* engine = scriptManager_->GetScriptEngine();
+    if (!engine) return result;
+
+    std::unordered_set<std::string> uniqueMethods;
+    asUINT modCount = engine->GetModuleCount();
+
+    for (asUINT m = 0; m < modCount; ++m)
+    {
+        asIScriptModule* mod = engine->GetModuleByIndex(m);
+        if (!mod) continue;
+
+        asUINT typeCount = mod->GetObjectTypeCount();
+        for (asUINT t = 0; t < typeCount; ++t)
+        {
+            asITypeInfo* typeInfo = mod->GetObjectTypeByIndex(t);
+            if (!typeInfo) continue;
+
+            // クラス名フィルタが指定されている場合は一致するもののみ対象
+            if (!filterClassName.empty() && filterClassName != typeInfo->GetName())
+                continue;
+
+            asUINT methodCount = typeInfo->GetMethodCount();
+            for (asUINT f = 0; f < methodCount; ++f)
+            {
+                asIScriptFunction* func = typeInfo->GetMethodByIndex(f);
+                if (!func) continue;
+
+                // private / protected や引数ありのメソッドは除外
+                if (func->IsPrivate() || func->IsProtected()) continue;
+                if (func->GetParamCount() != 0) continue;
+
+                int returnTypeId = func->GetReturnTypeId();
+                std::string methodName = func->GetName();
+
+                if (type == ComboMethodType::NextInput && returnTypeId == asTYPEID_BOOL)
+                {
+                    // 遷移条件メソッドは bool Method()
+                    if (uniqueMethods.insert(methodName).second)
+                        result.push_back(methodName);
+                }
+                else if (type == ComboMethodType::Combo && returnTypeId == asTYPEID_INT32)
+                {
+                    // "<ActionName>_Combo" から "<ActionName>" を抽出
+                    const std::string suffix = "_Combo";
+                    if (methodName.size() > suffix.size() &&
+                        methodName.compare(methodName.size() - suffix.size(), suffix.size(), suffix) == 0)
+                    {
+                        std::string actionName = methodName.substr(0, methodName.size() - suffix.size());
+                        if (uniqueMethods.insert(actionName).second)
+                            result.push_back(actionName);
+                    }
+                }
+            }
+        }
+    }
+
     std::sort(result.begin(), result.end());
     return result;
 }
