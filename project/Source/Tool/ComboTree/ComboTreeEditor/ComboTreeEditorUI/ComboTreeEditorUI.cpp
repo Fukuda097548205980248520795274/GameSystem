@@ -35,23 +35,29 @@ namespace
     std::string GetBranchDisplayLabel(const ComboEditorBranch& branch, size_t index)
     {
         std::string text;
+
+        // 分岐ピンのラベルが設定されていればそれを優先して表示
         if (!branch.label.empty())
         {
             text = branch.label;
         }
         else if (!branch.conditions.empty() && !branch.conditions[0].methodName.empty())
         {
+            // 条件が設定されている場合は条件のメソッド名を表示
             text = (branch.conditions[0].invert ? "!" : "") + branch.conditions[0].methodName;
         }
         else
         {
+            // 分岐ピンのラベルも条件も設定されていない場合は、デフォルトの表示名を生成
             text = "Always (無条件)";
         }
 
+        // 優先度が0以外の場合は優先度を表示
         if (branch.priority != 0)
         {
             text += " [P:" + std::to_string(branch.priority) + "]";
         }
+
         return text;
     }
 
@@ -78,6 +84,7 @@ namespace
                     changed = true;
                 }
             }
+
             if (isEmptySelected) ImGui::SetItemDefaultFocus();
 
             // スクリプトから取得した候補一覧
@@ -92,9 +99,11 @@ namespace
                         changed = true;
                     }
                 }
+
                 if (isSelected) ImGui::SetItemDefaultFocus();
             }
 
+            // 候補が空の場合は「該当する関数が見つかりません」と表示
             if (candidates.empty())
             {
                 ImGui::Separator();

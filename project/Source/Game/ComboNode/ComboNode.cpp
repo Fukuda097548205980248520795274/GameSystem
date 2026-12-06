@@ -76,22 +76,26 @@ void ComboNode::AddTransition(std::unique_ptr<ComboNode> nextNode, std::vector<C
     transition.priority = priority;
     transition.nextNode = std::move(nextNode);
 
+    // 遷移リストに追加
     transitions_.push_back(std::move(transition));
 
     // 優先度降順。同じ優先度なら「条件あり」を「無条件(Always)」より先に評価する
     std::stable_sort(transitions_.begin(), transitions_.end(),
         [](const ComboTransition& a, const ComboTransition& b)
         {
+            // 優先度が異なる場合は優先度の高い方を先にする
             if (a.priority != b.priority)
             {
                 return a.priority > b.priority;
             }
+
+            // 条件ありかどうかを判定
             bool aHasCond = a.HasConditions();
             bool bHasCond = b.HasConditions();
-            if (aHasCond != bHasCond)
-            {
-                return aHasCond;
-            }
+
+            // 優先度が同じ場合は条件ありを優先する
+            if (aHasCond != bHasCond)return aHasCond;
+
             return false;
         });
 }
@@ -103,10 +107,14 @@ void ComboNode::AddTransition(std::unique_ptr<ComboNode> nextNode, std::vector<C
 void ComboNode::AddTransition(std::unique_ptr<ComboNode> nextNode, const std::string& conditionName, int priority)
 {
     std::vector<ComboCondition> conditions;
+
+    // 条件名が空でなければ条件を追加
     if (!conditionName.empty())
     {
         conditions.push_back({ conditionName, false });
     }
+
+    // 遷移を追加
     AddTransition(std::move(nextNode), std::move(conditions), ConditionMatchMode::All, priority);
 }
 
@@ -141,6 +149,7 @@ ComboState ComboNode::Update()
     auto scriptSystem = Engine::GetInstance()->GetScriptSystem();
     if (!scriptSystem) return ComboState::Failure;
 
+    // <ActionName>_Combo() を呼び出す。
     int result = scriptSystem->CallComboIntMethod(owner_, actionName_ + "_Combo", static_cast<int>(ComboState::Failure));
     return static_cast<ComboState>(result);
 }

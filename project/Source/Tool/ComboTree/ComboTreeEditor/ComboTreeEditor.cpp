@@ -20,19 +20,24 @@ ComboTreeEditor::ComboTreeEditor()
 /// @param type 
 void ComboTreeEditor::AddNode()
 {
+    // 変更があったことを通知
     HandleChange();
 
+    // 新しいノードを作成
     ComboEditorNode node;
     node.id = GetNextId();
     node.inputPinId = GetNextId();
 
+    // ノードをウィンドウの中心に配置する
     ImVec2 windowPos = ImGui::GetWindowPos();
     ImVec2 windowSize = ImGui::GetWindowSize();
     ImVec2 centerPos = ImVec2(windowPos.x + windowSize.x * 0.5f, windowPos.y + windowSize.y * 0.5f);
 
+    // ノードの座標をImNodesに反映（内部プールにも登録される）
     ImNodes::SetNodeScreenSpacePos(node.id, centerPos);
     node.pos = ImVec2(-99999.0f, -99999.0f);
 
+    // ノードリストに追加
     nodes_.push_back(node);
 }
 
@@ -44,13 +49,19 @@ std::unique_ptr<ComboTree> ComboTreeEditor::CreateTree(const std::string& fileNa
     std::vector<ComboEditorNode> nodes;
     std::vector<ComboEditorLink> links;
 
-    bool isLoaded = LoadJson(nodes, links, fileName);
+    // まずバイナリファイルから読み込む
+    bool isLoaded = LoadBin(nodes, links, fileName);
+
+    // バイナリファイルが存在しない場合はJSONファイルから読み込む
     if (!isLoaded)
     {
-        isLoaded = LoadBin(nodes, links, fileName);
+        isLoaded = LoadJson(nodes, links, fileName);
+
+        // JSONファイルも存在しない場合はnullptrを返す
         if (!isLoaded) return nullptr;
     }
 
+    // ルートノードのIDを取得
     return ComboTreeFactory::CreateTree(nodes, links, entity);
 }
 
@@ -186,8 +197,13 @@ void ComboTreeEditor::DrawUI()
         }
     }
 
+    // プロジェクトパネルの描画
     DrawProjectPanel();
+
+    // ノードエディタの描画
     DrawNodeEditor();
+
+    // プロパティパネルの描画
     DrawPropertyPanel();
 }
 
