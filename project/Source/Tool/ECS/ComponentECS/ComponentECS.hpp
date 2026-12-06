@@ -12,6 +12,7 @@
 #include "Vector/Vector2/Vector2.hpp"
 #include "Vector/Vector4/Vector4.hpp"
 #include "BehaviorTree/BehaviorTree.hpp"
+#include "ComboTree/ComboTree.hpp"
 #include "Store/ProceduralMeshStore/ProceduralMeshStore.hpp"
 #include "Script/ScriptManager/ScriptManager.hpp"
 #include "Store/SkeletonStore/SkeletonData.hpp"
@@ -956,6 +957,106 @@ struct BehaviorTreeComponent
     std::unordered_map<std::string, std::string> savedStringProperties;
 };
 
+struct ComboTreeComponent
+{
+    /// @brief コンストラクタ
+    ComboTreeComponent() = default;
+
+    /// @brief コンストラクタ
+    /// @param tree 
+    /// @param aiHandle 
+    ComboTreeComponent(std::shared_ptr<ComboTree> tree, Detail::ScriptHandle aiHandle = Detail::ScriptHandle::Invalid())
+        : comboTree(std::move(tree)), comboScriptHandle(aiHandle) {
+    }
+
+    /// @brief コンストラクタ
+    /// @param other 
+    ComboTreeComponent(const ComboTreeComponent& other)
+        : comboTree(other.comboTree),
+        comboScriptHandle(other.comboScriptHandle),
+        comboScriptObject(other.comboScriptObject),
+        filePath(other.filePath),
+        moduleName(other.moduleName),
+        className(other.className),
+        savedEntityProperties(other.savedEntityProperties),
+        savedIntProperties(other.savedIntProperties),
+        savedFloatProperties(other.savedFloatProperties),
+        savedBoolProperties(other.savedBoolProperties),
+        savedVector2Properties(other.savedVector2Properties),
+        savedVector3Properties(other.savedVector3Properties),
+        savedStringProperties(other.savedStringProperties)
+    {
+        if (comboScriptObject) comboScriptObject->AddRef();
+    }
+
+    /// @brief デストラクタ
+    ~ComboTreeComponent()
+    {
+        if (comboScriptObject)
+        {
+            comboScriptObject->Release();
+            comboScriptObject = nullptr;
+        }
+    }
+
+    /// @brief 代入演算子
+    /// @param other 
+    /// @return 
+    ComboTreeComponent& operator=(const ComboTreeComponent& other)
+    {
+        if (this == &other) return *this;
+        if (comboScriptObject) comboScriptObject->Release();
+
+        comboTree = other.comboTree;
+        comboScriptHandle = other.comboScriptHandle;
+        comboScriptObject = other.comboScriptObject;
+        filePath = other.filePath;
+        moduleName = other.moduleName;
+        className = other.className;
+        savedEntityProperties = other.savedEntityProperties;
+        savedIntProperties = other.savedIntProperties;
+        savedFloatProperties = other.savedFloatProperties;
+        savedBoolProperties = other.savedBoolProperties;
+        savedVector2Properties = other.savedVector2Properties;
+        savedVector3Properties = other.savedVector3Properties;
+        savedStringProperties = other.savedStringProperties;
+
+        if (comboScriptObject) comboScriptObject->AddRef();
+        return *this;
+    }
+
+    // / @brief コンボツリー
+    std::shared_ptr<ComboTree> comboTree = nullptr;
+
+    // @brief コンボ専用スクリプトのハンドル
+    Detail::ScriptHandle comboScriptHandle = Detail::ScriptHandle::Invalid();
+
+    // @brief コンボ専用スクリプトのインスタンス
+    asIScriptObject* comboScriptObject = nullptr;
+
+    // @brief コンボツリーのファイル名
+    std::string treeFileName = "";
+
+    /// @brief スクリプトのファイルパス
+    std::string filePath;
+
+    // スクリプトのモジュール名
+    std::string moduleName;
+
+    // スクリプトのクラス名
+    std::string className;
+
+    // インスペクターから編集したpublic変数の保存領域
+    std::unordered_map<std::string, Entity> savedEntityProperties;
+    std::unordered_map<std::string, int> savedIntProperties;
+    std::unordered_map<std::string, float> savedFloatProperties;
+    std::unordered_map<std::string, bool> savedBoolProperties;
+    std::unordered_map<std::string, Vector2> savedVector2Properties;
+    std::unordered_map<std::string, Vector3> savedVector3Properties;
+    std::unordered_map<std::string, std::string> savedStringProperties;
+
+};
+
 /// @brief BehaviorTreeComponent用の特殊化
 template<>
 inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
@@ -966,6 +1067,20 @@ inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
         {
             btComp.aiScriptObject->Release();
             btComp.aiScriptObject = nullptr;
+        }
+    }
+}
+
+/// @brief ComboTreeComponent用の特殊化
+template<>
+inline void ComponentArray<ComboTreeComponent>::PostCopyProcess()
+{
+    for (auto& comboComp : dense_)
+    {
+        if (comboComp.comboScriptObject)
+        {
+            comboComp.comboScriptObject->Release();
+            comboComp.comboScriptObject = nullptr;
         }
     }
 }

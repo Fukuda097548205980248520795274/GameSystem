@@ -445,6 +445,41 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
                 btJson["savedStringProperties"][propName] = stringValue;
         }
 
+        // ComboTreeComponent
+        if (registry->HasComponent<ComboTreeComponent>(entity))
+        {
+            auto* c = registry->GetComponent<ComboTreeComponent>(entity);
+            auto& btJson = entityJson["components"]["ComboTreeComponent"];
+
+            btJson["treeFileName"] = c->treeFileName;
+            btJson["filePath"] = c->filePath;
+            btJson["moduleName"] = c->moduleName;
+            btJson["className"] = c->className;
+
+            btJson["savedEntityProperties"] = nlohmann::json::object();
+            btJson["savedIntProperties"] = nlohmann::json::object();
+            btJson["savedFloatProperties"] = nlohmann::json::object();
+            btJson["savedBoolProperties"] = nlohmann::json::object();
+            btJson["savedVector2Properties"] = nlohmann::json::object();
+            btJson["savedVector3Properties"] = nlohmann::json::object();
+            btJson["savedStringProperties"] = nlohmann::json::object();
+
+            for (const auto& [propName, entityValue] : c->savedEntityProperties)
+                btJson["savedEntityProperties"][propName] = entityValue;
+            for (const auto& [propName, intValue] : c->savedIntProperties)
+                btJson["savedIntProperties"][propName] = intValue;
+            for (const auto& [propName, floatValue] : c->savedFloatProperties)
+                btJson["savedFloatProperties"][propName] = floatValue;
+            for (const auto& [propName, boolValue] : c->savedBoolProperties)
+                btJson["savedBoolProperties"][propName] = boolValue;
+            for (const auto& [propName, vector2Value] : c->savedVector2Properties)
+                btJson["savedVector2Properties"][propName] = { vector2Value.x, vector2Value.y };
+            for (const auto& [propName, vector3Value] : c->savedVector3Properties)
+                btJson["savedVector3Properties"][propName] = { vector3Value.x, vector3Value.y, vector3Value.z };
+            for (const auto& [propName, stringValue] : c->savedStringProperties)
+                btJson["savedStringProperties"][propName] = stringValue;
+        }
+
         // TagComponent
         if (registry->HasComponent<TagComponent>(entity))
         {
@@ -1103,6 +1138,92 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 
             // レジストリに BehaviorTreeComponent を追加
             registry->AddComponent<BehaviorTreeComponent>(newId, comp);
+        }
+
+        // ComboTreeComponent の復元
+        if (componentsJson.contains("ComboTreeComponent"))
+        {
+            const auto& btJson = componentsJson["ComboTreeComponent"];
+            ComboTreeComponent comp;
+
+            comp.treeFileName = btJson.value("treeFileName", "");
+            comp.filePath = btJson.value("filePath", "");
+            comp.moduleName = btJson.value("moduleName", "");
+            comp.className = btJson.value("className", "");
+            comp.comboScriptHandle = engine ? engine->BuildScriptModule(comp.moduleName, comp.className, comp.filePath) : Detail::ScriptHandle::Invalid();
+
+            // Entity型（IDの再マッピングを行う）
+            if (btJson.contains("savedEntityProperties") && btJson["savedEntityProperties"].is_object())
+            {
+                for (const auto& [propName, entityValue] : btJson["savedEntityProperties"].items())
+                {
+                    Entity oldEntity = entityValue.get<Entity>();
+                    if (oldEntity != kNullEntity && idMap.find(oldEntity) != idMap.end())
+                    {
+                        comp.savedEntityProperties[propName] = idMap[oldEntity];
+                    }
+                    else
+                    {
+                        comp.savedEntityProperties[propName] = kNullEntity;
+                    }
+                }
+            }
+
+            // int型
+            if (btJson.contains("savedIntProperties") && btJson["savedIntProperties"].is_object())
+            {
+                for (const auto& [propName, intValue] : btJson["savedIntProperties"].items())
+                {
+                    comp.savedIntProperties[propName] = intValue.get<int>();
+                }
+            }
+
+            // float型
+            if (btJson.contains("savedFloatProperties") && btJson["savedFloatProperties"].is_object())
+            {
+                for (const auto& [propName, floatValue] : btJson["savedFloatProperties"].items())
+                {
+                    comp.savedFloatProperties[propName] = floatValue.get<float>();
+                }
+            }
+
+            // bool型
+            if (btJson.contains("savedBoolProperties") && btJson["savedBoolProperties"].is_object())
+            {
+                for (const auto& [propName, boolValue] : btJson["savedBoolProperties"].items())
+                {
+                    comp.savedBoolProperties[propName] = boolValue.get<bool>();
+                }
+            }
+
+            // Vector2型
+            if (btJson.contains("savedVector2Properties") && btJson["savedVector2Properties"].is_object())
+            {
+                for (const auto& [propName, vector2Value] : btJson["savedVector2Properties"].items())
+                {
+                    comp.savedVector2Properties[propName] = Vector2(
+                        vector2Value[0].get<float>(),
+                        vector2Value[1].get<float>()
+                    );
+                }
+            }
+
+            // Vector3型
+            if (btJson.contains("savedVector3Properties") && btJson["savedVector3Properties"].is_object())
+            {
+                for (const auto& [propName, vector3Value] : btJson["savedVector3Properties"].items())
+                {
+                    comp.savedVector3Properties[propName] = Vector3(
+                        vector3Value[0].get<float>(),
+                        vector3Value[1].get<float>(),
+                        vector3Value[2].get<float>()
+                    );
+                }
+            }
+
+
+            // レジストリに ComboTreeComponent を追加
+            registry->AddComponent<ComboTreeComponent>(newId, comp);
         }
 
         // TagComponent の復元

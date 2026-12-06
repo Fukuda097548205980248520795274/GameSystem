@@ -23,6 +23,10 @@ void Game::Initialize()
 
     // ビヘイビアツリービューアの生成
     behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
+
+    // コンボツリーエディタの生成
+    comboTreeEditor_ = std::make_unique<ComboTreeEditor>();
+    assetsWindow->SetComboTreeEditor(comboTreeEditor_.get());
 }
 
 /// @brief 更新処理
@@ -54,6 +58,9 @@ void Game::Update()
 
     // ビヘイビアツリービューアのUIを描画
     behaviorTreeViewer_->DrawUI();
+
+    // コンボツリーエディタのUIを描画
+    comboTreeEditor_->DrawUI();
 }
 
 /// @brief 実行

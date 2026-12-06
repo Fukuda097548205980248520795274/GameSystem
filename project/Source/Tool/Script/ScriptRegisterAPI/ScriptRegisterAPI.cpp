@@ -611,3 +611,15 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
 
     scriptEngine->SetDefaultNamespace("");
 }
+
+/// @brief AI関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine
+void Detail::ScriptRegisterAPI::RegisterAIAPI(asIScriptEngine* scriptEngine)
+{
+    // ComboState enum の登録
+    scriptEngine->RegisterEnum("ComboState");
+    scriptEngine->RegisterEnumValue("ComboState", "Running", static_cast<int>(ComboState::Running));
+    scriptEngine->RegisterEnumValue("ComboState", "Success", static_cast<int>(ComboState::Success));
+    scriptEngine->RegisterEnumValue("ComboState", "Failure", static_cast<int>(ComboState::Failure));
+    scriptEngine->RegisterEnumValue("ComboState", "Cancelable", static_cast<int>(ComboState::Cancelable));
+}

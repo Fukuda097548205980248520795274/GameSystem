@@ -11,6 +11,9 @@
 // ビヘイビアツリーエディタ
 class BehaviorTreeEditor;
 
+// コンボツリーエディタ
+class ComboTreeEditor;
+
 namespace Detail
 {
 	// レンダーコンテキスト
@@ -32,7 +35,8 @@ namespace Detail
 		Model,
 		Audio,
 		Script,
-        BehaviorTree
+        BehaviorTree,
+        ComboTree
 	};
 
     // スクリプトの用途
@@ -70,6 +74,7 @@ namespace Detail
 		/// @param filePath 
 		void OnFileDropped(const std::string& filePath);
 
+
         /// @brief ビヘイビアツリーエディタを設定する
         /// @param editor 
         void SetBehaviorTreeEditor(BehaviorTreeEditor* editor) { behaviorTreeEditor_ = editor; }
@@ -77,6 +82,15 @@ namespace Detail
         /// @brief ビヘイビアツリーエディタを取得する
         /// @return 
         BehaviorTreeEditor* GetBehaviorTreeEditor() { return behaviorTreeEditor_; }
+
+
+        /// @brief コンボツリーエディタを設定する
+        /// @param editor 
+        void SetComboTreeEditor(ComboTreeEditor* editor) { comboTreeEditor_ = editor; }
+
+        /// @brief コンボツリーエディタを取得する
+        /// @return 
+        ComboTreeEditor* GetComboTreeEditor() { return comboTreeEditor_; }
 
 
 	private:
@@ -143,7 +157,6 @@ namespace Detail
     private:
 
         /// @brief ビヘイビアツリータブの描画
-        /// @param btEditor 
         void DrawBehaviorTreeTab();
 
         // ビヘイビアツリーエディタ
@@ -151,5 +164,17 @@ namespace Detail
 
         // 選択中のビヘイビアツリーファイル名
         std::string selectedBehaviorTreeFile_;
+
+
+    private:
+
+        /// @brief コンボツリータブの描画
+        void DrawComboTreeTab();
+
+        // コンボツリーエディタ
+        ComboTreeEditor* comboTreeEditor_ = nullptr;
+
+        // 選択中のコンボツリーファイル名
+        std::string selectedComboTreeFile_;
 	};
 }

@@ -25,6 +25,17 @@ namespace Detail
         };
 
 
+        // @brief ComboTreeのメソッド種別
+        enum class ComboMethodType
+        {
+            // bool Method()
+            NextInput,
+
+            // int <Name>_Combo() -> <Name> を抽出
+            Combo
+        };
+
+
 	public:
 
 		/// @brief コンストラクタ
@@ -65,6 +76,32 @@ namespace Detail
         /// @return 
         int CallIntMethod(Entity entity, const std::string& methodName, int defaultValue = 1);
 
+        /// @brief コンボ用のスクリプトのbool型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param defaultValue 
+        /// @param isOptional 
+        /// @return 
+        bool CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue = false, bool isOptional = false);
+
+        /// @brief コンボ用のスクリプトのvoid型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param isOptional 
+        void CallComboVoidMethod(Entity entity, const std::string& methodName, bool isOptional = false);
+
+        /// @brief コンボ用のスクリプトのint型メソッドを呼び出す
+        /// @param entity 
+        /// @param methodName 
+        /// @param defaultValue 
+        /// @return 
+        int CallComboIntMethod(Entity entity, const std::string& methodName, int defaultValue = 1);
+
+        /// @brief ComboTreeComponentに関連付けられたスクリプトオブジェクトを取得する
+        /// @param entity 
+        /// @return 
+        asIScriptObject* GetComboTreeScriptObject(Entity entity);
+
 		/// @brief スクリプトエンジンを登録する
 		/// @param moduleName 
 		/// @param scriptClass 
@@ -76,6 +113,7 @@ namespace Detail
 		/// @return 
 		ScriptManager* GetScriptManager() const { return scriptManager_.get(); }
 
+
         /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
         /// @param entity 
         /// @return 
@@ -86,6 +124,12 @@ namespace Detail
         /// @param filterClassName 
         /// @return 
         std::vector<std::string> GetBehaviorTreeMethods(BTMethodType type, const std::string& filterClassName = "") const;
+
+        /// @brief ロード済みスクリプトからコンボツリー用の指定種別のメソッド名一覧を取得する
+        /// @param type 
+        /// @param filterClassName 
+        /// @return 
+        std::vector<std::string> GetComboTreeMethods(ComboMethodType type, const std::string& filterClassName = "") const;
 
         /// @brief ロード済みのスクリプトクラス名一覧を取得する
         /// @return 

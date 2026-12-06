@@ -371,30 +371,6 @@
     <Filter Include="Source\Engine\ShaderCompiler">
       <UniqueIdentifier>{c6dc3cf3-3fb1-4b17-89d7-e6a9da5960d3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Game\Node">
-      <UniqueIdentifier>{95865160-58d8-4d27-bcc6-1b1e568bd145}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode">
-      <UniqueIdentifier>{a742a24a-ccb0-47e3-89a3-4fc7b3724810}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\PersistentSelectorNode">
-      <UniqueIdentifier>{5a1607bf-bd01-4420-97aa-8b6967c8c7a9}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\PersistentSequenceNode">
-      <UniqueIdentifier>{96e1bc67-db29-410d-bab3-9563f5a2e90d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\RestartingSelectorNode">
-      <UniqueIdentifier>{9346e0e3-c80f-4981-803a-a69852a5c1f1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\RestartingSequenceNode">
-      <UniqueIdentifier>{1a87de52-9413-449f-ae1e-fbf7c6dce9d5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\UtilitySelectorNode">
-      <UniqueIdentifier>{353883e7-1774-4918-8bb7-fbc36be08a96}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode">
-      <UniqueIdentifier>{6971a90a-1cc2-46bb-9974-777e179003ef}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source\Game\BehaviorTree">
       <UniqueIdentifier>{aed5a130-5660-443d-9a7b-adb01835ed46}</UniqueIdentifier>
     </Filter>
@@ -409,12 +385,6 @@
     </Filter>
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeEditor\BehaviorTreeData">
       <UniqueIdentifier>{88a7dca4-96fd-4825-895d-c7fab0e9352b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\ConditionNode">
-      <UniqueIdentifier>{f8d0ecea-2c69-4af9-a871-e557c757e0dc}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Game\Node\ActionNode">
-      <UniqueIdentifier>{059b0d1d-284c-4572-ad96-da4be377b732}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source\Game\NavMesh">
       <UniqueIdentifier>{a14a10e7-aae8-4a43-bd74-e03e6e8781ed}</UniqueIdentifier>
@@ -457,6 +427,69 @@
     </Filter>
     <Filter Include="Source\Tool\BehaviorTree\BehaviorTreeSystem">
       <UniqueIdentifier>{fda8103f-fbf7-4c68-abe5-f71a3cd947ca}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\ComboTree">
+      <UniqueIdentifier>{0cdbb6ba-d23c-4385-af8e-e46ff490c6c1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node">
+      <UniqueIdentifier>{95865160-58d8-4d27-bcc6-1b1e568bd145}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode">
+      <UniqueIdentifier>{a742a24a-ccb0-47e3-89a3-4fc7b3724810}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\PersistentSelectorNode">
+      <UniqueIdentifier>{5a1607bf-bd01-4420-97aa-8b6967c8c7a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\PersistentSequenceNode">
+      <UniqueIdentifier>{96e1bc67-db29-410d-bab3-9563f5a2e90d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\RestartingSelectorNode">
+      <UniqueIdentifier>{9346e0e3-c80f-4981-803a-a69852a5c1f1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\RestartingSequenceNode">
+      <UniqueIdentifier>{1a87de52-9413-449f-ae1e-fbf7c6dce9d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\UtilitySelectorNode">
+      <UniqueIdentifier>{353883e7-1774-4918-8bb7-fbc36be08a96}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\CompositeNode\WeightedRandomSelectorNode">
+      <UniqueIdentifier>{6971a90a-1cc2-46bb-9974-777e179003ef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\ConditionNode">
+      <UniqueIdentifier>{f8d0ecea-2c69-4af9-a871-e557c757e0dc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\Node\ActionNode">
+      <UniqueIdentifier>{059b0d1d-284c-4572-ad96-da4be377b732}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Game\ComboNode">
+      <UniqueIdentifier>{eb70a660-7292-4d62-9d6f-9e81d4fee419}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree">
+      <UniqueIdentifier>{43a1f09c-5956-4d18-88de-e5730740759c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor">
+      <UniqueIdentifier>{d392d990-ca74-4416-857f-7ea14740e005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeData">
+      <UniqueIdentifier>{fe1d85ea-bdb8-4b34-90d7-dd8c3fb104ba}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer">
+      <UniqueIdentifier>{d2027221-4f58-4a70-b7f2-aa37b3d602cc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory">
+      <UniqueIdentifier>{24d2687b-1ca4-4e5e-bef2-89e18523f5d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorUI">
+      <UniqueIdentifier>{851e9645-9191-4914-9abd-17f5b3c0ff9f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory">
+      <UniqueIdentifier>{4645fe5d-a889-468e-ac52-f220f8a888d2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard">
+      <UniqueIdentifier>{39f42283-4560-4365-aab3-132c40e47182}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager">
+      <UniqueIdentifier>{5274cfa5-6394-4ca6-9f32-cbfaf3323483}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -804,6 +837,33 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.cpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\ComboTree\ComboTree.cpp">
+      <Filter>Source\Game\ComboTree</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Game\ComboNode\ComboNode.cpp">
+      <Filter>Source\Game\ComboNode</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditor.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorUI\ComboTreeEditorUI.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory\ComboTreeEditorHistory.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard\ComboTreeEditorClipboard.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.cpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1190,6 +1250,33 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp">
       <Filter>Source\Tool\BehaviorTree\BehaviorTreeSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\ComboTree\ComboTree.hpp">
+      <Filter>Source\Game\ComboTree</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Game\ComboNode\ComboNode.h">
+      <Filter>Source\Game\ComboNode</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditor.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeData\ComboTreeData.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeData</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory\ComboTreeEditorHistory.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorHistory</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard\ComboTreeEditorClipboard.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeEditorClipboard</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.hpp">
+      <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
