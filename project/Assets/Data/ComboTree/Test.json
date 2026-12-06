@@ -4,6 +4,11 @@
             "end": 5,
             "id": 7,
             "start": 3
+        },
+        {
+            "end": 10,
+            "id": 11,
+            "start": 8
         }
     ],
     "nodes": [
@@ -21,13 +26,25 @@
                     "match_mode": 0,
                     "pin_id": 3,
                     "priority": 0
+                },
+                {
+                    "conditions": [
+                        {
+                            "invert": false,
+                            "method_name": "IsHeavyAttackTriggered"
+                        }
+                    ],
+                    "label": "",
+                    "match_mode": 0,
+                    "pin_id": 8,
+                    "priority": 0
                 }
             ],
             "id": 1,
             "input_pin": 2,
             "node_name": "",
             "pos": [
-                61.0,
+                62.0,
                 81.5
             ]
         },
@@ -48,6 +65,17 @@
             "pos": [
                 332.0,
                 82.0
+            ]
+        },
+        {
+            "action_name": "Combo3",
+            "branches": [],
+            "id": 9,
+            "input_pin": 10,
+            "node_name": "",
+            "pos": [
+                339.5,
+                199.5
             ]
         }
     ]

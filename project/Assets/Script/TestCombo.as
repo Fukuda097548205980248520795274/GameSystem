@@ -92,4 +92,25 @@ class TestCombo
     {
         // ここでCombo2の後処理を行う
     }
+
+
+    void Combo3_Enter()
+    {
+        timer = 0.0f;
+    }
+
+    int Combo3_Combo()
+    {
+        timer += GetDeltaTime();
+        if (timer < 3.0f)
+        {
+            return ComboState::Running;
+        }
+        return ComboState::Success;
+    }
+
+    void Combo3_Exit()
+    {
+        // ここでCombo3の後処理を行う
+    }
 }
