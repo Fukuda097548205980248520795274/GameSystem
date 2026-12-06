@@ -24,6 +24,10 @@ public:
     /// @param priority 
     void AddRootTransition(std::unique_ptr<ComboNode> rootNode, const std::string& conditionName = "", int priority = 0);
 
+    /// @brief コンボの開始を試みる（ルート遷移の条件を評価して最初のノードに遷移する）
+    /// @return 
+    bool TryStart();
+
     /// @brief 毎フレームの更新処理
     void Update();
 
@@ -49,6 +53,9 @@ private:
 
         // 優先度
         int priority = std::numeric_limits<int>::min();
+
+        // 条件が1つでも設定されているかどうか
+        bool hasCondition = false;
     };
 
     /// @brief 遷移リストから条件を満たす最も優先度の高いノードを探す（経由ノードは再帰的に解決）
@@ -74,5 +81,8 @@ private:
 
     // 予約されている遷移の優先度（より高優先度の条件が成立したら上書きするため）
     int bufferedPriority_ = std::numeric_limits<int>::min();
+
+    // 予約されている遷移の条件が1つでも設定されているかどうか
+    bool bufferedHasCondition_ = false;
 };
 

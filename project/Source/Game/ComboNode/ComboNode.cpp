@@ -18,10 +18,10 @@ bool ComboTransition::Evaluate(Entity owner) const
 
     if (matchMode == ConditionMatchMode::All)
     {
-        // AND評価：1つでも失敗すれば false
+        // AND評価：未設定または1つでも失敗すれば false
         for (const auto& cond : conditions)
         {
-            if (cond.methodName.empty()) continue;
+            if (cond.methodName.empty()) return false;
 
             bool result = scriptSystem->CallComboBoolMethod(owner, cond.methodName, false);
             if (cond.invert) result = !result;
@@ -35,7 +35,7 @@ bool ComboTransition::Evaluate(Entity owner) const
         // OR評価：1つでも成功すれば true
         for (const auto& cond : conditions)
         {
-            if (cond.methodName.empty()) return true;
+            if (cond.methodName.empty()) continue;
 
             bool result = scriptSystem->CallComboBoolMethod(owner, cond.methodName, false);
             if (cond.invert) result = !result;
@@ -44,6 +44,21 @@ bool ComboTransition::Evaluate(Entity owner) const
         }
         return false;
     }
+}
+
+/// @brief 条件が1つでも設定されているかどうかを判定する
+/// @return 
+bool ComboTransition::HasConditions() const
+{
+    for (const auto& cond : conditions)
+    {
+        if (!cond.methodName.empty())
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /// @brief 複数条件を指定して次の派生先（遷移）を追加する
@@ -63,11 +78,21 @@ void ComboNode::AddTransition(std::unique_ptr<ComboNode> nextNode, std::vector<C
 
     transitions_.push_back(std::move(transition));
 
-    // 優先度が高い順に並べ替える（同じ優先度は登録順を維持）
+    // 優先度降順。同じ優先度なら「条件あり」を「無条件(Always)」より先に評価する
     std::stable_sort(transitions_.begin(), transitions_.end(),
         [](const ComboTransition& a, const ComboTransition& b)
         {
-            return a.priority > b.priority;
+            if (a.priority != b.priority)
+            {
+                return a.priority > b.priority;
+            }
+            bool aHasCond = a.HasConditions();
+            bool bHasCond = b.HasConditions();
+            if (aHasCond != bHasCond)
+            {
+                return aHasCond;
+            }
+            return false;
         });
 }
 
@@ -85,6 +110,7 @@ void ComboNode::AddTransition(std::unique_ptr<ComboNode> nextNode, const std::st
     AddTransition(std::move(nextNode), std::move(conditions), ConditionMatchMode::All, priority);
 }
 
+
 /// @brief ノード開始時の処理（<ActionName>_Enter があれば呼ぶ）
 void ComboNode::Enter()
 {
@@ -99,7 +125,7 @@ void ComboNode::Enter()
 
 /// @brief ノードの更新処理（<ActionName>_Combo を呼ぶ）
 /// @return 
-ComboStatus ComboNode::Update()
+ComboState ComboNode::Update()
 {
     if (!isRunning_)
     {
@@ -109,14 +135,14 @@ ComboStatus ComboNode::Update()
     // アクション名が空（条件分岐専用の経由ノード）の場合は即完了扱いにして子へ渡す
     if (actionName_.empty())
     {
-        return ComboStatus::Success;
+        return ComboState::Success;
     }
 
     auto scriptSystem = Engine::GetInstance()->GetScriptSystem();
-    if (!scriptSystem) return ComboStatus::Failure;
+    if (!scriptSystem) return ComboState::Failure;
 
-    int result = scriptSystem->CallComboIntMethod(owner_, actionName_ + "_Combo", static_cast<int>(ComboStatus::Failure));
-    return static_cast<ComboStatus>(result);
+    int result = scriptSystem->CallComboIntMethod(owner_, actionName_ + "_Combo", static_cast<int>(ComboState::Failure));
+    return static_cast<ComboState>(result);
 }
 
 /// @brief ノード終了時の処理（<ActionName>_Exit があれば呼ぶ）

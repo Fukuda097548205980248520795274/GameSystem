@@ -5,7 +5,7 @@
 #include "ECS/EntityECS/EntityECS.hpp"
 
 // @brief コンボの状態を表す列挙型
-enum class ComboStatus : int
+enum class ComboState : int
 {
     // @brief 実行中の状態
     Running = 0,
@@ -61,6 +61,10 @@ struct ComboTransition
     /// @param owner 
     /// @return 
     bool Evaluate(Entity owner) const;
+
+    /// @brief 条件が1つでも設定されているかどうかを判定する
+    /// @return 
+    bool HasConditions() const;
 };
 
 class ComboNode
@@ -97,7 +101,7 @@ public:
 
     /// @brief ノードの更新処理（<ActionName>_Combo を呼ぶ）
     /// @return 
-    ComboStatus Update();
+    ComboState Update();
 
     /// @brief ノード終了時の処理（<ActionName>_Exit があれば呼ぶ）
     void Exit();

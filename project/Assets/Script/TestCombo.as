@@ -2,14 +2,18 @@ class TestCombo
 {
     float timer = 0.0f;
 
-    // 行動結果の定数
-    private int kSuccess = 0;
-    private int kFailure = 1;
-    private int kRunning = 2;
-    private int kCancelable = 3;
-
     TestCombo() {}
     void Initialize() {}
+
+    // ========================================================
+    // CanStartCombo コンボ開始用 (戻り値: bool)
+    // =======================================================
+
+    bool CanStartCombo()
+    {
+        // 攻撃ボタンの入力や、攻撃可能な状態（接地中・非ダウン時など）を判定
+        return Input::GetKeyTrigger(Key::J);
+    }
 
     // ========================================================
     // NextInput ノード用 (戻り値: bool)
@@ -31,6 +35,7 @@ class TestCombo
         return Input::GetKeyTrigger(Key::E);
     }
 
+
     // ========================================================
     // Combo ノード用 (戻り値: int)
     // ========================================================
@@ -45,19 +50,19 @@ class TestCombo
     {
         timer += GetDeltaTime();
 
-        if (timer < 0.25f)
+        if (timer < 1.0f)
         {
             // 攻撃発生〜硬直前半はキャンセル不可
-            return kRunning;
+            return ComboState::Running;
         }
-        else if (timer < 0.50f)
+        else if (timer < 2.0f)
         {
-            // 0.25秒以降は次のコンボ入力があれば即派生可能（先行入力もここで消費される）
-            return kCancelable;
+            // 2秒以降は次のコンボ入力があれば即派生可能（先行入力もここで消費される）
+            return ComboState::Cancelable;
         }
 
-        // 0.50秒経過でモーション完了（派生入力がなければ待機状態へ戻る）
-        return kSuccess;
+        // 2.0秒経過でモーション完了（派生入力がなければ待機状態へ戻る）
+        return ComboState::Success;
     }
 
     void Combo1_Exit()
@@ -76,11 +81,11 @@ class TestCombo
     int Combo2_Combo()
     {
         timer += GetDeltaTime();
-        if (timer < 0.60f)
+        if (timer < 1.0f)
         {
-            return kRunning;
+            return ComboState::Running;
         }
-        return kSuccess;
+        return ComboState::Success;
     }
 
     void Combo2_Exit()

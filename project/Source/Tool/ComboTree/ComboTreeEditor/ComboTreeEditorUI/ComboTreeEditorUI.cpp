@@ -42,14 +42,10 @@ namespace
         else if (!branch.conditions.empty() && !branch.conditions[0].methodName.empty())
         {
             text = (branch.conditions[0].invert ? "!" : "") + branch.conditions[0].methodName;
-            if (branch.conditions.size() > 1)
-            {
-                text += (branch.matchMode == ConditionMatchMode::All) ? " && ..." : " || ...";
-            }
         }
         else
         {
-            text = "Branch " + std::to_string(index + 1) + " (Always)";
+            text = "Always (無条件)";
         }
 
         if (branch.priority != 0)
@@ -538,95 +534,74 @@ void ComboTreeEditor::DrawPropertyPanel()
 
             ImGui::Spacing();
             ImGui::Separator();
-            ImGui::Text("分岐設定 (Output Pins)");
+            ImGui::Text("遷移条件ピン (Output Pins)");
 
-            if (ImGui::Button("+ 分岐を追加"))
+            // 条件を1つ追加すると、対応する出力ピンが1本増える
+            if (ImGui::Button("+ 条件を追加 (ピン追加)"))
             {
                 AddBranch(*node);
             }
 
+            if (node->branches.empty())
+            {
+                ImGui::TextDisabled("※条件ピンがありません（コンボ終端ノード）");
+            }
+
             ImGui::Spacing();
 
-            // 各分岐の編集UI
+            // 各条件ピンの編集UI（1ピン = 1条件関数）
             int branchToDelete = -1;
             for (size_t i = 0; i < node->branches.size(); ++i)
             {
                 auto& branch = node->branches[i];
                 ImGui::PushID(branch.pinId);
 
-                std::string headerTitle = "分岐 #" + std::to_string(i + 1) + " : " + GetBranchDisplayLabel(branch, i);
+                std::string headerTitle = "ピン #" + std::to_string(i + 1) + " : " + GetBranchDisplayLabel(branch, i);
                 if (ImGui::CollapsingHeader(headerTitle.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
                 {
-                    InputTextString("ラベル", branch.label);
-                    ImGui::InputInt("優先度 (高いほど先)", &branch.priority);
+                    // 現在の条件を取得（空なら無条件）
+                    std::string currentMethod = branch.conditions.empty() ? "" : branch.conditions[0].methodName;
+                    bool currentInvert = branch.conditions.empty() ? false : branch.conditions[0].invert;
 
-                    // AND / OR 切り替え
-                    const char* matchModes[] = { "All (AND)", "Any (OR)" };
-                    int currentMode = (branch.matchMode == ConditionMatchMode::All) ? 0 : 1;
-                    if (ImGui::Combo("条件評価", &currentMode, matchModes, IM_ARRAYSIZE(matchModes)))
+                    // 条件関数（bool Method()）の選択
+                    bool nextInvert = currentInvert;
+                    if (!currentMethod.empty())
                     {
-                        HandleChange();
-                        branch.matchMode = (currentMode == 0) ? ConditionMatchMode::All : ConditionMatchMode::Any;
-                    }
-
-                    // 条件関数リスト（スクリプトの bool Method() から選択）
-                    ImGui::Indent(8.0f);
-                    ImGui::Text("スクリプト条件関数 (bool Method):");
-
-                    int condToDelete = -1;
-                    for (size_t c = 0; c < branch.conditions.size(); ++c)
-                    {
-                        auto& cond = branch.conditions[c];
-                        ImGui::PushID(static_cast<int>(c));
-
-                        bool nextInvert = cond.invert;
                         if (ImGui::Checkbox("!", &nextInvert))
                         {
                             HandleChange();
-                            cond.invert = nextInvert;
+                            branch.conditions[0].invert = nextInvert;
                         }
                         if (ImGui::IsItemHovered()) ImGui::SetTooltip("結果を反転 (!Method)");
-
                         ImGui::SameLine();
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 30.0f);
-
-                        std::string nextMethod = cond.methodName;
-                        if (DrawMethodCombo("##MethodName", nextMethod, conditionMethods, "(Select Condition)"))
-                        {
-                            HandleChange();
-                            cond.methodName = nextMethod;
-                        }
-
-                        ImGui::SameLine();
-                        if (ImGui::Button("x"))
-                        {
-                            condToDelete = static_cast<int>(c);
-                        }
-
-                        if (!cond.methodName.empty() && !ContainsString(conditionMethods, cond.methodName))
-                        {
-                            ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f),
-                                "警告: bool %s() が見つかりません", cond.methodName.c_str());
-                        }
-
-                        ImGui::PopID();
                     }
 
-                    if (condToDelete >= 0)
+                    std::string nextMethod = currentMethod;
+                    if (DrawMethodCombo("条件関数", nextMethod, conditionMethods, "(Always / 無条件)"))
                     {
                         HandleChange();
-                        branch.conditions.erase(branch.conditions.begin() + condToDelete);
+                        if (nextMethod.empty())
+                        {
+                            branch.conditions.clear();
+                        }
+                        else
+                        {
+                            branch.conditions.assign(1, ComboCondition{ nextMethod, nextInvert });
+                            branch.matchMode = ConditionMatchMode::All;
+                        }
                     }
 
-                    if (ImGui::Button("+ 条件を追加"))
+                    if (!nextMethod.empty() && !ContainsString(conditionMethods, nextMethod))
                     {
-                        HandleChange();
-                        branch.conditions.push_back(ComboCondition{ "", false });
+                        ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f),
+                            "警告: bool %s() が見つかりません", nextMethod.c_str());
                     }
-                    ImGui::Unindent(8.0f);
+
+                    InputTextString("表示ラベル (任意)", branch.label);
+                    ImGui::InputInt("優先度 (高いほど先)", &branch.priority);
 
                     ImGui::Spacing();
-                    if (ImGui::Button("この分岐を削除"))
+                    if (ImGui::Button("この条件ピンを削除"))
                     {
                         branchToDelete = static_cast<int>(i);
                     }

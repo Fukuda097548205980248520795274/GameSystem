@@ -410,7 +410,18 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
             // コンボツリーが存在する場合は、コンボツリーの更新を行う
             if (comboComp->comboTree && GetComboTreeScriptObject(entity))
             {
-                comboComp->comboTree->Update();
+                if (!comboComp->comboTree->IsAttacking())
+                {
+                    // スクリプト側の開始判定メソッドが true のときだけコンボを開始する
+                    if (CallComboBoolMethod(entity, "CanStartCombo", false, true))
+                    {
+                        comboComp->comboTree->TryStart();
+                    }
+                }
+                else
+                {
+                    comboComp->comboTree->Update();
+                }
             }
         }
     }
@@ -635,8 +646,9 @@ int Detail::ScriptSystem::CallIntMethod(Entity entity, const std::string& method
 /// @param entity 
 /// @param methodName 
 /// @param defaultValue 
+/// @param isOptional 
 /// @return 
-bool Detail::ScriptSystem::CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue)
+bool Detail::ScriptSystem::CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue, bool isOptional)
 {
     asIScriptObject* scriptObj = GetComboTreeScriptObject(entity);
     if (!scriptObj) return defaultValue;
@@ -648,7 +660,10 @@ bool Detail::ScriptSystem::CallComboBoolMethod(Entity entity, const std::string&
     asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
     if (!func)
     {
-        Engine::GetInstance()->Log(LogLevel::Warning, "NextInputメソッドが見つかりません: " + decl);
+        if (!isOptional)
+        {
+            Engine::GetInstance()->Log(LogLevel::Warning, "NextInputメソッドが見つかりません: " + decl);
+        }
         return defaultValue;
     }
 
@@ -910,6 +925,9 @@ std::vector<std::string> Detail::ScriptSystem::GetComboTreeMethods(ComboMethodTy
 
                 if (type == ComboMethodType::NextInput && returnTypeId == asTYPEID_BOOL)
                 {
+                    // 開始判定用の予約メソッドは遷移条件候補から除外
+                    if (methodName == "CanStartCombo") continue;
+
                     // 遷移条件メソッドは bool Method()
                     if (uniqueMethods.insert(methodName).second)
                         result.push_back(methodName);

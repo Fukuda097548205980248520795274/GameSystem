@@ -80,8 +80,9 @@ namespace Detail
         /// @param entity 
         /// @param methodName 
         /// @param defaultValue 
+        /// @param isOptional 
         /// @return 
-        bool CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue = false);
+        bool CallComboBoolMethod(Entity entity, const std::string& methodName, bool defaultValue = false, bool isOptional = false);
 
         /// @brief コンボ用のスクリプトのvoid型メソッドを呼び出す
         /// @param entity 

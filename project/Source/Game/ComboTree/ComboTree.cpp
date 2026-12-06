@@ -21,7 +21,17 @@ void ComboTree::AddRootTransition(std::unique_ptr<ComboNode> rootNode, std::vect
     std::stable_sort(rootTransitions_.begin(), rootTransitions_.end(),
         [](const ComboTransition& a, const ComboTransition& b)
         {
-            return a.priority > b.priority;
+            if (a.priority != b.priority)
+            {
+                return a.priority > b.priority;
+            }
+            bool aHasCond = a.HasConditions();
+            bool bHasCond = b.HasConditions();
+            if (aHasCond != bHasCond)
+            {
+                return aHasCond;
+            }
+            return false;
         });
 }
 
@@ -39,55 +49,80 @@ void ComboTree::AddRootTransition(std::unique_ptr<ComboNode> rootNode, const std
     AddRootTransition(std::move(rootNode), std::move(conditions), ConditionMatchMode::All, priority);
 }
 
+/// @brief コンボの開始を試みる（ルート遷移の条件を評価して最初のノードに遷移する）
+/// @return 
+bool ComboTree::TryStart()
+{
+    // すでにコンボ実行中なら開始しない
+    if (currentNode_)
+    {
+        return false;
+    }
+
+    auto resolved = FindNextValidTransition(rootTransitions_);
+    if (resolved.node)
+    {
+        TransitionTo(resolved.node);
+        return true;
+    }
+
+    return false;
+}
+
 /// @brief 毎フレームの更新処理
 void ComboTree::Update()
 {
-    // 待機状態（コンボ未実行）の場合：ルート遷移群から条件を満たすものを探す
+    // コンボが開始されていない場合は何もしない
     if (!currentNode_)
     {
-        auto resolved = FindNextValidTransition(rootTransitions_);
-        if (resolved.node)
-        {
-            TransitionTo(resolved.node);
-        }
         return;
     }
 
-    // コンボ実行中の場合：現在のノードを更新
-    ComboStatus status = currentNode_->Update();
+    ComboState status = currentNode_->Update();
 
-    // 失敗・中断が返されたら即座にリセット
-    if (status == ComboStatus::Failure)
+    if (status == ComboState::Failure)
     {
         Reset();
         return;
     }
 
     // 実行中の先行入力チェック
-    // 未予約、または現在の予約より優先度の高い遷移条件を満たした場合に予約を更新
+    // 未予約 / より高優先度 / 同優先度で無条件予約から条件付き遷移へ切り替わった場合に更新
     auto candidate = FindNextValidTransition(currentNode_->GetTransitions());
     if (candidate.node)
     {
-        if (!bufferedNextNode_ || candidate.priority > bufferedPriority_)
+        bool shouldReplace = false;
+        if (!bufferedNextNode_)
+        {
+            shouldReplace = true;
+        }
+        else if (candidate.priority > bufferedPriority_)
+        {
+            shouldReplace = true;
+        }
+        else if (candidate.priority == bufferedPriority_ && candidate.hasCondition && !bufferedHasCondition_)
+        {
+            shouldReplace = true;
+        }
+
+        if (shouldReplace)
         {
             bufferedNextNode_ = candidate.node;
             bufferedPriority_ = candidate.priority;
+            bufferedHasCondition_ = candidate.hasCondition;
         }
     }
 
-    // 遷移判定
-    if (status == ComboStatus::Cancelable)
+    if (status == ComboState::Cancelable)
     {
-        // キャンセル可能状態で、すでに次の派生先が予約済みなら即座に遷移
         if (bufferedNextNode_)
         {
             ComboNode* next = bufferedNextNode_;
             TransitionTo(next);
         }
     }
-    else if (status == ComboStatus::Success)
+    else if (status == ComboState::Success)
     {
-        // 現在の攻撃が完了した時点で、派生先が予約済みなら遷移、なければコンボ終了
         if (bufferedNextNode_)
         {
             ComboNode* next = bufferedNextNode_;
@@ -112,6 +147,7 @@ void ComboTree::Reset()
 
     bufferedNextNode_ = nullptr;
     bufferedPriority_ = std::numeric_limits<int>::min();
+    bufferedHasCondition_ = false;
 }
 
 /// @brief 遷移リストから条件を満たす最も優先度の高いノードを探す
@@ -125,16 +161,13 @@ ComboTree::ResolvedTransition ComboTree::FindNextValidTransition(const std::vect
 
         Entity owner = transition.nextNode->GetOwner();
 
-        // 条件リストを評価
         if (transition.Evaluate(owner))
         {
-            // アクションを持つノードならそれを返す
             if (transition.nextNode->IsActionNode())
             {
-                return { transition.nextNode.get(), transition.priority };
+                return { transition.nextNode.get(), transition.priority, transition.HasConditions() };
             }
 
-            // 条件分岐専用の経由ノードの場合は、さらにその先の遷移を再帰的に解決
             auto resolved = FindNextValidTransition(transition.nextNode->GetTransitions());
             if (resolved.node)
             {
@@ -159,6 +192,7 @@ void ComboTree::TransitionTo(ComboNode* nextNode)
     currentNode_ = nextNode;
     bufferedNextNode_ = nullptr;
     bufferedPriority_ = std::numeric_limits<int>::min();
+    bufferedHasCondition_ = false;
 
     if (currentNode_)
     {
