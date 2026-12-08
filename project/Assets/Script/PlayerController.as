@@ -72,6 +72,7 @@ class PlayerController
 	// 回避の開始
 	private void StartAvoid(TransformComponent &inout transform, const Vector3 &in moveDir, float avoidTime, float avoidDistance)
 	{
+		// 回避の開始位置と終了位置を設定
 		avoidDuration_ = avoidTime;
 		avoidTimer_ = avoidTime;
 		avoidStartPos_ = transform.position;
@@ -165,8 +166,8 @@ class PlayerController
 			return Input::GetGamepadButtonTrigger(GamepadButton::A);
 		}
 
-		// キーボードのJキーを回避ボタンとして使用
-		return Input::GetKeyTrigger(Key::J);
+		// キーボードのSpaceキーを回避ボタンとして使用
+		return Input::GetKeyTrigger(Key::Space);
 	}
 
 	// 最短経路で角度を補間するヘルパー
