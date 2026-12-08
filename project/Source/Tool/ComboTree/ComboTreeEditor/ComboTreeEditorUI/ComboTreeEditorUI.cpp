@@ -130,7 +130,7 @@ namespace
 /// @brief プロジェクトパネルを描画する
 void ComboTreeEditor::DrawProjectPanel()
 {
-    ImGui::Begin("Combo Tree Browser");
+    ImGui::Begin("コンボツリープロジェクトアセット");
 
 
     // 新規作成ボタン
@@ -242,7 +242,7 @@ void ComboTreeEditor::DrawProjectPanel()
 /// @brief ノードエディタを描画する
 void ComboTreeEditor::DrawNodeEditor()
 {
-    ImGui::Begin("Combo Tree");
+    ImGui::Begin("コンボツリーエディタ");
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
     if (currentFileName_.empty())
@@ -453,7 +453,7 @@ void ComboTreeEditor::DrawNodeEditor()
 void ComboTreeEditor::DrawPropertyPanel()
 {
     // プロパティウィンドウの描画
-    ImGui::Begin("Combo Properties");
+    ImGui::Begin("コンボツリープロパティ");
 
     auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
 
