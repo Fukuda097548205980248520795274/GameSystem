@@ -184,6 +184,7 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.cpp" />
     <ClCompile Include="Source\Engine\RenderContext\Render\CameraSystem\CameraSystem.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -566,6 +567,8 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\IPostEffect.hpp" />
+    <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.hpp" />
     <ClInclude Include="Source\Game\ComboNode\ComboNode.h" />
     <ClInclude Include="Source\Game\ComboTree\ComboTree.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp" />
