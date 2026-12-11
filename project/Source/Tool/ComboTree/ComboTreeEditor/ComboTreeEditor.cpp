@@ -139,6 +139,8 @@ void ComboTreeEditor::LoadFromFile(const std::string& fileName)
 /// @brief UI描画処理
 void ComboTreeEditor::DrawUI()
 {
+#ifdef DEVELOPMENT
+
     if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive())
     {
         ImGuiIO& io = ImGui::GetIO();
@@ -205,6 +207,8 @@ void ComboTreeEditor::DrawUI()
 
     // プロパティパネルの描画
     DrawPropertyPanel();
+
+#endif
 }
 
 /// @brief 指定ノードに分岐（出力ピン）を追加する

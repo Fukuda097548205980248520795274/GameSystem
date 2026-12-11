@@ -491,6 +491,12 @@
     <Filter Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager">
       <UniqueIdentifier>{5274cfa5-6394-4ca6-9f32-cbfaf3323483}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem">
+      <UniqueIdentifier>{64cd697c-6de2-47cc-b8dd-7e38681f3ddf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect">
+      <UniqueIdentifier>{50639673-33eb-48f9-a66d-676c2a9d2613}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -864,6 +870,9 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.cpp">
       <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.cpp">
+      <Filter>Source\Engine\RenderContext\MultiPass\PostEffectSystem</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1277,6 +1286,12 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.hpp">
       <Filter>Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.hpp">
+      <Filter>Source\Engine\RenderContext\MultiPass\PostEffectSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\IPostEffect.hpp">
+      <Filter>Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
