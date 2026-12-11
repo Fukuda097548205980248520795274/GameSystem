@@ -48,6 +48,9 @@ namespace Detail
         // ビヘイビアツリーAI用 (Condition / Action / Utility)
         BehaviorTree,
 
+        // コンボツリー用 (CanStartCombo / NextInput / Combo)
+        ComboTree,
+
         // 空のクラス（共通処理・データ構造など）
         Empty
     };

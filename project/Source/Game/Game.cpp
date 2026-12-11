@@ -6,6 +6,16 @@
 /// @param title タイトル
 Game::Game(int32_t screenWidth, int32_t screenHeight, const std::string& title)
 {
+    // ビヘイビアツリーエディタの生成
+    behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
+
+    // ビヘイビアツリービューアの生成
+    behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
+
+    // コンボツリーエディタの生成
+    comboTreeEditor_ = std::make_unique<ComboTreeEditor>();
+
+
 	// エンジンを取得
     engine_ = Engine::GetInstance(screenWidth, screenHeight, title);
 }
@@ -13,19 +23,9 @@ Game::Game(int32_t screenWidth, int32_t screenHeight, const std::string& title)
 /// @brief 初期化
 void Game::Initialize()
 {
-    // アセットウィンドウの取得
+    // アセットウィンドウにエディタを設定
     auto assetsWindow = engine_->GetAssetsWindow();
-
-    // ビヘイビアツリーエディタの生成
-    behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
     assetsWindow->SetBehaviorTreeEditor(behaviorTreeEditor_.get());
-
-
-    // ビヘイビアツリービューアの生成
-    behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
-
-    // コンボツリーエディタの生成
-    comboTreeEditor_ = std::make_unique<ComboTreeEditor>();
     assetsWindow->SetComboTreeEditor(comboTreeEditor_.get());
 }
 

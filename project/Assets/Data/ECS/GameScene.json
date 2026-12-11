@@ -353,7 +353,7 @@
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
                     "savedVector3Properties": {},
-                    "treeFileName": ""
+                    "treeFileName": "EnemyAI"
                 },
                 "HierarchyComponent": {
                     "children": [

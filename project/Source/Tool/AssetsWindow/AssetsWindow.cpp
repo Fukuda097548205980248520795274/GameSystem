@@ -403,6 +403,7 @@ void Detail::AssetsWindow::DrawScriptTab(ScriptManager* scriptManager)
         int useTypeInt = static_cast<int>(selectedScriptUseType_);
         ImGui::RadioButton("キャラクター / オブジェクトの挙動 (Initialize / Update)", &useTypeInt, static_cast<int>(ScriptUseType::Component));
         ImGui::RadioButton("ビヘイビアツリー AI (Condition / Action / Utility)", &useTypeInt, static_cast<int>(ScriptUseType::BehaviorTree));
+        ImGui::RadioButton("コンボツリー (CanStartCombo / NextInput / Combo)", &useTypeInt, static_cast<int>(ScriptUseType::ComboTree));
         ImGui::RadioButton("空のクラス (共通処理・データ定義など)", &useTypeInt, static_cast<int>(ScriptUseType::Empty));
         selectedScriptUseType_ = static_cast<ScriptUseType>(useTypeInt);
 
@@ -603,6 +604,48 @@ std::string Detail::AssetsWindow::GenerateInitialScriptCode(const std::string& c
         code += "        return 0;\n";
         code += "    }\n\n";
         code += "    void SampleAction_Exit()\n";
+        code += "    {\n";
+        code += "    }\n";
+        code += "}\n";
+        break;
+
+    case  ScriptUseType::ComboTree:
+        code += "class " + className + "\n";
+        code += "{\n";
+        code += "    // public 変数はインスペクターから編集・保存できます\n";
+        code += "    // float timer = 0.0f;\n\n";
+        code += "    " + className + "()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    void Initialize()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // コンボ開始判定用 (戻り値: bool)\n";
+        code += "    // ==========================================\n";
+        code += "    bool CanStartCombo()\n";
+        code += "    {\n";
+        code += "        return false;\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // NextInput ノード用 (戻り値: bool)\n";
+        code += "    // ==========================================\n";
+        code += "    bool IsNextInputTriggered()\n";
+        code += "    {\n";
+        code += "        return false;\n";
+        code += "    }\n\n";
+        code += "    // ==========================================\n";
+        code += "    // Combo ノード用 (<ComboName>_Enter / _Combo / _Exit)\n";
+        code += "    // _Combo 戻り値 -> ComboState::Running / Cancelable / Success\n";
+        code += "    // ==========================================\n";
+        code += "    void SampleCombo_Enter()\n";
+        code += "    {\n";
+        code += "    }\n\n";
+        code += "    int SampleCombo_Combo()\n";
+        code += "    {\n";
+        code += "        return ComboState::Success;\n";
+        code += "    }\n\n";
+        code += "    void SampleCombo_Exit()\n";
         code += "    {\n";
         code += "    }\n";
         code += "}\n";

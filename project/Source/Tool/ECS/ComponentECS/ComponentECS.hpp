@@ -876,6 +876,7 @@ struct BehaviorTreeComponent
         : behaviorTree(other.behaviorTree),
         aiScriptHandle(other.aiScriptHandle),
         aiScriptObject(other.aiScriptObject),
+        treeFileName(other.treeFileName),
         filePath(other.filePath),
         moduleName(other.moduleName),
         className(other.className),
@@ -911,6 +912,7 @@ struct BehaviorTreeComponent
         behaviorTree = other.behaviorTree;
         aiScriptHandle = other.aiScriptHandle;
         aiScriptObject = other.aiScriptObject;
+        treeFileName = other.treeFileName;
         filePath = other.filePath;
         moduleName = other.moduleName;
         className = other.className;
@@ -975,6 +977,7 @@ struct ComboTreeComponent
         : comboTree(other.comboTree),
         comboScriptHandle(other.comboScriptHandle),
         comboScriptObject(other.comboScriptObject),
+        treeFileName(other.treeFileName),
         filePath(other.filePath),
         moduleName(other.moduleName),
         className(other.className),
@@ -1010,6 +1013,7 @@ struct ComboTreeComponent
         comboTree = other.comboTree;
         comboScriptHandle = other.comboScriptHandle;
         comboScriptObject = other.comboScriptObject;
+        treeFileName = other.treeFileName;
         filePath = other.filePath;
         moduleName = other.moduleName;
         className = other.className;
