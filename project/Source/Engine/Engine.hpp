@@ -292,7 +292,7 @@ public:
 private:
 
 	/// @brief インスタンス
-	static std::unique_ptr<Engine> instance_;
+	static std::unique_ptr<Engine> sInstance_;
 
 	/// @brief コンストラクタ
 	Engine() = default;

@@ -308,8 +308,8 @@ Detail::SRVDescriptorHandle Detail::TextureStore::GetSrvHandle(TextureHandle han
 	if (defaultData)return defaultData->srvHandle;
 
 	// デフォルトテクスチャが存在しない場合はNullハンドルを返す
-	static SRVDescriptorHandle nullHandle{};
-	return nullHandle;
+	static SRVDescriptorHandle sNullHandle{};
+	return sNullHandle;
 }
 
 /// @brief テクスチャの幅を取得する

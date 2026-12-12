@@ -99,13 +99,18 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
 {
     if (ImGui::GetIO().WantTextInput) return;
 
+    // 現在のノードとリンクの情報を取得
+    std::vector<EditorNode> nodes = editor.GetNodes();
+    std::vector<EditorLink> links = editor.GetLinks();
+    int currentId = editor.GetCurrentId();
+
     // Ctrl + V が押されたか判定
     if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
     {
         if (clipboardNodes_.empty()) return;
 
         // ノード追加前の状態を履歴に保存する
-        editor.history_->SaveHistory(editor.nodes_, editor.links_, editor.currentId_);
+        editor.GetHistory()->SaveHistory(nodes, links, currentId);
 
         // ペースト時に既存の選択状態を解除する
         ImNodes::ClearNodeSelection();
@@ -145,7 +150,7 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
             float offsetX = clipNode.pos.x - minX;
             float offsetY = clipNode.pos.y - minY;
 
-            editor.nodes_.push_back(newNode);
+            nodes.push_back(newNode);
             newlyAddedNodeIds.push_back(newNode.id);
 
             // ノードの位置をマウス位置に合わせて設定
@@ -157,10 +162,10 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
         for (int newId : newlyAddedNodeIds)
         {
             // 新しいノードの元のノードIDを取得
-            auto it = std::find_if(editor.nodes_.begin(), editor.nodes_.end(), [newId](const EditorNode& n) { return n.id == newId; });
+            auto it = std::find_if(nodes.begin(), nodes.end(), [newId](const EditorNode& n) { return n.id == newId; });
 
             // WeightedRandomSelectorノードの場合、子ノードのIDを新しいIDに置き換える
-            if (it != editor.nodes_.end() && it->type == EditorNodeType::WeightedRandomSelector)
+            if (it != nodes.end() && it->type == EditorNodeType::WeightedRandomSelector)
             {
                 std::unordered_map<int, float> updatedMap;
                 for (const auto& [oldChildId, weight] : it->childWeightMap)
@@ -189,8 +194,7 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
             // ピンIDからノードIDを取得して保存
             newLink.startNodeId = editor.GetNodeIdFromPinId(newLink.startPinId);
             newLink.endNodeId = editor.GetNodeIdFromPinId(newLink.endPinId);
-
-            editor.links_.push_back(newLink);
+            links.push_back(newLink);
         }
 
         // ペーストしたノードを選択状態にする
@@ -201,5 +205,5 @@ void BehaviorTreeEditorClipboard::HandlePaste(BehaviorTreeEditor& editor)
     }
 
     // 変更があったのでフラグを立てる
-    editor.isDirty_ = true;
+    editor.SetIsDirty(true);
 }

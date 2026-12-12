@@ -247,7 +247,7 @@ void Detail::SceneEditor::DrawUI()
     ImGui::Spacing();
 
     std::string sceneToDelete = "";
-    static std::string sceneToOpenDeleteModal = "";
+    static std::string sSceneToOpenDeleteModal = "";
 
     // シーンリストの表示領域を確保し、スクロール可能にする
     float availableHeight = ImGui::GetContentRegionAvail().y - ImGui::GetStyle().ItemSpacing.y;
@@ -288,15 +288,15 @@ void Detail::SceneEditor::DrawUI()
             {
                 if (ImGui::MenuItem("削除"))
                 {
-                    sceneToOpenDeleteModal = scene.name;
+                    sSceneToOpenDeleteModal = scene.name;
                 }
                 ImGui::EndPopup();
             }
 
-            if (sceneToOpenDeleteModal == scene.name)
+            if (sSceneToOpenDeleteModal == scene.name)
             {
                 ImGui::OpenPopup("削除確認");
-                sceneToOpenDeleteModal = "";
+                sSceneToOpenDeleteModal = "";
             }
 
             // 削除確認モーダル

@@ -446,8 +446,8 @@ void BehaviorTreeEditor::DrawProjectWindow()
     if (ImGui::BeginPopup("New Tree Popup"))
     {
         // 新しいツリーのファイル名入力
-        static char newFileName[64] = "";
-        ImGui::InputText("ファイル名", newFileName, 64);
+        static char sNewFileName[64] = "";
+        ImGui::InputText("ファイル名", sNewFileName, 64);
 
         // 新しいツリーを作成する前に、未保存の変更があるかどうかを確認する
         if (ImGui::Button("作成"))
@@ -455,7 +455,7 @@ void BehaviorTreeEditor::DrawProjectWindow()
             if (isDirty_)
             {
                 // 未保存の変更があれば保留
-                pendingFileName_ = newFileName;
+                pendingFileName_ = sNewFileName;
                 isPendingNewTree_ = true;
                 ImGui::OpenPopup("SaveConfirmationPopup");
                 requestSavePopup = true;
@@ -463,7 +463,7 @@ void BehaviorTreeEditor::DrawProjectWindow()
             else
             {
                 // 変更がなければそのまま作成
-                currentFileName_ = newFileName;
+                currentFileName_ = sNewFileName;
                 ClearEditor();
                 SaveCurrentTree();
                 isDirty_ = false;
@@ -490,9 +490,9 @@ void BehaviorTreeEditor::DrawProjectWindow()
     int columnCount = std::max(1, static_cast<int>(panelWidth / cellSize));
 
     // ポップアップを開くための状態管理変数
-    static std::string fileToCopy = "";
-    static std::string fileToDelete = "";
-    static std::string fileToRename = "";
+    static std::string sFileToCopy = "";
+    static std::string sFileToDelete = "";
+    static std::string sFileToRename = "";
 
     // ImGuiのテーブルを使用してグリッドレイアウトを作成
     if (ImGui::BeginTable("AssetGrid", columnCount))
@@ -549,20 +549,20 @@ void BehaviorTreeEditor::DrawProjectWindow()
                 // Renameは常に表示
                 if (ImGui::MenuItem("名前を変更"))
                 {
-                    fileToRename = file;
+                    sFileToRename = file;
                 }
 
                 // Copyは常に表示
                 if (ImGui::MenuItem("コピー"))
                 {
-                    fileToCopy = file;
+                    sFileToCopy = file;
                 }
 
                 // Deleteは危険な操作なので、赤いテキストで表示して強調する
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
                 if (ImGui::MenuItem("削除"))
                 {
-                    fileToDelete = file;
+                    sFileToDelete = file;
                 }
 
                 ImGui::PopStyleColor();
@@ -581,40 +581,40 @@ void BehaviorTreeEditor::DrawProjectWindow()
 
 
     // 名前の変更用のポップアップ
-    if (!fileToRename.empty())
+    if (!sFileToRename.empty())
     {
         ImGui::OpenPopup("RenamePopup");
     }
 
     if (ImGui::BeginPopup("RenamePopup"))
     {
-        static char newFileName[64] = "";
-        ImGui::Text("'%s' の新しい名前:", fileToRename.c_str());
-        ImGui::InputText("新規ファイル名", newFileName, 64);
+        static char sNewFileName[64] = "";
+        ImGui::Text("'%s' の新しい名前:", sFileToRename.c_str());
+        ImGui::InputText("新規ファイル名", sNewFileName, 64);
 
         if (ImGui::Button("変更実行"))
         {
-            if (strlen(newFileName) > 0)
+            if (strlen(sNewFileName) > 0)
             {
                 // BehaviorTreeProjectManager に RenameProjectFile メソッドがある場合の想定
-                projectManager_.RenameProjectFile(fileToRename, newFileName);
+                projectManager_.RenameProjectFile(sFileToRename, sNewFileName);
 
                 // 名前を変更したファイルが現在開いているファイルだった場合、内部のファイル名も更新する
-                if (currentFileName_ == fileToRename)
+                if (currentFileName_ == sFileToRename)
                 {
-                    currentFileName_ = newFileName;
+                    currentFileName_ = sNewFileName;
                 }
 
-                fileToRename = "";
-                memset(newFileName, 0, sizeof(newFileName)); // 入力バッファのクリア
+                sFileToRename = "";
+                memset(sNewFileName, 0, sizeof(sNewFileName)); // 入力バッファのクリア
                 ImGui::CloseCurrentPopup();
             }
         }
         ImGui::SameLine();
         if (ImGui::Button("キャンセル"))
         {
-            fileToRename = "";
-            memset(newFileName, 0, sizeof(newFileName)); // 入力バッファのクリア
+            sFileToRename = "";
+            memset(sNewFileName, 0, sizeof(sNewFileName)); // 入力バッファのクリア
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -697,7 +697,7 @@ void BehaviorTreeEditor::DrawProjectWindow()
 
 
     // コピー用のポップアップ
-    if (!fileToCopy.empty())
+    if (!sFileToCopy.empty())
     {
         ImGui::OpenPopup("CopyPopup");
     }
@@ -706,18 +706,18 @@ void BehaviorTreeEditor::DrawProjectWindow()
     if (ImGui::BeginPopup("CopyPopup"))
     {
         // コピー先のファイル名を入力するためのテキストボックス
-        static char newFileName[64] = "";
-        ImGui::Text("コピー '%s' から:", fileToCopy.c_str());
-        ImGui::InputText("新規ファイル名", newFileName, 64);
+        static char sNewFileName[64] = "";
+        ImGui::Text("コピー '%s' から:", sFileToCopy.c_str());
+        ImGui::InputText("新規ファイル名", sNewFileName, 64);
 
         // コピー実行ボタンとキャンセルボタン
         if (ImGui::Button("コピー実行"))
         {
-            if (strlen(newFileName) > 0)
+            if (strlen(sNewFileName) > 0)
             {
-                projectManager_.CopyProjectFile(fileToCopy, newFileName);
-                fileToCopy = "";
-                memset(newFileName, 0, sizeof(newFileName));
+                projectManager_.CopyProjectFile(sFileToCopy, sNewFileName);
+                sFileToCopy = "";
+                memset(sNewFileName, 0, sizeof(sNewFileName));
                 ImGui::CloseCurrentPopup();
             }
         }
@@ -726,14 +726,14 @@ void BehaviorTreeEditor::DrawProjectWindow()
         // コピー操作は危険な操作ではないので、通常のボタンでキャンセルを表示
         if (ImGui::Button("キャンセル"))
         {
-            fileToCopy = "";
+            sFileToCopy = "";
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
 
     // 削除用のポップアップ
-    if (!fileToDelete.empty())
+    if (!sFileToDelete.empty())
     {
         ImGui::OpenPopup("DeletePopup");
     }
@@ -742,20 +742,20 @@ void BehaviorTreeEditor::DrawProjectWindow()
     if (ImGui::BeginPopupModal("DeletePopup", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
         // 重要な操作なので、赤いテキストで警告を表示して強調する
-        ImGui::Text("'%s' を削除してもよろしいですか？", fileToDelete.c_str());
+        ImGui::Text("'%s' を削除してもよろしいですか？", sFileToDelete.c_str());
         ImGui::Separator();
 
         // 削除実行ボタンは赤いテキストで表示して強調する
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
         if (ImGui::Button("削除", ImVec2(120, 0)))
         {
-            projectManager_.DeleteProjectFile(fileToDelete);
-            if (currentFileName_ == fileToDelete)
+            projectManager_.DeleteProjectFile(sFileToDelete);
+            if (currentFileName_ == sFileToDelete)
             {
                 ClearEditor();
                 currentFileName_ = "";
             }
-            fileToDelete = "";
+            sFileToDelete = "";
             ImGui::CloseCurrentPopup();
         }
         ImGui::PopStyleColor();
@@ -766,7 +766,7 @@ void BehaviorTreeEditor::DrawProjectWindow()
         // 削除操作は危険な操作なので、赤いテキストで表示して強調する
         if (ImGui::Button("キャンセル", ImVec2(120, 0)))
         {
-            fileToDelete = "";
+            sFileToDelete = "";
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();

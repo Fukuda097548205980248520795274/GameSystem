@@ -142,10 +142,10 @@ void ComboTreeEditor::DrawProjectPanel()
 
     if (ImGui::BeginPopupModal("Create New File Popup", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        static char newFileName[128] = "";
+        static char sNewFileName[128] = "";
 
         ImGui::Text("Enter new combo tree name:");
-        ImGui::InputText("##NewFileName", newFileName, sizeof(newFileName));
+        ImGui::InputText("##NewFileName", sNewFileName, sizeof(sNewFileName));
 
         ImGui::Spacing();
         ImGui::Separator();
@@ -154,15 +154,15 @@ void ComboTreeEditor::DrawProjectPanel()
         // 作成ボタン
         if (ImGui::Button("Create", ImVec2(120, 0)))
         {
-            if (strlen(newFileName) > 0)
+            if (strlen(sNewFileName) > 0)
             {
-                currentFileName_ = newFileName;
+                currentFileName_ = sNewFileName;
                 nodes_.clear();
                 links_.clear();
                 SaveToFile();
 
                 // バッファをクリアしてポップアップを閉じる
-                newFileName[0] = '\0';
+                sNewFileName[0] = '\0';
                 ImGui::CloseCurrentPopup();
             }
         }
@@ -172,7 +172,7 @@ void ComboTreeEditor::DrawProjectPanel()
         // キャンセルボタン
         if (ImGui::Button("Cancel", ImVec2(120, 0)))
         {
-            newFileName[0] = '\0'; // キャンセル時もクリアしておく
+            sNewFileName[0] = '\0'; // キャンセル時もクリアしておく
             ImGui::CloseCurrentPopup();
         }
 

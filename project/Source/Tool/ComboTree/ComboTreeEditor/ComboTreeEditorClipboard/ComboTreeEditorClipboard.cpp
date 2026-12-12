@@ -106,7 +106,7 @@ void ComboTreeEditorClipboard::HandlePaste(ComboTreeEditor& editor)
             ImNodes::SetNodeGridSpacePos(node.id, node.pos);
         }
 
-        editor.nodes_.push_back(node);
+        editor.GetNodes().push_back(node);
 
         ImNodes::SetNodeGridSpacePos(node.id, node.pos);
         ImNodes::SelectNode(node.id);
@@ -120,7 +120,7 @@ void ComboTreeEditorClipboard::HandlePaste(ComboTreeEditor& editor)
             link.id = editor.GetNextId();
             link.startPinId = pinIdMap[link.startPinId];
             link.endPinId = pinIdMap[link.endPinId];
-            editor.links_.push_back(link);
+            editor.GetLinks().push_back(link);
         }
     }
 }

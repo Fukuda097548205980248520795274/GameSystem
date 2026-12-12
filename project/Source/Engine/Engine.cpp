@@ -17,7 +17,7 @@
 #pragma comment(lib, "xaudio2.lib")
 
 // インスタンス
-std::unique_ptr<Engine> Engine::instance_ = nullptr;
+std::unique_ptr<Engine> Engine::sInstance_ = nullptr;
 
 /// @brief デストラクタ
 Engine::~Engine()
@@ -71,23 +71,23 @@ Engine::~Engine()
 /// @return 
 Engine* Engine::GetInstance(uint32_t screenWidth, uint32_t screenHeight, const std::string& title)
 {
-	if (!instance_)
+	if (!sInstance_)
 	{
-		instance_ = std::make_unique<Engine>(PassKey());
-		instance_->Initialize(screenWidth, screenHeight, title);
+		sInstance_ = std::make_unique<Engine>(PassKey());
+		sInstance_->Initialize(screenWidth, screenHeight, title);
 	}
 
-	return instance_.get();
+	return sInstance_.get();
 }
 
 /// @brief インスタンスを取得する
 /// @return 
 Engine* Engine::GetInstance()
 {
-	if (!instance_)
+	if (!sInstance_)
 		return nullptr;
 
-	return instance_.get();
+	return sInstance_.get();
 }
 
 /// @brief 新フレーム処理

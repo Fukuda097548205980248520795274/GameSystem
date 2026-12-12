@@ -24,17 +24,18 @@ void Detail::ProfilerEditor::DrawUI()
 		ImGui::Text("GPU Time : %.3f ms", gpuTimeMs);
 
 		// 履歴リングバッファの更新
-		static float cpuHistory[120] = { 0 };
-		static float gpuHistory[120] = { 0 };
-		static int offset = 0;
+		static float sCpuHistory[120] = { 0 };
+		static float sGpuHistory[120] = { 0 };
+		static int sOffset = 0;
 
-		cpuHistory[offset] = cpuTimeMs;
-		gpuHistory[offset] = gpuTimeMs;
-		offset = (offset + 1) % 120;
+        // 現在のCPU/GPU時間を履歴に追加
+		sCpuHistory[sOffset] = cpuTimeMs;
+		sGpuHistory[sOffset] = gpuTimeMs;
+		sOffset = (sOffset + 1) % 120;
 
 		// グラフ表示
-		ImGui::PlotLines("CPU (ms)", cpuHistory, 120, offset, nullptr, 0.0f, 33.3f, ImVec2(0, 50));
-		ImGui::PlotLines("GPU (ms)", gpuHistory, 120, offset, nullptr, 0.0f, 33.3f, ImVec2(0, 50));
+		ImGui::PlotLines("CPU (ms)", sCpuHistory, 120, sOffset, nullptr, 0.0f, 33.3f, ImVec2(0, 50));
+		ImGui::PlotLines("GPU (ms)", sGpuHistory, 120, sOffset, nullptr, 0.0f, 33.3f, ImVec2(0, 50));
 	}
 
 	ImGui::End();

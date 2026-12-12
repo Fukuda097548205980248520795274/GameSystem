@@ -381,10 +381,10 @@ void Detail::ImGuiRender::FrameStart()
 /// @brief Dockスペースを作成する
 void Detail::ImGuiRender::CreateDockSpace()
 {
-	static bool opt_fullscreen = true;
-	ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDocking;
+	static bool sOptfullscreen = true;
+	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoDocking;
 
-	if (opt_fullscreen)
+	if (sOptfullscreen)
 	{
 		ImGuiViewport* viewport = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -392,20 +392,20 @@ void Detail::ImGuiRender::CreateDockSpace()
 		ImGui::SetNextWindowViewport(viewport->ID);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-		window_flags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
-		window_flags |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
+		windowFlags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+		windowFlags |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
 	}
 
 	// パディングを0に（メインDockSpaceの余白をなくす）
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
-	ImGui::Begin("DockSpace", nullptr, window_flags);
+	ImGui::Begin("DockSpace", nullptr, windowFlags);
 
 	ImGui::PopStyleVar(3); // WindowPadding, Rounding, BorderSizeを戻す
 
 	// DockSpace作成（バーなし、背景のみ）
-	ImGuiID dockspace_id = ImGui::GetID("MyDockSpace");
-	ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
+	ImGuiID dockspaceId = ImGui::GetID("MyDockSpace");
+	ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
 
 	ImGui::End();
 }
