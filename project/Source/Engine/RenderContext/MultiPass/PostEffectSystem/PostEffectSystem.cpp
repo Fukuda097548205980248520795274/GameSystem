@@ -5,6 +5,7 @@
 #include <cassert>
 
 #include "IPostEffect/GrayscaleEffect/GrayscaleEffect.hpp"
+#include "IPostEffect/VignettingEffect/VignettingEffect.hpp"
 
 /// @brief コンストラクタ
 /// @param renderTargetPool 
@@ -15,6 +16,7 @@ Detail::PostEffectSystem::PostEffectSystem(RenderTargetPool* renderTargetPool)
 
     // デフォルトでグレースケールエフェクトを追加
     RegisterEffect<GrayscaleData, GrayscaleEffect>("Grayscale", "GrayscalePSO", 0);
+    RegisterEffect<VignettingData, VignettingEffect>("Vignetting", "VignettingPSO", 0);
 }
 
 /// @brief 名前を指定してエフェクトを取得する

@@ -185,7 +185,7 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\GrayscaleEffect\GrayscaleEffect.cpp" />
-    <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\IPostEffect.cpp" />
+    <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\VignettingEffect\VignettingEffect.cpp" />
     <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectData\PostEffectData.cpp" />
     <ClCompile Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.cpp" />
     <ClCompile Include="Source\Engine\RenderContext\Render\CameraSystem\CameraSystem.cpp">
@@ -572,6 +572,7 @@
   <ItemGroup>
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\GrayscaleEffect\GrayscaleEffect.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\IPostEffect.hpp" />
+    <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\VignettingEffect\VignettingEffect.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectData\PostEffectData.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.hpp" />
     <ClInclude Include="Source\Game\ComboNode\ComboNode.h" />
@@ -850,6 +851,14 @@
     <FxCompile Include="Assets\Shader\PostEffect\Grayscale\Grayscale.PS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="Assets\Shader\PostEffect\Vignetting\Vignetting.PS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Pixel</ShaderType>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>

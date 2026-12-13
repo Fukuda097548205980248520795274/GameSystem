@@ -523,7 +523,7 @@ struct InstanceDataStructuredBufferComponent : public StructuredBufferComponent 
 
 
 // @brief ポストエフェクトのパラメータをまとめる
-using PostEffectParams = std::variant<GrayscaleData>;
+using PostEffectParams = std::variant<GrayscaleData, VignettingData>;
 
 // @brief ポストエフェクトコンポーネント
 struct PostEffectComponent

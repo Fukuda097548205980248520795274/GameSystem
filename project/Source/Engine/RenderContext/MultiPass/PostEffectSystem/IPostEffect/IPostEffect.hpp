@@ -16,6 +16,7 @@ namespace Detail
     // PSOエディタ
     class PSOEditor;
 
+    // ECSレジストリ
     class RegistryECS;
 
     /// @brief ポストエフェクト実行時のコンテキスト

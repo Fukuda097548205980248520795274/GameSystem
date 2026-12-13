@@ -47,6 +47,7 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
         デフォルト用のプレハブ描画PSOを追加
     --------------------------------------*/
 
+    // エディタ生成時に初期用のシェーダを読み込んだデフォルトPSOを追加する
     PSOItem defaultPrefab3DItem;
     defaultPrefab3DItem.name = "Default_Prefab3D";
 
@@ -76,6 +77,8 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
     /*-------------------------------
         グレースケール用PSOを追加
     -------------------------------*/
+
+    // エディタ生成時に初期用のシェーダを読み込んだデフォルトPSOを追加する
     PSOItem grayscaleItem;
     grayscaleItem.name = "GrayscalePSO";
     grayscaleItem.desc.vsPath = L"./Assets/Shader/PostEffect/Fullscreen.VS.hlsl";
@@ -104,6 +107,40 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
 
     psoItems_.push_back(grayscaleItem);
 
+
+
+    /*-------------------------------
+        ヴィネッティング用PSOを追加
+    -------------------------------*/
+
+    // エディタ生成時に初期用のシェーダを読み込んだデフォルトPSOを追加する
+    PSOItem vignettingItem;
+    vignettingItem.name = "VignettingPSO";
+    vignettingItem.desc.vsPath = L"./Assets/Shader/PostEffect/Fullscreen.VS.hlsl";
+    vignettingItem.desc.psPath = L"./Assets/Shader/PostEffect/Vignetting/Vignetting.PS.hlsl";
+    AutoSetupRootParameters(vignettingItem.desc);
+
+    // ルートパラメータのバインディング設定
+    for (auto& param : vignettingItem.desc.rootParameters)
+    {
+        if (param.type == CustomRootParamType::CBV && param.shaderRegister == 0)
+        {
+            param.binding = RenderBinding::Custom;
+        }
+        else if (param.type == CustomRootParamType::DescriptorTable && !param.descriptorRanges.empty() && param.descriptorRanges[0].baseShaderRegister == 0)
+        {
+            param.binding = RenderBinding::PostEffectSource;
+        }
+    }
+
+    // ポストエフェクト用のパイプライン設定
+    vignettingItem.desc.depthEnable = false;
+    vignettingItem.desc.depthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    vignettingItem.desc.cullMode = D3D12_CULL_MODE_NONE; // フルスクリーン三角形のカリング防止
+    vignettingItem.desc.inputLayouts.clear(); // SV_VertexIDのみ使用するため空
+    vignettingItem.isDirty = true;
+
+    psoItems_.push_back(vignettingItem);
 
 
 

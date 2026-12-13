@@ -21,3 +21,18 @@ struct GrayscaleData
 
     float padding[3]; // 16バイトアラインメントのためのパディング
 };
+
+/// @brief GPUに送るヴィネット
+struct VignettingData
+{
+    // 色
+    Vector3 color = Vector3(0.0f, 0.0f, 0.0f);
+
+    // ブレンド強度
+    float intensity = 1.0f;
+
+    // 減衰カーブ
+    float power = 1.0f;
+
+    float padding0[3]; // 16バイトアラインメントのためのパディング
+};
