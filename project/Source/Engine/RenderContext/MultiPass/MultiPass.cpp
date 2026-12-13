@@ -43,6 +43,9 @@ void Detail::MultiPass::Initialize(ID3D12Device* device, DXHeap* heap, DXSwapCha
 
 	// レンダーパスシステムを作成
 	renderPassSystem_ = std::make_unique<RenderPassSystem>(renderTargetPool_.get());
+
+    // ポストエフェクトシステムを作成（同じプールを共有）
+    postEffectSystem_ = std::make_unique<PostEffectSystem>(renderTargetPool_.get());
 }
 
 /// @brief クリア
@@ -64,7 +67,14 @@ void Detail::MultiPass::Clear(ID3D12GraphicsCommandList* commandList, int frameI
 /// @param frameIndex
 void Detail::MultiPass::EndFrame(ID3D12GraphicsCommandList* commandList, int frameIndex)
 {
+    // システム内のリソースをプールへ返却
+    postEffectSystem_->Return();
 	renderPassSystem_->Return();
+
+    // レンダーターゲットプールのメモリリークチェック
+    renderTargetPool_->CheckMemoryLeaks();
+
+    // 現在のリソースをクリア
 	sourceResource_ = nullptr;
 }
 
@@ -108,7 +118,7 @@ void Detail::MultiPass::Execute(ID3D12GraphicsCommandList* commandList, RenderSy
 	lightSystem->LightCulling(commandList, frameIndex, renderSystem, prefabSystem);
 
 	// レンダーパスを実行する
-	renderPassSystem_->ExecuteAll(commandList, depthResource_->GetDsvHandle(frameIndex), this, renderSystem, prefabSystem, skyboxSystem);
+	renderPassSystem_->ExecuteAll(commandList, depthResource_->GetDsvHandle(frameIndex), this, renderSystem, prefabSystem, skyboxSystem, postEffectSystem_.get());
 
 	// レンダーパスの結果が存在しない場合は、ダミーリソースを設定する
 	if (!currentResource_)

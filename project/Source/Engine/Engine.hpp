@@ -153,6 +153,11 @@ public:
 	/// @return 
 	Entity CreateSkyboxEntity() { return renderContext_->CreateSkyboxEntity(); }
 
+    /// @brief ポストエフェクトエンティティを作成する
+    /// @param name 
+    /// @return 
+    Entity CreatePostEffectEntity(const std::string& name) { return renderContext_->CreatePostEffectEntity(name); }
+
 	/// @brief オーディオエンティティを作成する
 	/// @param audioHandle 
 	/// @param volume 

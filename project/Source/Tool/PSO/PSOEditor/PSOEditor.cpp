@@ -39,6 +39,9 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
     // 自動再構築のフラグを立てておき、最初にDrawUIが呼ばれたタイミングでビルドを走らせる
     defaultRender3DItem.isDirty = true;
 
+    // リストに追加して選択状態にする
+    psoItems_.push_back(defaultRender3DItem);
+
 
     /*--------------------------------------
         デフォルト用のプレハブ描画PSOを追加
@@ -65,12 +68,48 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
     // 自動再構築のフラグを立てておき、最初にDrawUIが呼ばれたタイミングでビルドを走らせる
     defaultPrefab3DItem.isDirty = true;
 
-
-    isAutoRebuild_ = true;
-
     // リストに追加して選択状態にする
-    psoItems_.push_back(defaultRender3DItem);
     psoItems_.push_back(defaultPrefab3DItem);
+
+
+
+    /*-------------------------------
+        グレースケール用PSOを追加
+    -------------------------------*/
+    PSOItem grayscaleItem;
+    grayscaleItem.name = "GrayscalePSO";
+    grayscaleItem.desc.vsPath = L"./Assets/Shader/PostEffect/Fullscreen.VS.hlsl";
+    grayscaleItem.desc.psPath = L"./Assets/Shader/PostEffect/Grayscale/Grayscale.PS.hlsl";
+    AutoSetupRootParameters(grayscaleItem.desc);
+
+    // ルートパラメータのバインディング設定
+    for (auto& param : grayscaleItem.desc.rootParameters)
+    {
+        if (param.type == CustomRootParamType::CBV && param.shaderRegister == 0)
+        {
+            param.binding = RenderBinding::Custom;
+        }
+        else if (param.type == CustomRootParamType::DescriptorTable && !param.descriptorRanges.empty() && param.descriptorRanges[0].baseShaderRegister == 0)
+        {
+            param.binding = RenderBinding::PostEffectSource;
+        }
+    }
+
+    // ポストエフェクト用のパイプライン設定
+    grayscaleItem.desc.depthEnable = false;
+    grayscaleItem.desc.depthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    grayscaleItem.desc.cullMode = D3D12_CULL_MODE_NONE; // フルスクリーン三角形のカリング防止
+    grayscaleItem.desc.inputLayouts.clear(); // SV_VertexIDのみ使用するため空
+    grayscaleItem.isDirty = true;
+
+    psoItems_.push_back(grayscaleItem);
+
+
+
+
+
+    // 自動再構築を有効化して、最初のフレームでビルドを走らせる
+    isAutoRebuild_ = true;
     selectedIndex_ = 0;
 
     // 初期化のためのビルド
@@ -442,7 +481,13 @@ void Detail::PSOEditor::DrawUI(ID3D12Device* device, ShaderCompiler* compiler)
 				}
 
 				// レンダリングバインディングの種類を選択するコンボボックス
-				const char* bindingItems[] = { "Custom", "Transform", "Material", "Camera", "NumLights", "DirectionalLight", "PointLight", "SpotLight", "LightCullingTitle", "Texture" };
+                const char* bindingItems[] = {
+                    "Custom", "Transform", "Material", "Camera",
+                    "NumLights", "DirectionalLight", "PointLight", "SpotLight",
+                    "LightCullingTitle", "Texture", "InstaceData",
+                    "PostEffectSource", "OriginalScene"
+                };
+
 				int currentBinding = static_cast<int>(p.binding);
 				if (ImGui::Combo("バインディング", &currentBinding, bindingItems, _countof(bindingItems))) {
 					p.binding = static_cast<Detail::RenderBinding>(currentBinding);

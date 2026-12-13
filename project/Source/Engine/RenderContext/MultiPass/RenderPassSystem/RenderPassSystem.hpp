@@ -29,6 +29,9 @@ namespace Detail
 	/// @brief スカイボックスシステム
 	class SkyboxSystem;
 
+    // brief ポストエフェクトシステム
+    class PostEffectSystem;
+
 	/// @brief レンダーパスシステム
 	class RenderPassSystem
 	{
@@ -55,7 +58,8 @@ namespace Detail
 		/// @param renderSystem 
 		/// @param prefabSystem 
 		/// @param skyboxSystem 
-		void ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass, RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem);
+        void ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass,
+            RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem);
 
 		/// @brief レンダーパスを返却する
 		void Return();

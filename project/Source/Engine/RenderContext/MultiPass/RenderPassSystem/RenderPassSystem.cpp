@@ -4,6 +4,7 @@
 
 #include "Engine.hpp"
 #include "RenderContext/Render/RenderSystem/RenderSystem.hpp"
+#include "RenderContext/MultiPass/PostEffectSystem/PostEffectSystem.hpp"
 
 /// @brief 初期化
 /// @param renderTargetPool 
@@ -53,7 +54,8 @@ Entity Detail::RenderPassSystem::CreatePass(int priority, BlendMode blendMode)
 /// @param renderSystem 
 /// @param prefabSystem 
 /// @param skyboxSystem 
-void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass, RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem)
+void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass,
+    RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem)
 {
 	// ECSレジストリを取得する
 	auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -117,8 +119,15 @@ void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList
         // リソースバリアの設定（レンダーターゲット状態からシェーダーリソース状態へ遷移）
         destinationResource->Barrier(commandList, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, frameIndex);
 
+        // ポストエフェクトの実行
+        OffscreenResource* resultResource = destinationResource;
+        if (postEffectSystem)
+        {
+            resultResource = postEffectSystem->Execute(commandList, destinationResource, static_cast<uint32_t>(frameIndex), pair.second);
+        }
+
         // MultiPass クラスへ今回の描画結果リソースを渡す
-        multiPass->SetCurrentResource(destinationResource);
+        multiPass->SetCurrentResource(resultResource);
     }
 }
 

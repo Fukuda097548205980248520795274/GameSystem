@@ -111,6 +111,11 @@ namespace Detail
 		/// @return 
 		Entity CreateSkyboxEntity() { return skyboxSystem_->CreateSkyboxEntity(); }
 
+        /// @brief ポストエフェクトエンティティを作成する
+        /// @param name 
+        /// @return 
+        Entity CreatePostEffectEntity(const std::string& name) { return multiPass_->CreatePostEffectEntity(name); }
+
 		/// @brief 平行光源エンティティを作成する
 		/// @param direction 
 		/// @param color 

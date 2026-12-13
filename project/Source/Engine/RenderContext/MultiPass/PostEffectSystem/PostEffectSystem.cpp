@@ -1,7 +1,10 @@
 #include "PostEffectSystem.hpp"
 #include "../RenderTargetPool/RenderTargetPool.hpp"
 #include "Resource/OffscreenResource/OffscreenResource.hpp"
+#include "Engine.hpp"
 #include <cassert>
+
+#include "IPostEffect/GrayscaleEffect/GrayscaleEffect.hpp"
 
 /// @brief コンストラクタ
 /// @param renderTargetPool 
@@ -9,6 +12,9 @@ Detail::PostEffectSystem::PostEffectSystem(RenderTargetPool* renderTargetPool)
     : renderTargetPool_(renderTargetPool)
 {
     assert(renderTargetPool_);
+
+    // デフォルトでグレースケールエフェクトを追加
+    RegisterEffect<GrayscaleData, GrayscaleEffect>("Grayscale", "GrayscalePSO", 0);
 }
 
 /// @brief 名前を指定してエフェクトを取得する
@@ -16,13 +22,14 @@ Detail::PostEffectSystem::PostEffectSystem(RenderTargetPool* renderTargetPool)
 /// @return 
 Detail::IPostEffect* Detail::PostEffectSystem::GetEffect(const std::string& name) const
 {
-    for (const auto& effect : effects_)
+    for (const auto& [type, effect] : effects_)
     {
         if (effect->GetName() == name)
         {
             return effect.get();
         }
     }
+
     return nullptr;
 }
 
@@ -30,59 +37,95 @@ Detail::IPostEffect* Detail::PostEffectSystem::GetEffect(const std::string& name
 /// @param name 
 void Detail::PostEffectSystem::RemoveEffect(const std::string& name)
 {
-    effects_.erase(
-        std::remove_if(effects_.begin(), effects_.end(),
-            [&name](const std::unique_ptr<IPostEffect>& e) { return e->GetName() == name; }),
-        effects_.end());
+    for (auto it = effects_.begin(); it != effects_.end(); )
+    {
+        if (it->second->GetName() == name)
+        {
+            it = effects_.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+/// @brief 名前を指定してエフェクトのエンティティを作成する
+/// @param name 
+/// @return 
+Entity Detail::PostEffectSystem::CreateEffectEntity(const std::string& name)
+{
+    if (auto* effect = GetEffect(name))
+    {
+        return effect->CreateEntity();
+    }
+
+    return kNullEntity;
 }
 
 /// @brief 有効な全ポストエフェクトをピンポンレンダリングで実行する
 /// @param commandList 
 /// @param inputResource 
 /// @param frameIndex 
+/// @param passPriority 
 /// @return 
-Detail::OffscreenResource* Detail::PostEffectSystem::Execute(ID3D12GraphicsCommandList* commandList,OffscreenResource* inputResource,uint32_t frameIndex)
+Detail::OffscreenResource* Detail::PostEffectSystem::Execute(ID3D12GraphicsCommandList* commandList, OffscreenResource* inputResource, uint32_t frameIndex, int passPriority)
 {
-    assert(commandList);
-    assert(renderTargetPool_);
+    auto* registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry || !inputResource) return inputResource;
 
-    // 入力がない、またはエフェクトが登録されていない場合は何もしない
-    if (!inputResource || effects_.empty())
+    // 1. 指定された passPriority に一致し、かつ有効なエフェクトを収集
+    struct ActiveEffect
     {
-        return inputResource;
-    }
+        Entity entity;
+        int priority;
+        IPostEffect* effect;
+    };
+    std::vector<ActiveEffect> activeEffects;
 
-    // 前フレームの返却漏れがあれば返却しておく（安全策）
-    if (ownedOutputResource_)
-    {
-        Return();
-    }
+    registry->ForEachEntityWithAny<PostEffectComponent>(
+        [&](Entity entity, PostEffectComponent* pe)
+        {
+            if (!pe || !pe->isEnabled) return;
+            if (pe->passPriority != passPriority) return; // パスでフィルタリング
 
-    // 必要であれば優先度順にソート
-    if (needsSort_)
-    {
-        SortEffects();
-    }
+            std::type_index paramType = std::visit(
+                [](const auto& val) { return std::type_index(typeid(val)); },
+                pe->params
+            );
 
+            auto it = effects_.find(paramType);
+            if (it != effects_.end())
+            {
+                activeEffects.push_back({ entity, pe->priority, it->second.get() });
+            }
+        }
+    );
+
+    if (activeEffects.empty()) return inputResource;
+
+    // 2. 同一パス内の priority 順にソート
+    std::stable_sort(activeEffects.begin(), activeEffects.end(),
+        [](const ActiveEffect& a, const ActiveEffect& b)
+        {
+            return a.priority < b.priority;
+        }
+    );
+
+    // 3. ピンポンレンダリングで順次実行
     OffscreenResource* currentSrc = inputResource;
-    bool isSrcOwnedBySelf = false; // currentSrcをこのシステムがRentしたかどうか
+    bool isSrcOwnedBySelf = false;
 
-    for (const auto& effect : effects_)
+    for (const auto& item : activeEffects)
     {
-        if (!effect->IsEnabled())continue;
-
-        // プールから書き込み先RTを借りる（初期状態: PIXEL_SHADER_RESOURCE）
         OffscreenResource* dest = renderTargetPool_->Rent(commandList);
         assert(dest);
 
-        // 書き込み先を RENDER_TARGET に遷移
         dest->Barrier(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET, frameIndex);
 
-        // RTVのみをセット（ポストエフェクトではDSV不要）
-        D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = dest->GetRtvHandle(frameIndex);
-        commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
+        // レンダーターゲットのクリアと設定
+        dest->ClearRenderTarget(commandList, frameIndex);
 
-        // ポストエフェクトを実行
         PostEffectContext context{};
         context.commandList = commandList;
         context.source = currentSrc;
@@ -90,26 +133,26 @@ Detail::OffscreenResource* Detail::PostEffectSystem::Execute(ID3D12GraphicsComma
         context.originalScene = inputResource;
         context.renderTargetPool = renderTargetPool_;
         context.frameIndex = frameIndex;
-        effect->Execute(context);
+        context.psoEditor = Engine::GetInstance()->GetRenderContext()->GetPSOEditor();
+        context.entity = item.entity;
 
-        // 書き込み先を PIXEL_SHADER_RESOURCE に戻す（次のパスの入力 / SwapChainコピー用）
+        item.effect->Execute(context);
+
         dest->Barrier(commandList, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, frameIndex);
 
-        // 使い終わった入力元が「自分で借りた中間RT」なら即座にプールへ返却
         if (isSrcOwnedBySelf)
         {
             renderTargetPool_->Return(currentSrc);
         }
 
-        // ピンポン切り替え：今回の出力を次の入力へ
         currentSrc = dest;
         isSrcOwnedBySelf = true;
     }
 
-    // 最終結果が自分が借りたRTなら、EndFrameまで保持してSwapChain描画後に返却する
+    // 4. 最終的な出力リソースを保持しておく
     if (isSrcOwnedBySelf)
     {
-        ownedOutputResource_ = currentSrc;
+        ownedOutputResources_.push_back(currentSrc);
     }
 
     return currentSrc;
@@ -118,24 +161,12 @@ Detail::OffscreenResource* Detail::PostEffectSystem::Execute(ID3D12GraphicsComma
 /// @brief フレーム終了時に、自身が借りている最終出力リソースをプールへ返却する
 void Detail::PostEffectSystem::Return()
 {
-    // 自分が借りた最終出力リソースをプールへ返却
-    if (ownedOutputResource_)
+    // 借りている最終出力リソースをすべてプールへ返却
+    for (auto* res : ownedOutputResources_)
     {
-        renderTargetPool_->Return(ownedOutputResource_);
-        ownedOutputResource_ = nullptr;
+        renderTargetPool_->Return(res);
     }
-}
 
-/// @brief 優先度順にソートする
-void Detail::PostEffectSystem::SortEffects()
-{
-    // 優先度順にソート（数値が小さいほど先に描画）
-    std::stable_sort(effects_.begin(), effects_.end(),
-        [](const std::unique_ptr<IPostEffect>& a, const std::unique_ptr<IPostEffect>& b)
-        {
-            return a->GetPriority() < b->GetPriority();
-        });
-
-    // ソートが完了したので、フラグをリセット
-    needsSort_ = false;
+    // 返却後はクリア
+    ownedOutputResources_.clear();
 }

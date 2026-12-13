@@ -2,6 +2,7 @@
 #include "RenderTargetPool/RenderTargetPool.hpp"
 #include "SwapChainCopyPSO/SwapChainCopyPSO.hpp"
 #include "RenderPassSystem/RenderPassSystem.hpp"
+#include "PostEffectSystem/PostEffectSystem.hpp"
 #include "Resource/DepthResource/DepthResource.hpp"
 
 namespace Detail
@@ -79,6 +80,15 @@ namespace Detail
 		/// @param height 
 		void Resize(ID3D12Device* device, ID3D12GraphicsCommandList* commandList, int width, int height);
 
+        /// @brief ポストエフェクトエンティティを作成する
+        /// @param name 
+        /// @return 
+        Entity CreatePostEffectEntity(const std::string& name) { return postEffectSystem_->CreateEffectEntity(name); }
+
+        /// @brief ポストエフェクトシステムを取得する
+        /// @return 
+        PostEffectSystem* GetPostEffectSystem() const { return postEffectSystem_.get(); }
+
 
 	private:
 
@@ -119,6 +129,9 @@ namespace Detail
 
 		/// @brief レンダーパスシステム
 		std::unique_ptr<RenderPassSystem> renderPassSystem_;
+
+        /// @brief ポストエフェクトシステム
+        std::unique_ptr<PostEffectSystem> postEffectSystem_;
 
 
 	private:

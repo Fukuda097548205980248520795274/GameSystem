@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <algorithm>
 #include <type_traits>
+#include <unordered_map>
+#include <typeindex>
 
 #include "IPostEffect/IPostEffect.hpp"
 
@@ -29,24 +31,21 @@ namespace Detail
         /// @brief デストラクタ
         ~PostEffectSystem() = default;
 
-        /// @brief ポストエフェクトを追加する
-        /// @tparam T 
+        /// @brief 特定の型のエフェクトを登録する
+        /// @tparam ParamType 
+        /// @tparam EffectType 
         /// @tparam ...Args 
         /// @param ...args 
         /// @return 
-        template<typename T, typename... Args>
-        T* AddEffect(Args&&... args)
+        template<typename ParamType, typename EffectType, typename... Args>
+        EffectType* RegisterEffect(Args&&... args)
         {
-            // T が IPostEffect を継承していることをコンパイル時にチェック
-            static_assert(std::is_base_of_v<IPostEffect, T>, "T must derive from IPostEffect");
+            static_assert(std::is_base_of_v<IPostEffect, EffectType>, "EffectType must derive from IPostEffect");
 
-            // ユニークポインタでエフェクトを作成
-            auto effect = std::make_unique<T>(std::forward<Args>(args)...);
-            T* rawPtr = effect.get();
+            auto effect = std::make_unique<EffectType>(std::forward<Args>(args)...);
+            EffectType* rawPtr = effect.get();
 
-            // 作成したエフェクトをリストに追加し、ソートが必要であることをマークする
-            effects_.push_back(std::move(effect));
-            needsSort_ = true;
+            effects_[std::type_index(typeid(ParamType))] = std::move(effect);
             return rawPtr;
         }
 
@@ -59,24 +58,20 @@ namespace Detail
         /// @param name 
         void RemoveEffect(const std::string& name);
 
+        /// @brief 名前を指定してエフェクトのエンティティを作成する
+        /// @param name 
+        /// @return 
+        Entity CreateEffectEntity(const std::string& name);
+
         /// @brief 有効な全ポストエフェクトをピンポンレンダリングで実行する
         /// @param commandList 
         /// @param inputResource 
         /// @param frameIndex 
         /// @return 
-        OffscreenResource* Execute(ID3D12GraphicsCommandList* commandList, OffscreenResource* inputResource, uint32_t frameIndex);
+        OffscreenResource* Execute(ID3D12GraphicsCommandList* commandList, OffscreenResource* inputResource, uint32_t frameIndex, int passPriority);
 
         /// @brief フレーム終了時に、自身が借りている最終出力リソースをプールへ返却する
         void Return();
-
-        /// @brief 優先度変更時に再ソートを要求する
-        void MarkDirty() { needsSort_ = true; }
-
-
-    private:
-
-        /// @brief 優先度順にソートする
-        void SortEffects();
 
 
     private:
@@ -85,12 +80,9 @@ namespace Detail
         RenderTargetPool* renderTargetPool_ = nullptr;
 
         /// @brief 登録されたポストエフェクト一覧
-        std::vector<std::unique_ptr<IPostEffect>> effects_;
+        std::unordered_map<std::type_index, std::unique_ptr<IPostEffect>> effects_;
 
         /// @brief このシステム自身がプールから借りて保持している最終出力リソース
-        OffscreenResource* ownedOutputResource_ = nullptr;
-
-        /// @brief ソートが必要かどうかのフラグ
-        bool needsSort_ = false;
+        std::vector<OffscreenResource*> ownedOutputResources_;
     };
 }

@@ -27,6 +27,8 @@ void Game::Initialize()
     auto assetsWindow = engine_->GetAssetsWindow();
     assetsWindow->SetBehaviorTreeEditor(behaviorTreeEditor_.get());
     assetsWindow->SetComboTreeEditor(comboTreeEditor_.get());
+
+    Entity grayscale = engine_->CreatePostEffectEntity("Grayscale");
 }
 
 /// @brief 更新処理

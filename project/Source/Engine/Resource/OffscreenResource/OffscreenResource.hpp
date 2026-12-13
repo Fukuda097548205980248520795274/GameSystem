@@ -52,6 +52,11 @@ namespace Detail
 		/// @param frameIndex
 		void ClearRenderTarget(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, uint32_t frameIndex);
 
+        /// @brief レンダーターゲットの設定
+        /// @param commandList 
+        /// @param frameIndex 
+        void ClearRenderTarget(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex);
+
 		/// @brief レンダーターゲットの設定
 		/// @param commandList 
 		/// @param dsvHandle 

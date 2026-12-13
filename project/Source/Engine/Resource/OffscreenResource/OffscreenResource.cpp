@@ -238,6 +238,22 @@ void Detail::OffscreenResource::ClearRenderTarget(ID3D12GraphicsCommandList* com
 
 /// @brief レンダーターゲットの設定
 /// @param commandList 
+/// @param frameIndex 
+void Detail::OffscreenResource::ClearRenderTarget(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex)
+{
+    // nullptrチェック
+    assert(commandList);
+
+    // 設定
+    commandList->OMSetRenderTargets(1, &rtvHandle_[frameIndex], false, nullptr);
+
+    // クリア
+    float clearColor[] = { 0.0f, 0.0f , 0.0f, 0.0f };
+    commandList->ClearRenderTargetView(rtvHandle_[frameIndex], clearColor, 0, nullptr);
+}
+
+/// @brief レンダーターゲットの設定
+/// @param commandList 
 /// @param dsvHandle 
 /// @param frameIndex
 void Detail::OffscreenResource::SetRenderTarget(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, uint32_t frameIndex)

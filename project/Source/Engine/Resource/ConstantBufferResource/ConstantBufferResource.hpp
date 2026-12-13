@@ -22,6 +22,11 @@ namespace Detail
         /// @param frameIndex 
         T* GetData(uint32_t frameIndex){return static_cast<T*>(regions_[frameIndex].cpuAddress);}
 
+        /// @brief データを書き込む
+        /// @param frameIndex 
+        /// @param data 
+        void SetData(uint32_t frameIndex, const T& data);
+
         /// @brief 型情報を取得する
         /// @return 
         std::type_index GetTypeIndex() const override{return std::type_index(typeid(ConstantBufferResource<T>));}
@@ -61,6 +66,19 @@ void Detail::ConstantBufferResource<T>::Initialize(BufferAllocator* allocator, u
     for (uint32_t i = 0; i < maxBufferCount_; ++i)
     {
         regions_[i] = allocator_->Allocate(size, 256);
+    }
+}
+
+/// @brief データを書き込む
+/// @param frameIndex 
+/// @param data 
+template<typename T>
+void Detail::ConstantBufferResource<T>::SetData(uint32_t frameIndex, const T& data)
+{
+    T* ptr = GetData(frameIndex);
+    if (ptr)
+    {
+        *ptr = data;
     }
 }
 

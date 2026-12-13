@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "ECS/EntityECS/EntityECS.hpp"
+
 namespace Detail
 {
     // オフスクリーンリソース
@@ -10,6 +12,11 @@ namespace Detail
 
     // レンダーターゲットプール
     class RenderTargetPool;
+
+    // PSOエディタ
+    class PSOEditor;
+
+    class RegistryECS;
 
     /// @brief ポストエフェクト実行時のコンテキスト
     struct PostEffectContext
@@ -29,8 +36,14 @@ namespace Detail
         // 追加の一時RTが必要な場合に使用
         RenderTargetPool* renderTargetPool = nullptr;
 
+        // PSOエディタ
+        PSOEditor* psoEditor = nullptr;
+
         // 現在のフレームインデックス
         uint32_t frameIndex = 0;
+
+        // エンティティ
+        Entity entity = kNullEntity;
     };
 
     /// @brief ポストエフェクト基底インターフェース
@@ -40,6 +53,10 @@ namespace Detail
 
         /// @brief 仮想デストラクタ
         virtual ~IPostEffect() = default;
+
+        /// @brief エンティティを作成する
+        /// @return 
+        virtual Entity CreateEntity() = 0;
 
         /// @brief  エフェクトの描画処理
         /// @param context 

@@ -20,6 +20,7 @@
 #include "Store/SkinningInstanceStore/SkinningInstance/SkinningInstance.hpp"
 #include "Store/SkinClusterStore/SkinCluster/SkinCluster.hpp"
 #include "Collision/CollisionShape/CollisionShape.hpp"
+#include "RenderContext/MultiPass/PostEffectSystem/PostEffectData/PostEffectData.hpp"
 
 /// @brief スクリプトコンポーネント
 struct ScriptComponent
@@ -504,6 +505,9 @@ struct TransformConstantBufferComponent : public ConstantBufferComponent { Trans
 /// @brief マテリアル用定数バッファコンポーネント
 struct MaterialConstantBufferComponent : public ConstantBufferComponent { MaterialConstantBufferComponent(uint32_t handle) : ConstantBufferComponent(handle) {} };
 
+/// @brief ポストエフェクト用定数バッファコンポーネント
+struct PostEffectConstantBufferComponent : public ConstantBufferComponent { PostEffectConstantBufferComponent(uint32_t handle) : ConstantBufferComponent(handle) {} };
+
 
 // @brief 構造化バッファコンポーネント
 struct StructuredBufferComponent
@@ -517,6 +521,27 @@ struct StructuredBufferComponent
 // @brief インスタンスデータ用構造化バッファコンポーネント
 struct InstanceDataStructuredBufferComponent : public StructuredBufferComponent { InstanceDataStructuredBufferComponent(uint32_t handle) : StructuredBufferComponent(handle) {} };
 
+
+// @brief ポストエフェクトのパラメータをまとめる
+using PostEffectParams = std::variant<GrayscaleData>;
+
+// @brief ポストエフェクトコンポーネント
+struct PostEffectComponent
+{
+    PostEffectComponent() : isEnabled(true), priority(0), passPriority(0) {}
+
+    // @brief ポストエフェクトの有効/無効フラグ
+    bool isEnabled;
+
+    // @brief 描画順序（数値が小さいほど先に描画）
+    int priority;
+
+    // @brief パスの優先度（数値が小さいほど先に描画）
+    int passPriority;
+
+    // @brief ポストエフェクトのパラメータ
+    PostEffectParams params;
+};
 
 /// @brief スカイボックスコンポーネント
 struct SkyboxComponent

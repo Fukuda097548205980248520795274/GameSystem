@@ -56,6 +56,10 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
         {
             if (resourceStore_)resourceStore_->Release(comp.handle);
         });
+    registry->SetOnRemoveComponentCallback<PostEffectConstantBufferComponent>([this](Entity entity, const PostEffectConstantBufferComponent& comp)
+        {
+            if (resourceStore_)resourceStore_->Release(comp.handle);
+        });
     registry->SetOnRemoveComponentCallback<ShadowCasterComponent>([this](Entity entity, const ShadowCasterComponent& comp)
         {
             if (resourceStore_)resourceStore_->Release(comp.shadowMapTextureHandle);

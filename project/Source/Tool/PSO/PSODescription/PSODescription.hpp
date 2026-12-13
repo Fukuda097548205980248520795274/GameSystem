@@ -60,6 +60,10 @@ namespace Detail
 		LightCullingTitle,
 		Texture,
         InstaceData,
+
+        // ポストエフェクト用のレンダリングバインディング
+        PostEffectSource,
+        OriginalScene,
 	};
 
 	// 詳細なブレンド設定データ
