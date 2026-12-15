@@ -1,6 +1,8 @@
 #include "ComboTreeEditorHistory.hpp"
 #include "../ComboTreeEditor.hpp"
 
+#include "Engine.hpp"
+
 /// @brief 現在の状態を履歴に保存する
 /// @param nodes 
 /// @param links 

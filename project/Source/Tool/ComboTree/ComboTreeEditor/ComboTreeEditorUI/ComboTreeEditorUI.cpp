@@ -1,5 +1,5 @@
 #include "../ComboTreeEditor.hpp"
-
+#include "Engine.hpp"
 
 namespace
 {
@@ -265,7 +265,7 @@ void ComboTreeEditor::DrawNodeEditor()
         // 無効な座標の場合は、以前の座標を復元する
         if (node.pos.x == -99999.0f && node.pos.y == -99999.0f)
         {
-            node.pos = gridPos;
+            node.pos = Vector2(gridPos.x, gridPos.y);
             continue;
         }
 
@@ -279,7 +279,9 @@ void ComboTreeEditor::DrawNodeEditor()
                     HandleChange();
                     isDraggingNode_ = true;
                 }
-                node.pos = gridPos;
+
+                // 座標を更新
+                node.pos = Vector2(gridPos.x, gridPos.y);
             }
         }
     }
@@ -377,7 +379,7 @@ void ComboTreeEditor::DrawNodeEditor()
         // 無効な座標の場合は、ImNodes側の座標を反映する
         if (node.pos.x == -99999.0f && node.pos.y == -99999.0f)
         {
-            node.pos = gridPos;
+            node.pos = Vector2(gridPos.x, gridPos.y);
             continue;
         }
 
@@ -391,7 +393,9 @@ void ComboTreeEditor::DrawNodeEditor()
                     HandleChange();
                     isDraggingNode_ = true;
                 }
-                node.pos = gridPos;
+
+                // 座標を更新
+                node.pos = Vector2(gridPos.x, gridPos.y);
             }
         }
     }

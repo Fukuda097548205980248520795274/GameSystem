@@ -35,7 +35,7 @@ void ComboTreeEditor::AddNode()
 
     // ノードの座標をImNodesに反映（内部プールにも登録される）
     ImNodes::SetNodeScreenSpacePos(node.id, centerPos);
-    node.pos = ImVec2(-99999.0f, -99999.0f);
+    node.pos = Vector2(-99999.0f, -99999.0f);
 
     // ノードリストに追加
     nodes_.push_back(node);
@@ -116,7 +116,7 @@ void ComboTreeEditor::LoadFromFile(const std::string& fileName)
     for (const auto& node : nodes_)
     {
         // 保存されていた座標をImNodesに復元（内部プールにも登録される）
-        ImNodes::SetNodeGridSpacePos(node.id, node.pos);
+        ImNodes::SetNodeGridSpacePos(node.id, ImVec2(node.pos.x, node.pos.y));
 
         maxId = std::max(maxId, node.id);
         maxId = std::max(maxId, node.inputPinId);

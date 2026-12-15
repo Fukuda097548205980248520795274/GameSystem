@@ -2,6 +2,8 @@
 #include "../ComboTreeEditor.hpp"
 #include <unordered_set>
 
+#include "Engine.hpp"
+
 /// @brief コピーしたノードとリンクの情報をクリップボードに保存する
 /// @param sourceNodes 
 /// @param sourceLinks 
@@ -27,7 +29,8 @@ void ComboTreeEditorClipboard::HandleCopy(const std::vector<ComboEditorNode>& so
         if (selectedSet.count(node.id))
         {
             ComboEditorNode copyNode = node;
-            copyNode.pos = ImNodes::GetNodeGridSpacePos(node.id);
+            ImVec2 gridPos = ImNodes::GetNodeGridSpacePos(node.id);
+            copyNode.pos = Vector2(gridPos.x, gridPos.y);
             clipboardNodes_.push_back(std::move(copyNode));
 
             // 入力ピンと全分岐の出力ピンIDを記録
@@ -96,19 +99,19 @@ void ComboTreeEditorClipboard::HandlePaste(ComboTreeEditor& editor)
             ImNodes::SetNodeScreenSpacePos(node.id, centerPos);
             ImVec2 newGridPos = ImNodes::GetNodeGridSpacePos(node.id);
             gridOffset = ImVec2(newGridPos.x - node.pos.x, newGridPos.y - node.pos.y);
-            node.pos = newGridPos;
+            node.pos = Vector2(newGridPos.x, newGridPos.y);
             isFirst = false;
         }
         else
         {
             node.pos.x += gridOffset.x;
             node.pos.y += gridOffset.y;
-            ImNodes::SetNodeGridSpacePos(node.id, node.pos);
+            ImNodes::SetNodeGridSpacePos(node.id, ImVec2(node.pos.x, node.pos.y));
         }
 
         editor.GetNodes().push_back(node);
 
-        ImNodes::SetNodeGridSpacePos(node.id, node.pos);
+        ImNodes::SetNodeGridSpacePos(node.id, ImVec2(node.pos.x, node.pos.y));
         ImNodes::SelectNode(node.id);
     }
 

@@ -1,5 +1,9 @@
 #pragma once
-#include "Engine.hpp"
+#include <string>
+#include <vector>
+#include "Vector/Vector2/Vector2.hpp"
+#include "ComboNode/ComboNode.h"
+#include "ComboTree/ComboTree.hpp"
 
 // 1つの分岐（アウトプットピン）情報を保持する構造体
 struct ComboEditorBranch
@@ -32,7 +36,7 @@ struct ComboEditorNode
     std::vector<ComboEditorBranch> branches;
 
     // エディタ上の座標
-    ImVec2 pos = ImVec2(0.0f, 0.0f);
+    Vector2 pos = Vector2(0.0f, 0.0f);
 
     // スクリプト側のアクション名（空の場合はルート/条件分岐専用の経由ノード扱い）
     std::string actionName = "";
