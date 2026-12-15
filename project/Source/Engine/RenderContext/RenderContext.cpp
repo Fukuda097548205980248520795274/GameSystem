@@ -10,7 +10,8 @@
 /// @param winApp 
 /// @param dxDebug 
 /// @param registry 
-void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry)
+/// @param config 
+void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, const EngineConfig& config)
 {
 	// nullptrチェック
 	assert(winApp);
@@ -92,7 +93,7 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
     sceneEditor_ = std::make_unique<SceneEditor>();
 
 	// ECSEditorを作成
-	ecsEditor_ = std::make_unique<ECSEditor>();
+    ecsEditor_ = std::make_unique<ECSEditor>(config);
 
 	// PSOEditorを作成
     psoEditor_ = std::make_unique<PSOEditor>(core_->GetDevice(), shaderCompiler_.get());

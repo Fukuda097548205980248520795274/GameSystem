@@ -4,29 +4,24 @@
 /// @param screenWidth スクリーン横幅
 /// @param screenHeight スクリーン縦幅
 /// @param title タイトル
-Game::Game(int32_t screenWidth, int32_t screenHeight, const std::string& title)
+Game::Game()
 {
-    // ビヘイビアツリーエディタの生成
-    behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
-
-    // ビヘイビアツリービューアの生成
-    behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
-
-    // コンボツリーエディタの生成
-    comboTreeEditor_ = std::make_unique<ComboTreeEditor>();
-
+    // エンジンの設定を作成
+    EngineConfig config;
+    config.screenWidth = 1280;
+    config.screenHeight = 720;
+    config.title = "A WAY";
+    config.enableBehaviorTree = true;
+    config.enableComboTree = true;
 
 	// エンジンを取得
-    engine_ = Engine::GetInstance(screenWidth, screenHeight, title);
+    engine_ = Engine::GetInstance(config);
 }
 
 /// @brief 初期化
 void Game::Initialize()
 {
-    // アセットウィンドウにエディタを設定
-    auto assetsWindow = engine_->GetAssetsWindow();
-    assetsWindow->SetBehaviorTreeEditor(behaviorTreeEditor_.get());
-    assetsWindow->SetComboTreeEditor(comboTreeEditor_.get());
+
 }
 
 /// @brief 更新処理
@@ -52,15 +47,6 @@ void Game::Update()
             }
         }
     }
-
-    // ビヘイビアツリーエディタのUIを描画
-    behaviorTreeEditor_->DrawUI();
-
-    // ビヘイビアツリービューアのUIを描画
-    behaviorTreeViewer_->DrawUI();
-
-    // コンボツリーエディタのUIを描画
-    comboTreeEditor_->DrawUI();
 }
 
 /// @brief 実行

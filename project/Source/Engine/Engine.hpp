@@ -26,6 +26,25 @@ enum class PlayState
 	Paused
 };
 
+// エンジンの設定
+struct EngineConfig
+{
+    // スクリーン横幅
+    int32_t screenWidth = 1280;
+
+    // スクリーン縦幅
+    int32_t screenHeight = 720;
+
+    // ウィンドウタイトル
+    std::string title = "Game";
+
+    // ビヘイビアツリーエディタの有効化フラグ
+    bool enableBehaviorTree = false;
+
+    // コンボツリーエディタの有効化フラグ
+    bool enableComboTree = false;
+};
+
 /// @brief エンジン
 class Engine
 {
@@ -53,7 +72,7 @@ public:
 	/// @param screenHeight 
 	/// @param title 
 	/// @return 
-	static Engine* GetInstance(uint32_t screenWidth, uint32_t screenHeight, const std::string& title);
+	static Engine* GetInstance(const EngineConfig& config);
 
 	/// @brief インスタンスを取得する
 	/// @return 
@@ -311,7 +330,7 @@ private:
 	/// @param screenWidth 
 	/// @param screenHeight 
 	/// @param title 
-	void Initialize(int32_t screenWidth, int32_t screenHeight, const std::string& title);
+	void Initialize(const EngineConfig& config);
 
     /// @brief ワールドタイムを更新する
     void UpdateWorldTime();

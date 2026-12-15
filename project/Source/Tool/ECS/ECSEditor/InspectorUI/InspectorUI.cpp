@@ -931,7 +931,6 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             if (ImGui::Selectable(fileName.c_str(), isSelected))
                             {
                                 bt->treeFileName = fileName;
-                                bt->behaviorTree = btEditor->CreateTree(fileName, entity);
                             }
                             if (isSelected)
                             {

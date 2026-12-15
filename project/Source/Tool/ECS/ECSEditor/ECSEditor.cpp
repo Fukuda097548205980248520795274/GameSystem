@@ -2,7 +2,7 @@
 #include "Engine.hpp"
 
 /// @brief 初期化
-void Detail::ECSEditor::Initialize()
+void Detail::ECSEditor::Initialize(const EngineConfig& config)
 {
 	// エンジンのインスタンスを取得
 	auto engine = Engine::GetInstance();
@@ -17,6 +17,22 @@ void Detail::ECSEditor::Initialize()
 
 	// アセットウィンドウの生成
 	assetsWindow_ = std::make_unique<AssetsWindow>();
+
+
+    // ビヘイビアツリーエディタとビューアを生成
+    if (config.enableBehaviorTree)
+    {
+        behaviorTreeEditor_ = std::make_unique<BehaviorTreeEditor>();
+        behaviorTreeViewer_ = std::make_unique<BehaviorTreeViewer>();
+        assetsWindow_->SetBehaviorTreeEditor(behaviorTreeEditor_.get());
+    }
+
+    // コンボツリーエディタを生成
+    if (config.enableComboTree)
+    {
+        comboTreeEditor_ = std::make_unique<ComboTreeEditor>();
+        assetsWindow_->SetComboTreeEditor(comboTreeEditor_.get());
+    }
 }
 
 /// @brief 更新
@@ -39,6 +55,11 @@ void Detail::ECSEditor::Update(SceneManager* sceneManager)
 	DrawHierarchy();
 	DrawInspector();
 	DrawAssetsWindow();
+
+    // エディタの描画
+    if (behaviorTreeEditor_) behaviorTreeEditor_->DrawUI();
+    if (behaviorTreeViewer_) behaviorTreeViewer_->DrawUI();
+    if (comboTreeEditor_)    comboTreeEditor_->DrawUI();
 
 #endif
 }

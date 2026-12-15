@@ -33,6 +33,9 @@
 
 #include <memory>
 
+// エンジンの設定
+struct EngineConfig;
+
 namespace Detail
 {
 	/// @brief ウィンドウアプリケーション
@@ -57,7 +60,7 @@ namespace Detail
 
 		/// @brief 初期化
 		/// @param winApp 
-		void Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry);
+		void Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, const EngineConfig& config);
 
 		/// @brief 最大バッファ数を取得する
 		/// @return 

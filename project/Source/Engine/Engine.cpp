@@ -69,12 +69,12 @@ Engine::~Engine()
 /// @param screenHeight 
 /// @param title 
 /// @return 
-Engine* Engine::GetInstance(uint32_t screenWidth, uint32_t screenHeight, const std::string& title)
+Engine* Engine::GetInstance(const EngineConfig& config)
 {
 	if (!sInstance_)
 	{
 		sInstance_ = std::make_unique<Engine>(PassKey());
-		sInstance_->Initialize(screenWidth, screenHeight, title);
+		sInstance_->Initialize(config);
 	}
 
 	return sInstance_.get();
@@ -190,7 +190,7 @@ void Engine::ResetDeltaTime()
 /// @param screenWidth 
 /// @param screenHeight 
 /// @param title
-void Engine::Initialize(int32_t screenWidth, int32_t screenHeight, const std::string& title)
+void Engine::Initialize(const EngineConfig& config)
 {
 	// エンジンの状態を初期化
 #ifdef DEVELOPMENT
@@ -208,7 +208,7 @@ void Engine::Initialize(int32_t screenWidth, int32_t screenHeight, const std::st
 
 	// ウィンドウアプリケーションを作成
 	winApp_ = std::make_unique<Detail::WinApp>();
-	winApp_->Initialize(screenWidth, screenHeight, title);
+	winApp_->Initialize(config.screenWidth, config.screenHeight, config.title);
 
 	// ドロップされたファイルを処理するコールバック関数を設定
 	winApp_->SetDropCallback([this](const std::string& filePath) 
@@ -247,7 +247,7 @@ void Engine::Initialize(int32_t screenWidth, int32_t screenHeight, const std::st
 
 	// レンダーコンテキストを作成
 	renderContext_ = std::make_unique<Detail::RenderContext>();
-	renderContext_->Initialize(winApp_.get(), dxDebug, registry_.get());
+	renderContext_->Initialize(winApp_.get(), dxDebug, registry_.get(), config);
 
     // デルタタイムを初期化
     ResetDeltaTime();

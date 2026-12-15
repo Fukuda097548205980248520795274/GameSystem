@@ -4,6 +4,13 @@
 #include "AssetsWindow/AssetsWindow.hpp"
 #include "RenderContext/ImGuiRender/ImGuiRender.hpp"
 
+#include "BehaviorTree/BehaviorTreeEditor/BehaviorTreeEditor.hpp"
+#include "BehaviorTree/BehaviorTreeViewer/BehaviorTreeViewer.hpp"
+#include "ComboTree/ComboTreeEditor/ComboTreeEditor.hpp"
+
+// エンジンの設定
+struct EngineConfig;
+
 namespace Detail
 {
     // @brief シーンマネージャー
@@ -15,7 +22,7 @@ namespace Detail
 	public:
 
 		/// @brief コンストラクタ
-		ECSEditor() { Initialize(); }
+		ECSEditor(const EngineConfig& config) { Initialize(config); }
 
 		/// @brief デストラクタ
 		~ECSEditor() = default;
@@ -44,7 +51,7 @@ namespace Detail
 	private:
 
 		/// @brief 初期化
-		void Initialize();
+		void Initialize(const EngineConfig& config);
 
 		/// @brief ヒエラルキーの描画 
 		/// @param registry 
@@ -145,5 +152,18 @@ namespace Detail
 
         // @brief バックアップ用のカメラエンティティ
         Entity backupCameraEntity_ = kNullEntity;
+
+
+
+    private:
+
+        /// @brief ビヘイビアツリーエディタ
+        std::unique_ptr<BehaviorTreeEditor> behaviorTreeEditor_;
+
+        /// @brief ビヘイビアツリービューア
+        std::unique_ptr<BehaviorTreeViewer> behaviorTreeViewer_;
+
+        /// @brief コンボツリーエディタ
+        std::unique_ptr<ComboTreeEditor> comboTreeEditor_;
 	};
 }
