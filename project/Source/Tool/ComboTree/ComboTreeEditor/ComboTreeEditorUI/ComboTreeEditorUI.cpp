@@ -127,32 +127,27 @@ namespace
 }
 
 
-/// @brief プロジェクトパネルを描画する
-void ComboTreeEditor::DrawProjectPanel()
+/// @brief アセットタブを描画する
+void ComboTreeEditor::DrawAssetTab()
 {
-    ImGui::Begin("コンボツリープロジェクトアセット");
-
-
     // 新規作成ボタン
-    if (ImGui::Button("新規作成", ImVec2(0, 30)))
+    if (ImGui::Button("新規コンボツリー作成"))
     {
-        // ポップアップを開くフラグを立てる
-        ImGui::OpenPopup("Create New File Popup");
+        ImGui::OpenPopup("CT_CreateNewFilePopup");
     }
 
-    if (ImGui::BeginPopupModal("Create New File Popup", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ImGui::BeginPopupModal("CT_CreateNewFilePopup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         static char sNewFileName[128] = "";
 
-        ImGui::Text("Enter new combo tree name:");
+        ImGui::Text("新しいコンボツリー名を入力してください:");
         ImGui::InputText("##NewFileName", sNewFileName, sizeof(sNewFileName));
 
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
 
-        // 作成ボタン
-        if (ImGui::Button("Create", ImVec2(120, 0)))
+        if (ImGui::Button("作成", ImVec2(120, 0)))
         {
             if (strlen(sNewFileName) > 0)
             {
@@ -161,83 +156,52 @@ void ComboTreeEditor::DrawProjectPanel()
                 links_.clear();
                 SaveToFile();
 
-                // バッファをクリアしてポップアップを閉じる
                 sNewFileName[0] = '\0';
                 ImGui::CloseCurrentPopup();
             }
         }
-
         ImGui::SameLine();
-
-        // キャンセルボタン
-        if (ImGui::Button("Cancel", ImVec2(120, 0)))
+        if (ImGui::Button("キャンセル", ImVec2(120, 0)))
         {
-            sNewFileName[0] = '\0'; // キャンセル時もクリアしておく
+            sNewFileName[0] = '\0';
             ImGui::CloseCurrentPopup();
         }
 
         ImGui::EndPopup();
     }
 
-
     ImGui::Separator();
-    ImGui::Text("File List:");
 
-    // プロジェクトマネージャーからファイル一覧を取得
+    // リスト表示
+    ImGui::BeginChild("ComboTreeList", ImVec2(0, 0), true);
+
     std::vector<std::string> fileList = projectManager_->GetFileList();
-
-    // タイルのサイズ設定
-    const float kThumbnailSize = 64.0f;
-    const float kPadding = 12.0f;
-    const float kCellSize = kThumbnailSize + kPadding;
-
-    // パネルの幅に応じて列数を計算
-    float panelWidth = ImGui::GetContentRegionAvail().x;
-    int columnCount = static_cast<int>(panelWidth / kCellSize);
-    if (columnCount < 1) columnCount = 1; // 最低でも1列は確保
-
-    if (ImGui::BeginTable("AssetGrid", columnCount, ImGuiTableFlags_None))
+    for (size_t i = 0; i < fileList.size(); ++i)
     {
-        for (const auto& fileName : fileList)
+        const std::string& fileName = fileList[i];
+        ImGui::PushID(static_cast<int>(i));
+
+        bool isSelected = (currentFileName_ == fileName);
+        if (ImGui::Selectable(fileName.c_str(), isSelected))
         {
-            ImGui::TableNextColumn();
-            ImGui::PushID(fileName.c_str());
-
-            bool isSelected = (currentFileName_ == fileName);
-
-            // 選択されている場合のみ、ボタンの色をハイライトする
-            if (isSelected)
-            {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.17f, 0.35f, 0.52f, 1.0f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.2f, 0.4f, 0.6f, 1.0f));
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.17f, 0.35f, 0.52f, 1.0f));
-            }
-
-            // 正方形のボタン領域（ホバー・クリックに反応するのはこの四角形のみ）
-            if (ImGui::Button(fileName.c_str(), ImVec2(kThumbnailSize, kThumbnailSize)))
-            {
-                currentFileName_ = fileName;
-                LoadFromFile(currentFileName_);
-            }
-
-            if (isSelected)
-            {
-                ImGui::PopStyleColor(3);
-            }
-
-            // ボタンの下に表示する名前
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
-            ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + kThumbnailSize);
-            ImGui::TextUnformatted(fileName.c_str());
-            ImGui::PopTextWrapPos();
-
-            ImGui::PopID();
+            currentFileName_ = fileName;
+            LoadFromFile(currentFileName_);
         }
-        ImGui::EndTable();
+
+        // ドラッグ＆ドロップ（既存 AssetsWindow の機能を維持）
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+        {
+            ImGui::SetDragDropPayload("COMBO_TREE_FILE", fileName.c_str(), fileName.size() + 1);
+            ImGui::Text("コンボツリー: %s", fileName.c_str());
+            ImGui::EndDragDropSource();
+        }
+
+        ImGui::PopID();
     }
 
-    ImGui::End();
+    ImGui::EndChild();
 }
+
 
 /// @brief ノードエディタを描画する
 void ComboTreeEditor::DrawNodeEditor()

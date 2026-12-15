@@ -348,9 +348,6 @@ void BehaviorTreeEditor::DrawUI()
 {
 #ifdef DEVELOPMENT
 
-    // プロジェクトウィンドウを描画する
-    DrawProjectWindow();
-
     // ノードテーブルを描画する
     DrawNodeTable();
 

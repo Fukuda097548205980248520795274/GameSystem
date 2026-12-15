@@ -15,6 +15,9 @@ public:
     /// @param type 
     void AddNode();
 
+    /// @brief アセットタブを描画する
+    void DrawAssetTab();
+
     /// @brief エディタ上のノードとリンクからビヘイビアツリーを生成する
     /// @param fileName 
     /// @return 
@@ -62,9 +65,6 @@ public:
 
 
 private:
-
-    /// @brief プロジェクトパネルを描画する
-    void DrawProjectPanel();
 
     /// @brief ノードエディタを描画する
     void DrawNodeEditor();

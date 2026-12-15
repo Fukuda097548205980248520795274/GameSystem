@@ -668,65 +668,13 @@ std::string Detail::AssetsWindow::GenerateInitialScriptCode(const std::string& c
 /// @param btEditor 
 void Detail::AssetsWindow::DrawBehaviorTreeTab()
 {
-    // ビヘイビアツリーエディタが設定されていない場合は何も描画しない
     if (!behaviorTreeEditor_) return;
-
-    ImGui::BeginChild("BehaviorTreeList", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() - 5.0f), true);
-
-    std::vector<std::string> fileList = behaviorTreeEditor_->GetBehaviorTreeFileList();
-    for (size_t i = 0; i < fileList.size(); ++i)
-    {
-        const std::string& fileName = fileList[i];
-        bool isSelected = (selectedBehaviorTreeFile_ == fileName);
-
-        // 選択可能なリストアイテムとして表示
-        if (ImGui::Selectable((fileName + "##" + std::to_string(i)).c_str(), isSelected))
-        {
-            selectedBehaviorTreeFile_ = fileName;
-        }
-
-        // ドラッグ＆ドロップのソースとして設定
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
-        {
-            // 文字列（ヌル終端含む）をペイロードに設定
-            ImGui::SetDragDropPayload("BEHAVIOR_TREE_FILE", fileName.c_str(), fileName.size() + 1);
-            ImGui::Text("ビヘイビアツリー: %s", fileName.c_str());
-            ImGui::EndDragDropSource();
-        }
-    }
-
-    ImGui::EndChild();
+    behaviorTreeEditor_->DrawAssetTab();
 }
 
 /// @brief コンボツリータブの描画
 void Detail::AssetsWindow::DrawComboTreeTab()
 {
-    // コンボツリーエディタが設定されていない場合は何も描画しない
     if (!comboTreeEditor_) return;
-
-    ImGui::BeginChild("ComboTreeList", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() - 5.0f), true);
-
-    std::vector<std::string> fileList = comboTreeEditor_->GetComboTreeFileList();
-    for (size_t i = 0; i < fileList.size(); ++i)
-    {
-        const std::string& fileName = fileList[i];
-        bool isSelected = (selectedComboTreeFile_ == fileName);
-
-        // 選択可能なリストアイテムとして表示
-        if (ImGui::Selectable((fileName + "##" + std::to_string(i)).c_str(), isSelected))
-        {
-            selectedComboTreeFile_ = fileName;
-        }
-
-        // ドラッグ＆ドロップのソースとして設定
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
-        {
-            // 文字列（ヌル終端含む）をペイロードに設定
-            ImGui::SetDragDropPayload("COMBO_TREE_FILE", fileName.c_str(), fileName.size() + 1);
-            ImGui::Text("コンボツリー: %s", fileName.c_str());
-            ImGui::EndDragDropSource();
-        }
-    }
-
-    ImGui::EndChild();
+    comboTreeEditor_->DrawAssetTab();
 }

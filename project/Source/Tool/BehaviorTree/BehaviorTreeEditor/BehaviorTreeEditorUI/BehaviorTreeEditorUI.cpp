@@ -426,357 +426,6 @@ void BehaviorTreeEditor::DrawPropertyWindow()
 #endif
 }
 
-/// @brief　プロジェクトウィンドウを描画する
-void BehaviorTreeEditor::DrawProjectWindow()
-{
-#ifdef DEVELOPMENT
-
-    ImGui::Begin("ツリープロジェクトアセット");
-
-    // 次に読み込むファイル名を保留するための変数
-    bool requestSavePopup = false;
-
-    // 新規ツリーボタン
-    if (ImGui::Button("新規ツリー"))
-    {
-        ImGui::OpenPopup("New Tree Popup");
-    }
-
-    // 新規ツリーポップアップ
-    if (ImGui::BeginPopup("New Tree Popup"))
-    {
-        // 新しいツリーのファイル名入力
-        static char sNewFileName[64] = "";
-        ImGui::InputText("ファイル名", sNewFileName, 64);
-
-        // 新しいツリーを作成する前に、未保存の変更があるかどうかを確認する
-        if (ImGui::Button("作成"))
-        {
-            if (isDirty_)
-            {
-                // 未保存の変更があれば保留
-                pendingFileName_ = sNewFileName;
-                isPendingNewTree_ = true;
-                ImGui::OpenPopup("SaveConfirmationPopup");
-                requestSavePopup = true;
-            }
-            else
-            {
-                // 変更がなければそのまま作成
-                currentFileName_ = sNewFileName;
-                ClearEditor();
-                SaveCurrentTree();
-                isDirty_ = false;
-            }
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-    ImGui::Separator();
-
-    // 保存されているツリーの一覧を表示
-    ImGui::Text("保存ツリー :");
-    auto files = projectManager_.GetFileList();
-    ImGui::Spacing();
-
-    // グリッドレイアウトの計算
-    float thumbnailSize = 64.0f;
-    float padding = 16.0f;
-    float cellSize = thumbnailSize + padding;
-    float panelWidth = ImGui::GetContentRegionAvail().x;
-
-    // ウィンドウ幅に収まる列数を計算（最低1列）
-    int columnCount = std::max(1, static_cast<int>(panelWidth / cellSize));
-
-    // ポップアップを開くための状態管理変数
-    static std::string sFileToCopy = "";
-    static std::string sFileToDelete = "";
-    static std::string sFileToRename = "";
-
-    // ImGuiのテーブルを使用してグリッドレイアウトを作成
-    if (ImGui::BeginTable("AssetGrid", columnCount))
-    {
-        for (const auto& file : files)
-        {
-            // 次の列に移動
-            ImGui::TableNextColumn();
-            ImGui::PushID(file.c_str());
-
-            // アイコンが選択されているかどうかのハイライト（背景色）
-            bool isSelected = (currentFileName_ == file);
-            if (isSelected)
-            {
-                ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, ImGui::GetColorU32(ImVec4(0.3f, 0.5f, 0.8f, 0.5f)));
-            }
-
-            // アイコンまたはボタンがクリックされたときの処理
-            if (ImGui::Button(file.c_str()))
-            {
-                if (isDirty_ && currentFileName_ != file)
-                {
-                    // 未保存の変更があれば保留してポップアップを開く
-                    pendingFileName_ = file;
-                    isPendingNewTree_ = false;
-                    requestSavePopup = true;
-                }
-                else
-                {
-                    LoadTree(file);
-                }
-            }
-
-            // アイコンまたはボタンを右クリックしたときのコンテキストメニュー
-            if (ImGui::BeginPopupContextItem("FileContextMenu"))
-            {
-                // 現在のファイルが選択されているかどうかを判定する変数
-                bool isCurrentFile = (currentFileName_ == file);
-
-                // Saveは現在のファイルが選択されているときのみ表示
-                if (ImGui::MenuItem("保存", "Ctrl+S", false, isCurrentFile))
-                {
-                    SaveCurrentTree();
-                }
-
-                // Loadは常に表示
-                if (ImGui::MenuItem("読み込み"))
-                {
-                    LoadTree(file);
-                }
-
-                ImGui::Separator();
-
-                // Renameは常に表示
-                if (ImGui::MenuItem("名前を変更"))
-                {
-                    sFileToRename = file;
-                }
-
-                // Copyは常に表示
-                if (ImGui::MenuItem("コピー"))
-                {
-                    sFileToCopy = file;
-                }
-
-                // Deleteは危険な操作なので、赤いテキストで表示して強調する
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
-                if (ImGui::MenuItem("削除"))
-                {
-                    sFileToDelete = file;
-                }
-
-                ImGui::PopStyleColor();
-
-                ImGui::EndPopup();
-            }
-
-            // ファイル名をアイコンの下に表示
-            ImGui::TextWrapped("%s", file.c_str());
-
-            ImGui::PopID();
-        }
-
-        ImGui::EndTable();
-    }
-
-
-    // 名前の変更用のポップアップ
-    if (!sFileToRename.empty())
-    {
-        ImGui::OpenPopup("RenamePopup");
-    }
-
-    if (ImGui::BeginPopup("RenamePopup"))
-    {
-        static char sNewFileName[64] = "";
-        ImGui::Text("'%s' の新しい名前:", sFileToRename.c_str());
-        ImGui::InputText("新規ファイル名", sNewFileName, 64);
-
-        if (ImGui::Button("変更実行"))
-        {
-            if (strlen(sNewFileName) > 0)
-            {
-                // BehaviorTreeProjectManager に RenameProjectFile メソッドがある場合の想定
-                projectManager_.RenameProjectFile(sFileToRename, sNewFileName);
-
-                // 名前を変更したファイルが現在開いているファイルだった場合、内部のファイル名も更新する
-                if (currentFileName_ == sFileToRename)
-                {
-                    currentFileName_ = sNewFileName;
-                }
-
-                sFileToRename = "";
-                memset(sNewFileName, 0, sizeof(sNewFileName)); // 入力バッファのクリア
-                ImGui::CloseCurrentPopup();
-            }
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("キャンセル"))
-        {
-            sFileToRename = "";
-            memset(sNewFileName, 0, sizeof(sNewFileName)); // 入力バッファのクリア
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-
-    // 未保存の変更がある場合、保存確認のポップアップを開く
-    if (requestSavePopup)
-    {
-        ImGui::OpenPopup("SaveConfirmationPopup");
-    }
-
-    // 保存確認のポップアップ
-    if (ImGui::BeginPopupModal("SaveConfirmationPopup", NULL, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        ImGui::Text("未保存の変更があります。\n現在のツリーを保存しますか？");
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-
-        // [セーブボタン] 現在の状態を保存してから、保留していた操作を実行する
-        if (ImGui::Button("保存", ImVec2(120, 0)))
-        {
-            // 保存
-            SaveCurrentTree();
-
-            if (isPendingNewTree_)
-            {
-                // 保留していたのが「新規作成」だった場合
-                currentFileName_ = pendingFileName_;
-                ClearEditor();
-                SaveCurrentTree();
-            }
-            else
-            {
-                // 保留していたのが「別のファイルの読み込み」だった場合
-                LoadTree(pendingFileName_);
-            }
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::SameLine();
-
-        // [キャンセルボタン] 保存せずに保留していた操作を実行する
-        if (ImGui::Button("キャンセル", ImVec2(100, 0)))
-        {
-            if (isPendingNewTree_)
-            {
-                // 保存せずに新規作成へ進む
-                currentFileName_ = pendingFileName_;
-                ClearEditor();
-                SaveCurrentTree();
-            }
-            else
-            {
-                // 保存せずにクリックしたファイルを読み込む
-                LoadTree(pendingFileName_);
-            }
-
-            // フラグ類をリセットしてポップアップを閉じる
-            pendingFileName_ = "";
-            isPendingNewTree_ = false;
-            isDirty_ = false;
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::SameLine();
-
-        // [戻るボタン] 何もせずに保留していた操作をキャンセルしてポップアップを閉じる
-        if (ImGui::Button("Back", ImVec2(100, 0)))
-        {
-            // 何もせず、保留データだけクリアしてポップアップを閉じる
-            pendingFileName_ = "";
-            isPendingNewTree_ = false;
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndPopup();
-    }
-
-
-    // コピー用のポップアップ
-    if (!sFileToCopy.empty())
-    {
-        ImGui::OpenPopup("CopyPopup");
-    }
-
-    // コピー用のポップアップの内容
-    if (ImGui::BeginPopup("CopyPopup"))
-    {
-        // コピー先のファイル名を入力するためのテキストボックス
-        static char sNewFileName[64] = "";
-        ImGui::Text("コピー '%s' から:", sFileToCopy.c_str());
-        ImGui::InputText("新規ファイル名", sNewFileName, 64);
-
-        // コピー実行ボタンとキャンセルボタン
-        if (ImGui::Button("コピー実行"))
-        {
-            if (strlen(sNewFileName) > 0)
-            {
-                projectManager_.CopyProjectFile(sFileToCopy, sNewFileName);
-                sFileToCopy = "";
-                memset(sNewFileName, 0, sizeof(sNewFileName));
-                ImGui::CloseCurrentPopup();
-            }
-        }
-        ImGui::SameLine();
-
-        // コピー操作は危険な操作ではないので、通常のボタンでキャンセルを表示
-        if (ImGui::Button("キャンセル"))
-        {
-            sFileToCopy = "";
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-    // 削除用のポップアップ
-    if (!sFileToDelete.empty())
-    {
-        ImGui::OpenPopup("DeletePopup");
-    }
-
-    // 削除用のポップアップの内容
-    if (ImGui::BeginPopupModal("DeletePopup", NULL, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        // 重要な操作なので、赤いテキストで警告を表示して強調する
-        ImGui::Text("'%s' を削除してもよろしいですか？", sFileToDelete.c_str());
-        ImGui::Separator();
-
-        // 削除実行ボタンは赤いテキストで表示して強調する
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
-        if (ImGui::Button("削除", ImVec2(120, 0)))
-        {
-            projectManager_.DeleteProjectFile(sFileToDelete);
-            if (currentFileName_ == sFileToDelete)
-            {
-                ClearEditor();
-                currentFileName_ = "";
-            }
-            sFileToDelete = "";
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::PopStyleColor();
-
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-
-        // 削除操作は危険な操作なので、赤いテキストで表示して強調する
-        if (ImGui::Button("キャンセル", ImVec2(120, 0)))
-        {
-            sFileToDelete = "";
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-    ImGui::End();
-
-#endif
-}
-
 /// @brief ノードエディタのキャンバスを描画する
 void BehaviorTreeEditor::DrawNodeEditorCanvas()
 {
@@ -1383,4 +1032,250 @@ void BehaviorTreeEditor::DrawScriptClassFilterCombo()
         }
         ImGui::EndCombo();
     }
+}
+
+/// @brief アセットタブを描画する
+void BehaviorTreeEditor::DrawAssetTab()
+{
+#ifdef DEVELOPMENT
+    bool requestSavePopup = false;
+
+    // 新規ツリーボタン
+    if (ImGui::Button("新規ツリー作成"))
+    {
+        ImGui::OpenPopup("BT_NewTreePopup");
+    }
+
+    // 新規ツリーポップアップ
+    if (ImGui::BeginPopup("BT_NewTreePopup"))
+    {
+        static char sNewFileName[64] = "";
+        ImGui::InputText("ファイル名", sNewFileName, sizeof(sNewFileName));
+
+        if (ImGui::Button("作成") && strlen(sNewFileName) > 0)
+        {
+            if (isDirty_)
+            {
+                pendingFileName_ = sNewFileName;
+                isPendingNewTree_ = true;
+                requestSavePopup = true;
+            } else
+            {
+                currentFileName_ = sNewFileName;
+                ClearEditor();
+                SaveCurrentTree();
+                isDirty_ = false;
+            }
+            sNewFileName[0] = '\0';
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    ImGui::Separator();
+
+    // ポップアップ用の状態管理
+    static std::string sFileToCopy = "";
+    static std::string sFileToDelete = "";
+    static std::string sFileToRename = "";
+
+    // リスト表示（AssetsWindow の他タブと統一）
+    ImGui::BeginChild("BehaviorTreeList", ImVec2(0, 0), true);
+
+    auto files = projectManager_.GetFileList();
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        const std::string& file = files[i];
+        ImGui::PushID(static_cast<int>(i));
+
+        bool isSelected = (currentFileName_ == file);
+        if (ImGui::Selectable(file.c_str(), isSelected))
+        {
+            if (isDirty_ && currentFileName_ != file)
+            {
+                pendingFileName_ = file;
+                isPendingNewTree_ = false;
+                requestSavePopup = true;
+            } else
+            {
+                LoadTree(file);
+            }
+        }
+
+        // ドラッグ＆ドロップ（既存 AssetsWindow の機能を維持）
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+        {
+            ImGui::SetDragDropPayload("BEHAVIOR_TREE_FILE", file.c_str(), file.size() + 1);
+            ImGui::Text("ビヘイビアツリー: %s", file.c_str());
+            ImGui::EndDragDropSource();
+        }
+
+        // 右クリックメニュー
+        if (ImGui::BeginPopupContextItem("BT_FileContextMenu"))
+        {
+            bool isCurrentFile = (currentFileName_ == file);
+
+            if (ImGui::MenuItem("保存", "Ctrl+S", false, isCurrentFile))
+            {
+                SaveCurrentTree();
+            }
+            if (ImGui::MenuItem("読み込み"))
+            {
+                if (isDirty_ && currentFileName_ != file)
+                {
+                    pendingFileName_ = file;
+                    isPendingNewTree_ = false;
+                    requestSavePopup = true;
+                } else
+                {
+                    LoadTree(file);
+                }
+            }
+
+            ImGui::Separator();
+
+            if (ImGui::MenuItem("名前を変更")) sFileToRename = file;
+            if (ImGui::MenuItem("コピー")) sFileToCopy = file;
+
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
+            if (ImGui::MenuItem("削除")) sFileToDelete = file;
+            ImGui::PopStyleColor();
+
+            ImGui::EndPopup();
+        }
+
+        ImGui::PopID();
+    }
+
+    ImGui::EndChild();
+
+    // --- 各種ポップアップ（名前変更・保存確認・コピー・削除） ---
+    if (!sFileToRename.empty()) ImGui::OpenPopup("BT_RenamePopup");
+    if (ImGui::BeginPopup("BT_RenamePopup"))
+    {
+        static char sNewFileName[64] = "";
+        ImGui::Text("'%s' の新しい名前:", sFileToRename.c_str());
+        ImGui::InputText("新規ファイル名", sNewFileName, sizeof(sNewFileName));
+
+        if (ImGui::Button("変更実行") && strlen(sNewFileName) > 0)
+        {
+            projectManager_.RenameProjectFile(sFileToRename, sNewFileName);
+            if (currentFileName_ == sFileToRename) currentFileName_ = sNewFileName;
+            sFileToRename.clear();
+            memset(sNewFileName, 0, sizeof(sNewFileName));
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル"))
+        {
+            sFileToRename.clear();
+            memset(sNewFileName, 0, sizeof(sNewFileName));
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (requestSavePopup) ImGui::OpenPopup("BT_SaveConfirmationPopup");
+    if (ImGui::BeginPopupModal("BT_SaveConfirmationPopup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("未保存の変更があります。\n現在のツリーを保存しますか？");
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("保存", ImVec2(120, 0)))
+        {
+            SaveCurrentTree();
+            if (isPendingNewTree_)
+            {
+                currentFileName_ = pendingFileName_;
+                ClearEditor();
+                SaveCurrentTree();
+            } else
+            {
+                LoadTree(pendingFileName_);
+            }
+            pendingFileName_.clear();
+            isPendingNewTree_ = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("保存せず続行", ImVec2(120, 0)))
+        {
+            if (isPendingNewTree_)
+            {
+                currentFileName_ = pendingFileName_;
+                ClearEditor();
+                SaveCurrentTree();
+            } else
+            {
+                LoadTree(pendingFileName_);
+            }
+            pendingFileName_.clear();
+            isPendingNewTree_ = false;
+            isDirty_ = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("戻る", ImVec2(100, 0)))
+        {
+            pendingFileName_.clear();
+            isPendingNewTree_ = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (!sFileToCopy.empty()) ImGui::OpenPopup("BT_CopyPopup");
+    if (ImGui::BeginPopup("BT_CopyPopup"))
+    {
+        static char sNewFileName[64] = "";
+        ImGui::Text("コピー '%s' から:", sFileToCopy.c_str());
+        ImGui::InputText("新規ファイル名", sNewFileName, sizeof(sNewFileName));
+
+        if (ImGui::Button("コピー実行") && strlen(sNewFileName) > 0)
+        {
+            projectManager_.CopyProjectFile(sFileToCopy, sNewFileName);
+            sFileToCopy.clear();
+            memset(sNewFileName, 0, sizeof(sNewFileName));
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル"))
+        {
+            sFileToCopy.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (!sFileToDelete.empty()) ImGui::OpenPopup("BT_DeletePopup");
+    if (ImGui::BeginPopupModal("BT_DeletePopup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("'%s' を削除してもよろしいですか？", sFileToDelete.c_str());
+        ImGui::Separator();
+
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
+        if (ImGui::Button("削除", ImVec2(120, 0)))
+        {
+            projectManager_.DeleteProjectFile(sFileToDelete);
+            if (currentFileName_ == sFileToDelete)
+            {
+                ClearEditor();
+                currentFileName_.clear();
+            }
+            sFileToDelete.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::PopStyleColor();
+        ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル", ImVec2(120, 0)))
+        {
+            sFileToDelete.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+#endif
 }

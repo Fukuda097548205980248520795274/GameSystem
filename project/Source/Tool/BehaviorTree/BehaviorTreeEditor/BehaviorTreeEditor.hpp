@@ -49,6 +49,9 @@ public:
     void AddSubTreeNode();
 
 
+    /// @brief アセットタブを描画する
+    void DrawAssetTab();
+
 
     /// @brief エディタ上のノードとリンクからビヘイビアツリーを生成する
     /// @param fileName 
@@ -135,9 +138,6 @@ private:
 
     /// @brief プロパティウィンドウを描画する
     void DrawPropertyWindow();
-
-    /// @brief　プロジェクトウィンドウを描画する
-    void DrawProjectWindow();
 
 
 private:

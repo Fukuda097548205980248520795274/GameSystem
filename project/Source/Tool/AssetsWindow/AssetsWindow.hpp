@@ -123,6 +123,7 @@ namespace Detail
         /// @return 
         std::string GenerateInitialScriptCode(const std::string& className, ScriptUseType useType) const;
 
+
 	private:
 
 		// ドロップされたファイルのキュー
@@ -165,9 +166,6 @@ namespace Detail
         // ビヘイビアツリーエディタ
         BehaviorTreeEditor* behaviorTreeEditor_ = nullptr;
 
-        // 選択中のビヘイビアツリーファイル名
-        std::string selectedBehaviorTreeFile_;
-
 
     private:
 
@@ -176,8 +174,5 @@ namespace Detail
 
         // コンボツリーエディタ
         ComboTreeEditor* comboTreeEditor_ = nullptr;
-
-        // 選択中のコンボツリーファイル名
-        std::string selectedComboTreeFile_;
 	};
 }

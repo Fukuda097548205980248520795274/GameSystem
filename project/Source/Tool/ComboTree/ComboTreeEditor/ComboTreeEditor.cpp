@@ -199,9 +199,6 @@ void ComboTreeEditor::DrawUI()
         }
     }
 
-    // プロジェクトパネルの描画
-    DrawProjectPanel();
-
     // ノードエディタの描画
     DrawNodeEditor();
 
