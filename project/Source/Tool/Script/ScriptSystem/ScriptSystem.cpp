@@ -250,18 +250,20 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
             }
         }
 
-        // BehaviorTreeComponentを持っている場合は、AIスクリプトの初期化を行う
+        // BehaviorTreeComponentを持っている場合は、各エントリのAIスクリプトの初期化を行う
         if (auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity))
         {
-            if (btComp->aiScriptHandle.IsValid() && !btComp->aiScriptObject)
+            for (auto& entry : btComp->entries)
             {
-                if (!scriptManager_->EnsureLoaded(btComp->aiScriptHandle)) continue;
+                if (!entry.aiScriptHandle.IsValid() || entry.aiScriptObject) continue;
 
-                std::string moduleName = scriptManager_->GetModuleName(btComp->aiScriptHandle);
+                if (!scriptManager_->EnsureLoaded(entry.aiScriptHandle)) continue;
+
+                std::string moduleName = scriptManager_->GetModuleName(entry.aiScriptHandle);
                 asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
                 if (!mod) continue;
 
-                std::string className = scriptManager_->GetScriptClass(btComp->aiScriptHandle);
+                std::string className = scriptManager_->GetScriptClass(entry.aiScriptHandle);
                 asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
                 if (!type) continue;
 
@@ -289,8 +291,8 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 }
                 else
                 {
-                    btComp->aiScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
-                    if (btComp->aiScriptObject) btComp->aiScriptObject->AddRef();
+                    entry.aiScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
+                    if (entry.aiScriptObject) entry.aiScriptObject->AddRef();
                 }
 #ifdef DEVELOPMENT
                 ctx->ClearLineCallback();
@@ -299,14 +301,14 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 if (hasError) return;
 
                 // インスペクターで編集した public 変数を反映
-                ApplySavedProperties(scriptEngine, btComp->aiScriptObject, btComp);
+                ApplySavedProperties(scriptEngine, entry.aiScriptObject, &entry);
 
                 // AIスクリプト側に Initialize() があれば実行
                 if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
                 {
                     asIScriptContext* initCtx = scriptEngine->RequestContext();
                     initCtx->Prepare(initFunc);
-                    initCtx->SetObject(btComp->aiScriptObject);
+                    initCtx->SetObject(entry.aiScriptObject);
                     initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
                     initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
 #ifdef DEVELOPMENT
@@ -329,18 +331,20 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
             }
         }
 
-        // ComboTreeComponentを持っている場合は、コンボスクリプトの初期化を行う
+        // ComboTreeComponentを持っている場合は、各エントリのコンボスクリプト初期化と更新を行う
         if (auto comboComp = registry->GetComponent<ComboTreeComponent>(entity))
         {
-            if (comboComp->comboScriptHandle.IsValid() && !comboComp->comboScriptObject)
+            for (auto& entry : comboComp->entries)
             {
-                if (!scriptManager_->EnsureLoaded(comboComp->comboScriptHandle)) continue;
+                if (!entry.comboScriptHandle.IsValid() || entry.comboScriptObject) continue;
 
-                std::string moduleName = scriptManager_->GetModuleName(comboComp->comboScriptHandle);
+                if (!scriptManager_->EnsureLoaded(entry.comboScriptHandle)) continue;
+
+                std::string moduleName = scriptManager_->GetModuleName(entry.comboScriptHandle);
                 asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
                 if (!mod) continue;
 
-                std::string className = scriptManager_->GetScriptClass(comboComp->comboScriptHandle);
+                std::string className = scriptManager_->GetScriptClass(entry.comboScriptHandle);
                 asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
                 if (!type) continue;
 
@@ -368,8 +372,8 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 }
                 else
                 {
-                    comboComp->comboScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
-                    if (comboComp->comboScriptObject) comboComp->comboScriptObject->AddRef();
+                    entry.comboScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
+                    if (entry.comboScriptObject) entry.comboScriptObject->AddRef();
                 }
 #ifdef DEVELOPMENT
                 ctx->ClearLineCallback();
@@ -378,14 +382,14 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
                 if (hasError) return;
 
                 // インスペクターで編集した public 変数を反映
-                ApplySavedProperties(scriptEngine, comboComp->comboScriptObject, comboComp);
+                ApplySavedProperties(scriptEngine, entry.comboScriptObject, &entry);
 
                 // コンボスクリプト側に Initialize() があれば実行
                 if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
                 {
                     asIScriptContext* initCtx = scriptEngine->RequestContext();
                     initCtx->Prepare(initFunc);
-                    initCtx->SetObject(comboComp->comboScriptObject);
+                    initCtx->SetObject(entry.comboScriptObject);
                     initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
                     initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
 #ifdef DEVELOPMENT
@@ -404,23 +408,6 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
 #endif
                     scriptEngine->ReturnContext(initCtx);
                     if (initErr) return;
-                }
-            }
-
-            // コンボツリーが存在する場合は、コンボツリーの更新を行う
-            if (comboComp->comboTree && GetComboTreeScriptObject(entity))
-            {
-                if (!comboComp->comboTree->IsAttacking())
-                {
-                    // スクリプト側の開始判定メソッドが true のときだけコンボを開始する
-                    if (CallComboBoolMethod(entity, "CanStartCombo", false, true))
-                    {
-                        comboComp->comboTree->TryStart();
-                    }
-                }
-                else
-                {
-                    comboComp->comboTree->Update();
                 }
             }
         }
@@ -762,15 +749,20 @@ asIScriptObject* Detail::ScriptSystem::GetComboTreeScriptObject(Entity entity)
     auto registry = Engine::GetInstance()->GetRegistryECS();
     if (!registry) return nullptr;
 
+    // 現在アクティブなエントリに専用コンボスクリプトがあれば優先して返す
     if (registry->HasComponent<ComboTreeComponent>(entity))
     {
         auto* comboComp = registry->GetComponent<ComboTreeComponent>(entity);
-        if (comboComp->comboScriptObject)
+        if (auto* activeEntry = comboComp->GetActiveEntry())
         {
-            return comboComp->comboScriptObject;
+            if (activeEntry->comboScriptObject)
+            {
+                return activeEntry->comboScriptObject;
+            }
         }
     }
 
+    // なければ従来の本体 ScriptComponent のオブジェクトを返す
     return scriptManager_->GetScriptFromEntity(entity);
 }
 
@@ -782,13 +774,16 @@ asIScriptObject* Detail::ScriptSystem::GetBehaviorTreeScriptObject(Entity entity
     auto registry = Engine::GetInstance()->GetRegistryECS();
     if (!registry) return nullptr;
 
-    // BehaviorTreeComponent に専用AIスクリプトがあれば優先して返す
+    // 現在アクティブなエントリに専用AIスクリプトがあれば優先して返す
     if (registry->HasComponent<BehaviorTreeComponent>(entity))
     {
         auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
-        if (btComp->aiScriptObject)
+        if (auto* activeEntry = btComp->GetActiveEntry())
         {
-            return btComp->aiScriptObject;
+            if (activeEntry->aiScriptObject)
+            {
+                return activeEntry->aiScriptObject;
+            }
         }
     }
 

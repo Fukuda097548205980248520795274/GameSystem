@@ -33,3 +33,20 @@ BehaviorTree::State BehaviorTree::Exec()
 
     return currentState_;
 }
+
+/// @brief 中断処理
+void BehaviorTree::Abort()
+{
+    if (root_)
+    {
+        // 中断時はルートノードのAbortを呼び出す
+        root_->Abort();
+
+#ifdef DEVELOPMENT
+        root_->ResetStatusRecursive();
+#endif
+    }
+
+    // 中断後は状態をNoneに戻す
+    currentState_ = State::None;
+}

@@ -24,14 +24,12 @@ void BehaviorTreeViewer::DrawUI()
 
     // ECSのレジストリを取得
     auto registry = Engine::GetInstance()->GetRegistryECS();
-    if (!registry)return;
-
+    if (!registry) return;
 
     // BehaviorTreeComponentを持つエンティティと表示名を収集
     std::vector<Entity> activeEntities;
     std::vector<std::string> entityNames;
 
-    // BehaviorTreeComponentを持つエンティティを列挙
     registry->ForEachEntityWithAny<BehaviorTreeComponent>([&](Entity entity, BehaviorTreeComponent* btComp)
         {
             if (!btComp) return;
@@ -49,13 +47,23 @@ void BehaviorTreeViewer::DrawUI()
                 name = "Entity_" + std::to_string(entity);
             }
 
-            // ツリー名があれば併記
-            std::string treeName = (btComp->behaviorTree && !btComp->behaviorTree->GetName().empty())
-                ? btComp->behaviorTree->GetName()
-                : "NoTree";
+            // アクティブなエントリのキー名・ツリー名を取得
+            std::string stateInfo = "NoEntry";
+            if (auto* activeEntry = btComp->GetActiveEntry())
+            {
+                std::string treeName = (activeEntry->behaviorTree && !activeEntry->behaviorTree->GetName().empty())
+                    ? activeEntry->behaviorTree->GetName()
+                    : (activeEntry->treeFileName.empty() ? "NoTree" : activeEntry->treeFileName);
+
+                stateInfo = activeEntry->key + ": " + treeName;
+            }
+            else if (!btComp->entries.empty())
+            {
+                stateInfo = "Inactive (" + std::to_string(btComp->entries.size()) + " entries)";
+            }
 
             // ImGuiのID衝突防止のため ##entityID を付与
-            entityNames.push_back(name + " [" + treeName + "] (ID: " + std::to_string(entity) + ")##" + std::to_string(entity));
+            entityNames.push_back(name + " [" + stateInfo + "] (ID: " + std::to_string(entity) + ")##" + std::to_string(entity));
         }
     );
 
@@ -64,6 +72,7 @@ void BehaviorTreeViewer::DrawUI()
     if (activeEntities.empty())
     {
         selectedEntity_ = kNullEntity;
+        selectedTreeKey_.clear();
         ImGui::Text("BehaviorTreeComponentを持つエンティティが見つかりません。");
     }
     else
@@ -83,6 +92,7 @@ void BehaviorTreeViewer::DrawUI()
         if (!isTargetAlive)
         {
             selectedEntity_ = activeEntities[0];
+            selectedTreeKey_.clear();
         }
 
         ImGui::Text("選択中のエンティティ :");
@@ -95,7 +105,11 @@ void BehaviorTreeViewer::DrawUI()
 
                 if (ImGui::Selectable(entityNames[i].c_str(), isSelected))
                 {
-                    selectedEntity_ = activeEntities[i];
+                    if (selectedEntity_ != activeEntities[i])
+                    {
+                        selectedEntity_ = activeEntities[i];
+                        selectedTreeKey_.clear();
+                    }
                 }
 
                 if (isSelected)
@@ -105,10 +119,45 @@ void BehaviorTreeViewer::DrawUI()
             }
             ImGui::EndListBox();
         }
+
+        // 選択中エンティティが持つツリー一覧の表示・切り替え
+        if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(selectedEntity_))
+        {
+            ImGui::Separator();
+            ImGui::Checkbox("アクティブツリーに自動追従", &followActiveTree_);
+
+            if (btComp->entries.empty())
+            {
+                ImGui::TextDisabled("ツリーエントリが登録されていません。");
+            }
+            else
+            {
+                ImGui::Text("登録ツリー一覧 (%zu件):", btComp->entries.size());
+
+                if (ImGui::BeginListBox("##BTエントリリスト", ImVec2(-FLT_MIN, 120.0f)))
+                {
+                    for (size_t i = 0; i < btComp->entries.size(); ++i)
+                    {
+                        const auto& entry = btComp->entries[i];
+                        bool isActive = (!btComp->activeKey.empty() && btComp->activeKey == entry.key);
+                        bool isViewing = followActiveTree_ ? isActive : (selectedTreeKey_ == entry.key);
+
+                        std::string treeLabel = entry.treeFileName.empty() ? "未設定" : entry.treeFileName;
+                        std::string itemLabel = entry.key + " (" + treeLabel + ")" + (isActive ? " [Active]" : "")
+                            + "##Entry_" + std::to_string(i);
+
+                        if (ImGui::Selectable(itemLabel.c_str(), isViewing))
+                        {
+                            followActiveTree_ = false;
+                            selectedTreeKey_ = entry.key;
+                        }
+                    }
+                    ImGui::EndListBox();
+                }
+            }
+        }
     }
     ImGui::End();
-
-
 
     // --- ランタイムビヘイビアツリービュー ---
     ImGui::Begin("ランタイムビヘイビアツリービュー");
@@ -142,7 +191,57 @@ void BehaviorTreeViewer::DrawUI()
     if (selectedEntity_ != kNullEntity)
     {
         auto* btComp = registry->GetComponent<BehaviorTreeComponent>(selectedEntity_);
-        BehaviorTree* bt = (btComp && btComp->behaviorTree) ? btComp->behaviorTree.get() : nullptr;
+        BehaviorTreeEntry* targetEntry = nullptr;
+
+        if (btComp)
+        {
+            if (followActiveTree_)
+            {
+                targetEntry = btComp->GetActiveEntry();
+                if (targetEntry)
+                {
+                    selectedTreeKey_ = targetEntry->key;
+                }
+            }
+            else
+            {
+                targetEntry = btComp->FindEntry(selectedTreeKey_);
+                if (!targetEntry)
+                {
+                    // 手動選択中のキーが消えていたらアクティブまたは先頭へフォールバック
+                    targetEntry = btComp->GetActiveEntry();
+                    if (!targetEntry && !btComp->entries.empty())
+                    {
+                        targetEntry = &btComp->entries.front();
+                    }
+                    selectedTreeKey_ = targetEntry ? targetEntry->key : "";
+                }
+            }
+        }
+
+        if (targetEntry)
+        {
+            bool isActive = (btComp && !btComp->activeKey.empty() && btComp->activeKey == targetEntry->key);
+            ImGui::Text("表示中キー: %s", targetEntry->key.c_str());
+            ImGui::SameLine();
+            if (isActive)
+            {
+                ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "[Active]");
+            }
+            else
+            {
+                ImGui::TextDisabled("[Inactive]");
+            }
+
+            if (btComp && !btComp->pendingKey.empty())
+            {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "-> 切替予約: %s", btComp->pendingKey.c_str());
+            }
+            ImGui::Separator();
+        }
+
+        BehaviorTree* bt = (targetEntry && targetEntry->behaviorTree) ? targetEntry->behaviorTree.get() : nullptr;
 
         if (bt && bt->GetRoot())
         {
@@ -176,7 +275,7 @@ void BehaviorTreeViewer::DrawUI()
         }
         else
         {
-            ImGui::Text("このエンティティは有効なビヘイビアツリーを持っていません。");
+            ImGui::Text("選択中のエントリに有効なビヘイビアツリーが設定されていません。");
         }
     }
     else

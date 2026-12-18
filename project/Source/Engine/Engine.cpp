@@ -44,6 +44,14 @@ Engine::~Engine()
     collisionSystem_.reset();
     collisionSystem_ = nullptr;
 
+    // ビヘイビアツリーシステムを破棄
+    behaviorTreeSystem_.reset();
+    behaviorTreeSystem_ = nullptr;
+
+    // コンボツリーシステムを破棄
+    comboTreeSystem_.reset();
+    comboTreeSystem_ = nullptr;
+
 	// スクリプトシステムを破棄
 	scriptSystem_.reset();
 	scriptSystem_ = nullptr;
@@ -148,6 +156,12 @@ void Engine::PostDraw()
 		// スクリプトシステムの更新
 		scriptSystem_->Update(registry_.get());
 
+        // コンボツリーシステムの更新
+        comboTreeSystem_->Update(registry_.get());
+
+        // ビヘイビアツリーシステムの更新
+        behaviorTreeSystem_->Update(registry_.get());
+
         // コリジョンシステムの更新
         collisionSystem_->Update(registry_.get());
 	}
@@ -223,6 +237,12 @@ void Engine::Initialize(const EngineConfig& config)
 
 	// スクリプトシステムを作成
 	scriptSystem_ = std::make_unique<Detail::ScriptSystem>();
+
+    // コンボツリーシステムを作成
+    comboTreeSystem_ = std::make_unique<Detail::ComboTreeSystem>();
+
+    // ビヘイビアツリーシステムを作成
+    behaviorTreeSystem_ = std::make_unique<Detail::BehaviorTreeSystem>();
 
     // コリジョンシステムを作成 
     collisionSystem_ = std::make_unique<Detail::CollisionSystem>();

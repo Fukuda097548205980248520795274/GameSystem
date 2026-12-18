@@ -6,6 +6,8 @@
 #include "WinApp/WinApp.hpp"
 #include "DXDebug/DXDebug.hpp"
 #include "Script/ScriptSystem/ScriptSystem.hpp"
+#include "ComboTree/ComboTreeSystem/ComboTreeSystem.hpp"
+#include "BehaviorTree/BehaviorTreeSystem/BehaviorTreeSystem.hpp"
 #include "ECS/RegistryECS/RegistryECS.hpp"
 #include "ECS/ECSSerializer/ECSSerializer.hpp"
 #include "RenderContext/RenderContext.hpp"
@@ -342,6 +344,12 @@ private:
 
 	/// @brief スクリプトシステム
 	std::unique_ptr<Detail::ScriptSystem> scriptSystem_;
+
+    /// @brief コンボツリーシステム
+    std::unique_ptr<Detail::ComboTreeSystem> comboTreeSystem_;
+
+    /// @brief ビヘイビアツリーシステム
+    std::unique_ptr<Detail::BehaviorTreeSystem> behaviorTreeSystem_;
 
     /// @brief コリジョンシステム
     std::unique_ptr<Detail::CollisionSystem> collisionSystem_;

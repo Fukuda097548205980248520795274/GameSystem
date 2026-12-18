@@ -4,19 +4,25 @@
         {
             "components": {
                 "ComboTreeComponent": {
-                    "className": "TestCombo",
-                    "filePath": "./Assets/Script/TestCombo.as",
-                    "moduleName": "TestCombo",
-                    "savedBoolProperties": {},
-                    "savedEntityProperties": {},
-                    "savedFloatProperties": {
-                        "timer": 0.0
-                    },
-                    "savedIntProperties": {},
-                    "savedStringProperties": {},
-                    "savedVector2Properties": {},
-                    "savedVector3Properties": {},
-                    "treeFileName": "Test"
+                    "activeKey": "State_0",
+                    "entries": [
+                        {
+                            "className": "PlayerCombo",
+                            "filePath": "./Assets/Script/PlayerCombo.as",
+                            "key": "State_0",
+                            "moduleName": "PlayerCombo",
+                            "savedBoolProperties": {},
+                            "savedEntityProperties": {},
+                            "savedFloatProperties": {
+                                "timer_": 0.0
+                            },
+                            "savedIntProperties": {},
+                            "savedStringProperties": {},
+                            "savedVector2Properties": {},
+                            "savedVector3Properties": {},
+                            "treeFileName": "PlayerCombo"
+                        }
+                    ]
                 },
                 "HierarchyComponent": {
                     "children": [
@@ -333,27 +339,33 @@
         {
             "components": {
                 "BehaviorTreeComponent": {
-                    "className": "EnemyAI",
-                    "filePath": "./Assets/Script/EnemyAI.as",
-                    "moduleName": "EnemyAI",
-                    "savedBoolProperties": {},
-                    "savedEntityProperties": {},
-                    "savedFloatProperties": {
-                        "attackCooldown": 1.5,
-                        "attackDuration": 0.20000000298023224,
-                        "attackRange": 2.0,
-                        "attackRecovery": 0.6000000238418579,
-                        "attackWindup": 0.4000000059604645,
-                        "detectRange": 12.0,
-                        "moveSpeed": 3.0,
-                        "patrolRadius": 5.0,
-                        "turnSpeed": 8.0
-                    },
-                    "savedIntProperties": {},
-                    "savedStringProperties": {},
-                    "savedVector2Properties": {},
-                    "savedVector3Properties": {},
-                    "treeFileName": "EnemyAI"
+                    "activeKey": "State",
+                    "entries": [
+                        {
+                            "className": "EnemyAI",
+                            "filePath": "./Assets/Script/EnemyAI.as",
+                            "key": "State",
+                            "moduleName": "EnemyAI",
+                            "savedBoolProperties": {},
+                            "savedEntityProperties": {},
+                            "savedFloatProperties": {
+                                "attackCooldown": 1.5,
+                                "attackDuration": 0.20000000298023224,
+                                "attackRange": 2.0,
+                                "attackRecovery": 0.6000000238418579,
+                                "attackWindup": 0.4000000059604645,
+                                "detectRange": 12.0,
+                                "moveSpeed": 3.0,
+                                "patrolRadius": 5.0,
+                                "turnSpeed": 8.0
+                            },
+                            "savedIntProperties": {},
+                            "savedStringProperties": {},
+                            "savedVector2Properties": {},
+                            "savedVector3Properties": {},
+                            "treeFileName": "EnemyAI"
+                        }
+                    ]
                 },
                 "HierarchyComponent": {
                     "children": [

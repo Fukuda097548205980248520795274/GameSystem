@@ -32,7 +32,7 @@ public:
     Node* GetRoot() const { return root_.get(); }
 
     /// @brief 中断処理
-    void Abort() { if (root_) root_->Abort(); }
+    void Abort();
 
     /// @brief 現在の状態を取得する
     /// @return 

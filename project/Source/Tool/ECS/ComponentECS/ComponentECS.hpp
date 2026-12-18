@@ -882,23 +882,16 @@ struct WorldTimeComponent
     float GetNormalizedTime() const { return currentHour / 24.0f; }
 };
 
-/// @brief ビヘイビアツリーコンポーネント
-struct BehaviorTreeComponent
+/// @brief 1つのビヘイビアツリー＋専用AIスクリプトの設定単位
+struct BehaviorTreeEntry
 {
-    /// @brief コンストラクタ
-    BehaviorTreeComponent() = default;
+    // @brief デフォルトコンストラクタ
+    BehaviorTreeEntry() = default;
 
-    /// @brief コンストラクタ
-    /// @param tree 
-    /// @param aiHandle 
-    BehaviorTreeComponent(std::shared_ptr<BehaviorTree> tree, Detail::ScriptHandle aiHandle = Detail::ScriptHandle::Invalid())
-        : behaviorTree(std::move(tree)), aiScriptHandle(aiHandle) {
-    }
-
-    /// @brief コンストラクタ
-    /// @param other 
-    BehaviorTreeComponent(const BehaviorTreeComponent& other)
-        : behaviorTree(other.behaviorTree),
+    // @brief コピーコンストラクタ
+    BehaviorTreeEntry(const BehaviorTreeEntry& other)
+        : key(other.key),
+        behaviorTree(other.behaviorTree),
         aiScriptHandle(other.aiScriptHandle),
         aiScriptObject(other.aiScriptObject),
         treeFileName(other.treeFileName),
@@ -916,8 +909,8 @@ struct BehaviorTreeComponent
         if (aiScriptObject) aiScriptObject->AddRef();
     }
 
-    /// @brief デストラクタ
-    ~BehaviorTreeComponent()
+    // @brief デストラクタ
+    ~BehaviorTreeEntry()
     {
         if (aiScriptObject)
         {
@@ -926,14 +919,13 @@ struct BehaviorTreeComponent
         }
     }
 
-    /// @brief 代入演算子
-    /// @param other 
-    /// @return 
-    BehaviorTreeComponent& operator=(const BehaviorTreeComponent& other)
+    // @brief コピー代入演算子
+    BehaviorTreeEntry& operator=(const BehaviorTreeEntry& other)
     {
         if (this == &other) return *this;
         if (aiScriptObject) aiScriptObject->Release();
 
+        key = other.key;
         behaviorTree = other.behaviorTree;
         aiScriptHandle = other.aiScriptHandle;
         aiScriptObject = other.aiScriptObject;
@@ -953,53 +945,116 @@ struct BehaviorTreeComponent
         return *this;
     }
 
-    /// @brief ビヘイビアツリー本体
+    /// @brief 切り替え用の識別キー
+    std::string key = "Default";
+
+
+    // @brief ビヘイビアツリー本体
     std::shared_ptr<BehaviorTree> behaviorTree = nullptr;
 
-    /// @brief AI専用スクリプトのハンドル
+    // @brief AI専用スクリプトのハンドル
     Detail::ScriptHandle aiScriptHandle = Detail::ScriptHandle::Invalid();
 
-    /// @brief AI専用スクリプトのインスタンス
+    // @brief AI専用スクリプトのインスタンス
     asIScriptObject* aiScriptObject = nullptr;
+
 
     // @brief ビヘイビアツリーのファイル名
     std::string treeFileName = "";
 
     // @brief スクリプトのファイルパス
-    std::string filePath;
+    std::string filePath = "";
 
-    // スクリプトのモジュール名
-    std::string moduleName;
+    // @brief スクリプトのモジュール名
+    std::string moduleName = "";
 
-    // スクリプトのクラス名
-    std::string className;
+    // @brief スクリプトのクラス名
+    std::string className = "";
 
-    // インスペクターから編集したpublic変数の保存領域
+
+    // @brief インスペクターから編集したpublic変数の保存領域（Entity型）
     std::unordered_map<std::string, Entity> savedEntityProperties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（int型）
     std::unordered_map<std::string, int> savedIntProperties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（float型）
     std::unordered_map<std::string, float> savedFloatProperties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（bool型）
     std::unordered_map<std::string, bool> savedBoolProperties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（Vector2型）
     std::unordered_map<std::string, Vector2> savedVector2Properties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（Vector3型）
     std::unordered_map<std::string, Vector3> savedVector3Properties;
+
+    // @brief インスペクターから編集したpublic変数の保存領域（文字列型）
     std::unordered_map<std::string, std::string> savedStringProperties;
 };
 
-struct ComboTreeComponent
+/// @brief ビヘイビアツリーコンポーネント
+struct BehaviorTreeComponent
 {
-    /// @brief コンストラクタ
-    ComboTreeComponent() = default;
+    // ビヘイビアツリーのエントリリスト（複数のツリーを切り替え可能）
+    std::vector<BehaviorTreeEntry> entries;
 
-    /// @brief コンストラクタ
-    /// @param tree 
-    /// @param aiHandle 
-    ComboTreeComponent(std::shared_ptr<ComboTree> tree, Detail::ScriptHandle aiHandle = Detail::ScriptHandle::Invalid())
-        : comboTree(std::move(tree)), comboScriptHandle(aiHandle) {
+    /// @brief 現在アクティブなエントリのキー（初期状態も兼ねる）
+    std::string activeKey = "";
+
+    /// @brief 次フレーム冒頭で切り替える予約キー
+    std::string pendingKey = "";
+
+    /// @brief キーでエントリを検索
+    BehaviorTreeEntry* FindEntry(const std::string& key)
+    {
+        for (auto& entry : entries)
+        {
+            if (entry.key == key) return &entry;
+        }
+        return nullptr;
     }
 
-    /// @brief コンストラクタ
-    /// @param other 
-    ComboTreeComponent(const ComboTreeComponent& other)
-        : comboTree(other.comboTree),
+    /// @brief 現在アクティブなエントリを取得
+    BehaviorTreeEntry* GetActiveEntry()
+    {
+        return FindEntry(activeKey);
+    }
+};
+
+/// @brief BehaviorTreeComponent用の特殊化
+template<>
+inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
+{
+    for (auto& btComp : dense_)
+    {
+        for (auto& entry : btComp.entries)
+        {
+            // 複製時にスクリプトインスタンスを解放しておく
+            if (entry.aiScriptObject)
+            {
+                entry.aiScriptObject->Release();
+                entry.aiScriptObject = nullptr;
+            }
+
+            // 複製時にビヘイビアツリーをリセットしておく
+            entry.behaviorTree.reset();
+        }
+    }
+}
+
+
+/// @brief 1つのコンボツリー＋専用コンボスクリプトの設定単位
+struct ComboTreeEntry
+{
+    /// @brief デフォルトコンストラクタ
+    ComboTreeEntry() = default;
+
+    /// @brief コピーコンストラクタ
+    ComboTreeEntry(const ComboTreeEntry& other)
+        : key(other.key),
+        comboTree(other.comboTree),
         comboScriptHandle(other.comboScriptHandle),
         comboScriptObject(other.comboScriptObject),
         treeFileName(other.treeFileName),
@@ -1018,7 +1073,7 @@ struct ComboTreeComponent
     }
 
     /// @brief デストラクタ
-    ~ComboTreeComponent()
+    ~ComboTreeEntry()
     {
         if (comboScriptObject)
         {
@@ -1027,14 +1082,13 @@ struct ComboTreeComponent
         }
     }
 
-    /// @brief 代入演算子
-    /// @param other 
-    /// @return 
-    ComboTreeComponent& operator=(const ComboTreeComponent& other)
+    /// @brief コピー代入演算子
+    ComboTreeEntry& operator=(const ComboTreeEntry& other)
     {
         if (this == &other) return *this;
         if (comboScriptObject) comboScriptObject->Release();
 
+        key = other.key;
         comboTree = other.comboTree;
         comboScriptHandle = other.comboScriptHandle;
         comboScriptObject = other.comboScriptObject;
@@ -1054,26 +1108,29 @@ struct ComboTreeComponent
         return *this;
     }
 
-    // / @brief コンボツリー
+    /// @brief 切り替え用の識別キー
+    std::string key = "Default";
+
+    /// @brief コンボツリー本体
     std::shared_ptr<ComboTree> comboTree = nullptr;
 
-    // @brief コンボ専用スクリプトのハンドル
+    /// @brief コンボ専用スクリプトのハンドル
     Detail::ScriptHandle comboScriptHandle = Detail::ScriptHandle::Invalid();
 
-    // @brief コンボ専用スクリプトのインスタンス
+    /// @brief コンボ専用スクリプトのインスタンス
     asIScriptObject* comboScriptObject = nullptr;
 
-    // @brief コンボツリーのファイル名
+    /// @brief コンボツリーのファイル名
     std::string treeFileName = "";
 
     /// @brief スクリプトのファイルパス
-    std::string filePath;
+    std::string filePath = "";
 
-    // スクリプトのモジュール名
-    std::string moduleName;
+    /// @brief スクリプトのモジュール名
+    std::string moduleName = "";
 
-    // スクリプトのクラス名
-    std::string className;
+    /// @brief スクリプトのクラス名
+    std::string className = "";
 
     // インスペクターから編集したpublic変数の保存領域
     std::unordered_map<std::string, Entity> savedEntityProperties;
@@ -1083,22 +1140,36 @@ struct ComboTreeComponent
     std::unordered_map<std::string, Vector2> savedVector2Properties;
     std::unordered_map<std::string, Vector3> savedVector3Properties;
     std::unordered_map<std::string, std::string> savedStringProperties;
-
 };
 
-/// @brief BehaviorTreeComponent用の特殊化
-template<>
-inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
+/// @brief コンボツリーコンポーネント
+struct ComboTreeComponent
 {
-    for (auto& btComp : dense_)
+    /// @brief コンボツリーのエントリリスト（複数のツリーを切り替え可能）
+    std::vector<ComboTreeEntry> entries;
+
+    /// @brief 現在アクティブなエントリのキー（初期状態も兼ねる）
+    std::string activeKey = "";
+
+    /// @brief 次フレーム冒頭で切り替える予約キー
+    std::string pendingKey = "";
+
+    /// @brief キーでエントリを検索
+    ComboTreeEntry* FindEntry(const std::string& key)
     {
-        if (btComp.aiScriptObject)
+        for (auto& entry : entries)
         {
-            btComp.aiScriptObject->Release();
-            btComp.aiScriptObject = nullptr;
+            if (entry.key == key) return &entry;
         }
+        return nullptr;
     }
-}
+
+    /// @brief 現在アクティブなエントリを取得
+    ComboTreeEntry* GetActiveEntry()
+    {
+        return FindEntry(activeKey);
+    }
+};
 
 /// @brief ComboTreeComponent用の特殊化
 template<>
@@ -1106,10 +1177,17 @@ inline void ComponentArray<ComboTreeComponent>::PostCopyProcess()
 {
     for (auto& comboComp : dense_)
     {
-        if (comboComp.comboScriptObject)
+        for (auto& entry : comboComp.entries)
         {
-            comboComp.comboScriptObject->Release();
-            comboComp.comboScriptObject = nullptr;
+            // 複製時にスクリプトインスタンスを解放しておく
+            if (entry.comboScriptObject)
+            {
+                entry.comboScriptObject->Release();
+                entry.comboScriptObject = nullptr;
+            }
+
+            // 複製時にコンボツリーをリセットしておく
+            entry.comboTree.reset();
         }
     }
 }

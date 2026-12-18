@@ -27,26 +27,7 @@ void Game::Initialize()
 /// @brief 更新処理
 void Game::Update()
 {
-    if (engine_->IsPlaying())
-    {
-        // ビヘイビアツリーの更新
-        auto registry = engine_->GetRegistryECS();
-        if (registry)
-        {
-            auto behaviorTreeComps = registry->GetComponentArray<BehaviorTreeComponent>();
-            const auto& entities = behaviorTreeComps->GetEntities();
 
-            for (Entity entity : entities)
-            {
-                auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
-                if (btComp && btComp->behaviorTree)
-                {
-                    // ビヘイビアツリーの更新
-                    btComp->behaviorTree->Exec();
-                }
-            }
-        }
-    }
 }
 
 /// @brief 実行

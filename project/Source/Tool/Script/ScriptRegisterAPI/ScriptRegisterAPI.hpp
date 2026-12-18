@@ -33,5 +33,9 @@ namespace Detail
         /// @brief AI関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine
         void RegisterAIAPI(asIScriptEngine* scriptEngine);
+
+        /// @brief コンボ関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterComboAPI(asIScriptEngine* scriptEngine);
     }
 }

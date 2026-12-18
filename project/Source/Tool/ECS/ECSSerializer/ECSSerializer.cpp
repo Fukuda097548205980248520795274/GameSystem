@@ -410,74 +410,96 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             entityJson["components"]["ColliderComponent"] = colliderJson;
         }
 
+
+
         // BehaviorTreeComponent
         if (registry->HasComponent<BehaviorTreeComponent>(entity))
         {
             auto* c = registry->GetComponent<BehaviorTreeComponent>(entity);
             auto& btJson = entityJson["components"]["BehaviorTreeComponent"];
+            btJson["activeKey"] = c->activeKey;
+            btJson["entries"] = nlohmann::json::array();
 
-            btJson["treeFileName"] = c->treeFileName;
-            btJson["filePath"] = c->filePath;
-            btJson["moduleName"] = c->moduleName;
-            btJson["className"] = c->className;
+            for (const auto& entry : c->entries)
+            {
+                nlohmann::json eJson;
+                eJson["key"] = entry.key;
+                eJson["treeFileName"] = entry.treeFileName;
+                eJson["filePath"] = entry.filePath;
+                eJson["moduleName"] = entry.moduleName;
+                eJson["className"] = entry.className;
 
-            btJson["savedEntityProperties"] = nlohmann::json::object();
-            btJson["savedIntProperties"] = nlohmann::json::object();
-            btJson["savedFloatProperties"] = nlohmann::json::object();
-            btJson["savedBoolProperties"] = nlohmann::json::object();
-            btJson["savedVector2Properties"] = nlohmann::json::object();
-            btJson["savedVector3Properties"] = nlohmann::json::object();
-            btJson["savedStringProperties"] = nlohmann::json::object();
 
-            for (const auto& [propName, entityValue] : c->savedEntityProperties)
-                btJson["savedEntityProperties"][propName] = entityValue;
-            for (const auto& [propName, intValue] : c->savedIntProperties)
-                btJson["savedIntProperties"][propName] = intValue;
-            for (const auto& [propName, floatValue] : c->savedFloatProperties)
-                btJson["savedFloatProperties"][propName] = floatValue;
-            for (const auto& [propName, boolValue] : c->savedBoolProperties)
-                btJson["savedBoolProperties"][propName] = boolValue;
-            for (const auto& [propName, vector2Value] : c->savedVector2Properties)
-                btJson["savedVector2Properties"][propName] = { vector2Value.x, vector2Value.y };
-            for (const auto& [propName, vector3Value] : c->savedVector3Properties)
-                btJson["savedVector3Properties"][propName] = { vector3Value.x, vector3Value.y, vector3Value.z };
-            for (const auto& [propName, stringValue] : c->savedStringProperties)
-                btJson["savedStringProperties"][propName] = stringValue;
+                eJson["savedEntityProperties"] = nlohmann::json::object();
+                eJson["savedIntProperties"] = nlohmann::json::object();
+                eJson["savedFloatProperties"] = nlohmann::json::object();
+                eJson["savedBoolProperties"] = nlohmann::json::object();
+                eJson["savedVector2Properties"] = nlohmann::json::object();
+                eJson["savedVector3Properties"] = nlohmann::json::object();
+                eJson["savedStringProperties"] = nlohmann::json::object();
+
+                for (const auto& [propName, entityValue] : entry.savedEntityProperties)
+                    eJson["savedEntityProperties"][propName] = entityValue;
+                for (const auto& [propName, intValue] : entry.savedIntProperties)
+                    eJson["savedIntProperties"][propName] = intValue;
+                for (const auto& [propName, floatValue] : entry.savedFloatProperties)
+                    eJson["savedFloatProperties"][propName] = floatValue;
+                for (const auto& [propName, boolValue] : entry.savedBoolProperties)
+                    eJson["savedBoolProperties"][propName] = boolValue;
+                for (const auto& [propName, vector2Value] : entry.savedVector2Properties)
+                    eJson["savedVector2Properties"][propName] = { vector2Value.x, vector2Value.y };
+                for (const auto& [propName, vector3Value] : entry.savedVector3Properties)
+                    eJson["savedVector3Properties"][propName] = { vector3Value.x, vector3Value.y, vector3Value.z };
+                for (const auto& [propName, stringValue] : entry.savedStringProperties)
+                    eJson["savedStringProperties"][propName] = stringValue;
+                
+
+                btJson["entries"].push_back(std::move(eJson));
+            }
         }
 
         // ComboTreeComponent
         if (registry->HasComponent<ComboTreeComponent>(entity))
         {
             auto* c = registry->GetComponent<ComboTreeComponent>(entity);
-            auto& btJson = entityJson["components"]["ComboTreeComponent"];
+            auto& ctJson = entityJson["components"]["ComboTreeComponent"];
+            ctJson["activeKey"] = c->activeKey;
+            ctJson["entries"] = nlohmann::json::array();
 
-            btJson["treeFileName"] = c->treeFileName;
-            btJson["filePath"] = c->filePath;
-            btJson["moduleName"] = c->moduleName;
-            btJson["className"] = c->className;
+            for (const auto& entry : c->entries)
+            {
+                nlohmann::json eJson;
+                eJson["key"] = entry.key;
+                eJson["treeFileName"] = entry.treeFileName;
+                eJson["filePath"] = entry.filePath;
+                eJson["moduleName"] = entry.moduleName;
+                eJson["className"] = entry.className;
 
-            btJson["savedEntityProperties"] = nlohmann::json::object();
-            btJson["savedIntProperties"] = nlohmann::json::object();
-            btJson["savedFloatProperties"] = nlohmann::json::object();
-            btJson["savedBoolProperties"] = nlohmann::json::object();
-            btJson["savedVector2Properties"] = nlohmann::json::object();
-            btJson["savedVector3Properties"] = nlohmann::json::object();
-            btJson["savedStringProperties"] = nlohmann::json::object();
+                eJson["savedEntityProperties"] = nlohmann::json::object();
+                eJson["savedIntProperties"] = nlohmann::json::object();
+                eJson["savedFloatProperties"] = nlohmann::json::object();
+                eJson["savedBoolProperties"] = nlohmann::json::object();
+                eJson["savedVector2Properties"] = nlohmann::json::object();
+                eJson["savedVector3Properties"] = nlohmann::json::object();
+                eJson["savedStringProperties"] = nlohmann::json::object();
 
-            for (const auto& [propName, entityValue] : c->savedEntityProperties)
-                btJson["savedEntityProperties"][propName] = entityValue;
-            for (const auto& [propName, intValue] : c->savedIntProperties)
-                btJson["savedIntProperties"][propName] = intValue;
-            for (const auto& [propName, floatValue] : c->savedFloatProperties)
-                btJson["savedFloatProperties"][propName] = floatValue;
-            for (const auto& [propName, boolValue] : c->savedBoolProperties)
-                btJson["savedBoolProperties"][propName] = boolValue;
-            for (const auto& [propName, vector2Value] : c->savedVector2Properties)
-                btJson["savedVector2Properties"][propName] = { vector2Value.x, vector2Value.y };
-            for (const auto& [propName, vector3Value] : c->savedVector3Properties)
-                btJson["savedVector3Properties"][propName] = { vector3Value.x, vector3Value.y, vector3Value.z };
-            for (const auto& [propName, stringValue] : c->savedStringProperties)
-                btJson["savedStringProperties"][propName] = stringValue;
+                for (const auto& [propName, entityValue] : entry.savedEntityProperties)
+                    eJson["savedEntityProperties"][propName] = entityValue;
+                for (const auto& [propName, intValue] : entry.savedIntProperties)
+                    eJson["savedIntProperties"][propName] = intValue;
+                for (const auto& [propName, floatValue] : entry.savedFloatProperties)
+                    eJson["savedFloatProperties"][propName] = floatValue;
+                for (const auto& [propName, boolValue] : entry.savedBoolProperties)
+                    eJson["savedBoolProperties"][propName] = boolValue;
+                for (const auto& [propName, vector2Value] : entry.savedVector2Properties)
+                    eJson["savedVector2Properties"][propName] = { vector2Value.x, vector2Value.y };
+                for (const auto& [propName, vector3Value] : entry.savedVector3Properties)
+                    eJson["savedVector3Properties"][propName] = { vector3Value.x, vector3Value.y, vector3Value.z };
+                for (const auto& [propName, stringValue] : entry.savedStringProperties)
+                    eJson["savedStringProperties"][propName] = stringValue;
+
+                ctJson["entries"].push_back(std::move(eJson));
+            }
         }
 
         // TagComponent
@@ -1060,169 +1082,219 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         {
             const auto& btJson = componentsJson["BehaviorTreeComponent"];
             BehaviorTreeComponent comp;
+            comp.activeKey = btJson.value("activeKey", "");
 
-            comp.treeFileName = btJson.value("treeFileName", "");
-            comp.filePath = btJson.value("filePath", "");
-            comp.moduleName = btJson.value("moduleName", "");
-            comp.className = btJson.value("className", "");
-            comp.aiScriptHandle = engine ? engine->BuildScriptModule(comp.moduleName, comp.className, comp.filePath) : Detail::ScriptHandle::Invalid();
-
-            // Entity型（IDの再マッピングを行う）
-            if (btJson.contains("savedEntityProperties") && btJson["savedEntityProperties"].is_object())
+            // entriesの復元
+            if (btJson.contains("entries") && btJson["entries"].is_array())
             {
-                for (const auto& [propName, entityValue] : btJson["savedEntityProperties"].items())
+                for (const auto& entryJson : btJson["entries"])
                 {
-                    Entity oldEntity = entityValue.get<Entity>();
-                    if (oldEntity != kNullEntity && idMap.find(oldEntity) != idMap.end())
+                    BehaviorTreeEntry entry;
+                    entry.key = entryJson.value("key", "");
+                    entry.treeFileName = entryJson.value("treeFileName", "");
+                    entry.filePath = entryJson.value("filePath", "");
+                    entry.moduleName = entryJson.value("moduleName", "");
+                    entry.className = entryJson.value("className", "");
+
+                    // スクリプトハンドルの復元
+                    if (engine && !entry.filePath.empty())
                     {
-                        comp.savedEntityProperties[propName] = idMap[oldEntity];
+                        entry.aiScriptHandle = engine->BuildScriptModule(entry.moduleName, entry.className, entry.filePath);
                     }
-                    else
+
+                    // Entity型（IDの再マッピングを行う）
+                    if (entryJson.contains("savedEntityProperties") && entryJson["savedEntityProperties"].is_object())
                     {
-                        comp.savedEntityProperties[propName] = kNullEntity;
+                        for (const auto& [propName, entityValue] : entryJson["savedEntityProperties"].items())
+                        {
+                            Entity oldEntity = entityValue.get<Entity>();
+                            if (oldEntity != kNullEntity && idMap.find(oldEntity) != idMap.end())
+                            {
+                                entry.savedEntityProperties[propName] = idMap[oldEntity];
+                            }
+                            else
+                            {
+                                entry.savedEntityProperties[propName] = kNullEntity;
+                            }
+                        }
                     }
+
+                    // int型
+                    if (entryJson.contains("savedIntProperties") && entryJson["savedIntProperties"].is_object())
+                    {
+                        for (const auto& [propName, intValue] : entryJson["savedIntProperties"].items())
+                        {
+                            entry.savedIntProperties[propName] = intValue.get<int>();
+                        }
+                    }
+
+                    // float型
+                    if (entryJson.contains("savedFloatProperties") && entryJson["savedFloatProperties"].is_object())
+                    {
+                        for (const auto& [propName, floatValue] : entryJson["savedFloatProperties"].items())
+                        {
+                            entry.savedFloatProperties[propName] = floatValue.get<float>();
+                        }
+                    }
+
+                    // bool型
+                    if (entryJson.contains("savedBoolProperties") && entryJson["savedBoolProperties"].is_object())
+                    {
+                        for (const auto& [propName, boolValue] : entryJson["savedBoolProperties"].items())
+                        {
+                            entry.savedBoolProperties[propName] = boolValue.get<bool>();
+                        }
+                    }
+
+                    // Vector2型
+                    if (entryJson.contains("savedVector2Properties") && entryJson["savedVector2Properties"].is_object())
+                    {
+                        for (const auto& [propName, vector2Value] : entryJson["savedVector2Properties"].items())
+                        {
+                            entry.savedVector2Properties[propName] = Vector2(
+                                vector2Value[0].get<float>(),
+                                vector2Value[1].get<float>()
+                            );
+                        }
+                    }
+
+                    // Vector3型
+                    if (entryJson.contains("savedVector3Properties") && entryJson["savedVector3Properties"].is_object())
+                    {
+                        for (const auto& [propName, vector3Value] : entryJson["savedVector3Properties"].items())
+                        {
+                            entry.savedVector3Properties[propName] = Vector3(
+                                vector3Value[0].get<float>(),
+                                vector3Value[1].get<float>(),
+                                vector3Value[2].get<float>()
+                            );
+                        }
+                    }
+
+                    // string型
+                    if (entryJson.contains("savedStringProperties") && entryJson["savedStringProperties"].is_object())
+                    {
+                        for (const auto& [propName, stringValue] : entryJson["savedStringProperties"].items())
+                        {
+                            entry.savedStringProperties[propName] = stringValue.get<std::string>();
+                        }
+                    }
+
+                    // エントリを追加
+                    comp.entries.push_back(std::move(entry));
                 }
             }
 
-            // int型
-            if (btJson.contains("savedIntProperties") && btJson["savedIntProperties"].is_object())
-            {
-                for (const auto& [propName, intValue] : btJson["savedIntProperties"].items())
-                {
-                    comp.savedIntProperties[propName] = intValue.get<int>();
-                }
-            }
-
-            // float型
-            if (btJson.contains("savedFloatProperties") && btJson["savedFloatProperties"].is_object())
-            {
-                for (const auto& [propName, floatValue] : btJson["savedFloatProperties"].items())
-                {
-                    comp.savedFloatProperties[propName] = floatValue.get<float>();
-                }
-            }
-
-            // bool型
-            if (btJson.contains("savedBoolProperties") && btJson["savedBoolProperties"].is_object())
-            {
-                for (const auto& [propName, boolValue] : btJson["savedBoolProperties"].items())
-                {
-                    comp.savedBoolProperties[propName] = boolValue.get<bool>();
-                }
-            }
-
-            // Vector2型
-            if (btJson.contains("savedVector2Properties") && btJson["savedVector2Properties"].is_object())
-            {
-                for (const auto& [propName, vector2Value] : btJson["savedVector2Properties"].items())
-                {
-                    comp.savedVector2Properties[propName] = Vector2(
-                        vector2Value[0].get<float>(),
-                        vector2Value[1].get<float>()
-                    );
-                }
-            }
-
-            // Vector3型
-            if (btJson.contains("savedVector3Properties") && btJson["savedVector3Properties"].is_object())
-            {
-                for (const auto& [propName, vector3Value] : btJson["savedVector3Properties"].items())
-                {
-                    comp.savedVector3Properties[propName] = Vector3(
-                        vector3Value[0].get<float>(),
-                        vector3Value[1].get<float>(),
-                        vector3Value[2].get<float>()
-                    );
-                }
-            }
-
-            // レジストリに BehaviorTreeComponent を追加
             registry->AddComponent<BehaviorTreeComponent>(newId, comp);
         }
 
         // ComboTreeComponent の復元
         if (componentsJson.contains("ComboTreeComponent"))
         {
-            const auto& btJson = componentsJson["ComboTreeComponent"];
+            const auto& ctJson = componentsJson["ComboTreeComponent"];
             ComboTreeComponent comp;
+            comp.activeKey = ctJson.value("activeKey", "");
 
-            comp.treeFileName = btJson.value("treeFileName", "");
-            comp.filePath = btJson.value("filePath", "");
-            comp.moduleName = btJson.value("moduleName", "");
-            comp.className = btJson.value("className", "");
-            comp.comboScriptHandle = engine ? engine->BuildScriptModule(comp.moduleName, comp.className, comp.filePath) : Detail::ScriptHandle::Invalid();
-
-            // Entity型（IDの再マッピングを行う）
-            if (btJson.contains("savedEntityProperties") && btJson["savedEntityProperties"].is_object())
+            // entriesの復元
+            if (ctJson.contains("entries") && ctJson["entries"].is_array())
             {
-                for (const auto& [propName, entityValue] : btJson["savedEntityProperties"].items())
+                for (const auto& entryJson : ctJson["entries"])
                 {
-                    Entity oldEntity = entityValue.get<Entity>();
-                    if (oldEntity != kNullEntity && idMap.find(oldEntity) != idMap.end())
+                    ComboTreeEntry entry;
+                    entry.key = entryJson.value("key", "");
+                    entry.treeFileName = entryJson.value("treeFileName", "");
+                    entry.filePath = entryJson.value("filePath", "");
+                    entry.moduleName = entryJson.value("moduleName", "");
+                    entry.className = entryJson.value("className", "");
+
+                    // スクリプトハンドルの復元
+                    if (engine && !entry.filePath.empty())
                     {
-                        comp.savedEntityProperties[propName] = idMap[oldEntity];
+                        entry.comboScriptHandle = engine->BuildScriptModule(entry.moduleName, entry.className, entry.filePath);
                     }
-                    else
+
+                    // Entity型（IDの再マッピングを行う）
+                    if (entryJson.contains("savedEntityProperties") && entryJson["savedEntityProperties"].is_object())
                     {
-                        comp.savedEntityProperties[propName] = kNullEntity;
+                        for (const auto& [propName, entityValue] : entryJson["savedEntityProperties"].items())
+                        {
+                            Entity oldEntity = entityValue.get<Entity>();
+                            if (oldEntity != kNullEntity && idMap.find(oldEntity) != idMap.end())
+                            {
+                                entry.savedEntityProperties[propName] = idMap[oldEntity];
+                            }
+                            else
+                            {
+                                entry.savedEntityProperties[propName] = kNullEntity;
+                            }
+                        }
                     }
+
+                    // int型
+                    if (entryJson.contains("savedIntProperties") && entryJson["savedIntProperties"].is_object())
+                    {
+                        for (const auto& [propName, intValue] : entryJson["savedIntProperties"].items())
+                        {
+                            entry.savedIntProperties[propName] = intValue.get<int>();
+                        }
+                    }
+
+                    // float型
+                    if (entryJson.contains("savedFloatProperties") && entryJson["savedFloatProperties"].is_object())
+                    {
+                        for (const auto& [propName, floatValue] : entryJson["savedFloatProperties"].items())
+                        {
+                            entry.savedFloatProperties[propName] = floatValue.get<float>();
+                        }
+                    }
+
+                    // bool型
+                    if (entryJson.contains("savedBoolProperties") && entryJson["savedBoolProperties"].is_object())
+                    {
+                        for (const auto& [propName, boolValue] : entryJson["savedBoolProperties"].items())
+                        {
+                            entry.savedBoolProperties[propName] = boolValue.get<bool>();
+                        }
+                    }
+
+                    // Vector2型
+                    if (entryJson.contains("savedVector2Properties") && entryJson["savedVector2Properties"].is_object())
+                    {
+                        for (const auto& [propName, vector2Value] : entryJson["savedVector2Properties"].items())
+                        {
+                            entry.savedVector2Properties[propName] = Vector2(
+                                vector2Value[0].get<float>(),
+                                vector2Value[1].get<float>()
+                            );
+                        }
+                    }
+
+                    // Vector3型
+                    if (entryJson.contains("savedVector3Properties") && entryJson["savedVector3Properties"].is_object())
+                    {
+                        for (const auto& [propName, vector3Value] : entryJson["savedVector3Properties"].items())
+                        {
+                            entry.savedVector3Properties[propName] = Vector3(
+                                vector3Value[0].get<float>(),
+                                vector3Value[1].get<float>(),
+                                vector3Value[2].get<float>()
+                            );
+                        }
+                    }
+
+                    // string型
+                    if (entryJson.contains("savedStringProperties") && entryJson["savedStringProperties"].is_object())
+                    {
+                        for (const auto& [propName, stringValue] : entryJson["savedStringProperties"].items())
+                        {
+                            entry.savedStringProperties[propName] = stringValue.get<std::string>();
+                        }
+                    }
+
+                    comp.entries.push_back(std::move(entry));
                 }
             }
 
-            // int型
-            if (btJson.contains("savedIntProperties") && btJson["savedIntProperties"].is_object())
-            {
-                for (const auto& [propName, intValue] : btJson["savedIntProperties"].items())
-                {
-                    comp.savedIntProperties[propName] = intValue.get<int>();
-                }
-            }
-
-            // float型
-            if (btJson.contains("savedFloatProperties") && btJson["savedFloatProperties"].is_object())
-            {
-                for (const auto& [propName, floatValue] : btJson["savedFloatProperties"].items())
-                {
-                    comp.savedFloatProperties[propName] = floatValue.get<float>();
-                }
-            }
-
-            // bool型
-            if (btJson.contains("savedBoolProperties") && btJson["savedBoolProperties"].is_object())
-            {
-                for (const auto& [propName, boolValue] : btJson["savedBoolProperties"].items())
-                {
-                    comp.savedBoolProperties[propName] = boolValue.get<bool>();
-                }
-            }
-
-            // Vector2型
-            if (btJson.contains("savedVector2Properties") && btJson["savedVector2Properties"].is_object())
-            {
-                for (const auto& [propName, vector2Value] : btJson["savedVector2Properties"].items())
-                {
-                    comp.savedVector2Properties[propName] = Vector2(
-                        vector2Value[0].get<float>(),
-                        vector2Value[1].get<float>()
-                    );
-                }
-            }
-
-            // Vector3型
-            if (btJson.contains("savedVector3Properties") && btJson["savedVector3Properties"].is_object())
-            {
-                for (const auto& [propName, vector3Value] : btJson["savedVector3Properties"].items())
-                {
-                    comp.savedVector3Properties[propName] = Vector3(
-                        vector3Value[0].get<float>(),
-                        vector3Value[1].get<float>(),
-                        vector3Value[2].get<float>()
-                    );
-                }
-            }
-
-
-            // レジストリに ComboTreeComponent を追加
             registry->AddComponent<ComboTreeComponent>(newId, comp);
         }
 

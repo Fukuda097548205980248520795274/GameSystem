@@ -363,6 +363,7 @@
     <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.cpp" />
     <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.cpp" />
     <ClCompile Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.cpp" />
+    <ClCompile Include="Source\Tool\ComboTree\ComboTreeSystem\ComboTreeSystem.cpp" />
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -657,6 +658,7 @@
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeFactory\ComboTreeFactory.hpp" />
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.hpp" />
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.hpp" />
+    <ClInclude Include="Source\Tool\ComboTree\ComboTreeSystem\ComboTreeSystem.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\ComponentECS.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\DataForGPU\DataForGPU.hpp" />
     <ClInclude Include="Source\Tool\ECS\ECSEditor\ECSEditor.hpp" />

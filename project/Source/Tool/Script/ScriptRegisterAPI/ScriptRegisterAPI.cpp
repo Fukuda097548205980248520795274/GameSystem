@@ -155,6 +155,60 @@ namespace
 
         return resultArray;
     }
+
+    /// @brief 指定エンティティのビヘイビアツリー切り替えを予約するヘルパー
+    /// @param entity 
+    /// @param key 
+    /// @return 
+    bool RequestBehaviorTreeSwitch(Entity entity, const std::string& key)
+    {
+        auto engine = Engine::GetInstance();
+        auto registry = engine ? engine->GetRegistryECS() : nullptr;
+        if (!registry || entity == kNullEntity) return false;
+
+        if (!registry->HasComponent<BehaviorTreeComponent>(entity))
+        {
+            engine->Log(LogLevel::Warning, "BehaviorTree::Switch 失敗: エンティティが BehaviorTreeComponent を持っていません (ID: " + std::to_string(entity) + ")");
+            return false;
+        }
+
+        auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+        if (!btComp || !btComp->FindEntry(key))
+        {
+            engine->Log(LogLevel::Warning, "BehaviorTree::Switch 失敗: 指定されたキーが見つかりません: " + key + " (Entity ID: " + std::to_string(entity) + ")");
+            return false;
+        }
+
+        btComp->pendingKey = key;
+        return true;
+    }
+
+    /// @brief 指定エンティティのコンボツリー切り替えを予約するヘルパー
+    /// @param entity 
+    /// @param key 
+    /// @return 
+    bool RequestComboTreeSwitch(Entity entity, const std::string& key)
+    {
+        auto engine = Engine::GetInstance();
+        auto registry = engine ? engine->GetRegistryECS() : nullptr;
+        if (!registry || entity == kNullEntity) return false;
+
+        if (!registry->HasComponent<ComboTreeComponent>(entity))
+        {
+            engine->Log(LogLevel::Warning, "ComboTree::Switch 失敗: エンティティが ComboTreeComponent を持っていません (ID: " + std::to_string(entity) + ")");
+            return false;
+        }
+
+        auto* ctComp = registry->GetComponent<ComboTreeComponent>(entity);
+        if (!ctComp || !ctComp->FindEntry(key))
+        {
+            engine->Log(LogLevel::Warning, "ComboTree::Switch 失敗: 指定されたキーが見つかりません: " + key + " (Entity ID: " + std::to_string(entity) + ")");
+            return false;
+        }
+
+        ctComp->pendingKey = key;
+        return true;
+    }
 }
 
 /// @brief 数学APIをスクリプトエンジンに登録する
@@ -616,10 +670,164 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
 /// @param scriptEngine
 void Detail::ScriptRegisterAPI::RegisterAIAPI(asIScriptEngine* scriptEngine)
 {
+    // BehaviorState enum の登録
+    scriptEngine->RegisterEnum("BehaviorState");
+    scriptEngine->RegisterEnumValue("BehaviorState", "Running", static_cast<int>(BehaviorTree::State::Running));
+    scriptEngine->RegisterEnumValue("BehaviorState", "Success", static_cast<int>(BehaviorTree::State::Success));
+    scriptEngine->RegisterEnumValue("BehaviorState", "Failure", static_cast<int>(BehaviorTree::State::Failure));
+
+    // BehaviorTree 名前空間を設定
+    scriptEngine->SetDefaultNamespace("BehaviorTree");
+
+    // 自身のツリー切り替えを予約する
+    scriptEngine->RegisterGlobalFunction("bool Switch(const string &in key)",
+        asFUNCTIONPR([](const std::string& key) -> bool {
+            return RequestBehaviorTreeSwitch(GetActiveEntity(), key);
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    // 指定エンティティのツリー切り替えを予約する
+    scriptEngine->RegisterGlobalFunction("bool Switch(Entity target, const string &in key)",
+        asFUNCTIONPR([](Entity target, const std::string& key) -> bool {
+            return RequestBehaviorTreeSwitch(target, key);
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    // 自身の現在アクティブなキーを取得する
+    scriptEngine->RegisterGlobalFunction("string GetActiveKey()",
+        asFUNCTIONPR([]() -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<BehaviorTreeComponent>(entity))
+            {
+                return registry->GetComponent<BehaviorTreeComponent>(entity)->activeKey;
+            }
+            return "";
+            }, (), std::string), asCALL_CDECL);
+
+    // 指定エンティティの現在アクティブなキーを取得する
+    scriptEngine->RegisterGlobalFunction("string GetActiveKey(Entity target)",
+        asFUNCTIONPR([](Entity target) -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<BehaviorTreeComponent>(target))
+            {
+                return registry->GetComponent<BehaviorTreeComponent>(target)->activeKey;
+            }
+            return "";
+            }, (Entity), std::string), asCALL_CDECL);
+
+    // 自身の切替予約中キーを取得する（未予約なら空文字）
+    scriptEngine->RegisterGlobalFunction("string GetPendingKey()",
+        asFUNCTIONPR([]() -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<BehaviorTreeComponent>(entity))
+            {
+                return registry->GetComponent<BehaviorTreeComponent>(entity)->pendingKey;
+            }
+            return "";
+            }, (), std::string), asCALL_CDECL);
+
+    // 指定キーのエントリが存在するか確認する
+    scriptEngine->RegisterGlobalFunction("bool HasKey(const string &in key)",
+        asFUNCTIONPR([](const std::string& key) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<BehaviorTreeComponent>(entity))
+            {
+                return registry->GetComponent<BehaviorTreeComponent>(entity)->FindEntry(key) != nullptr;
+            }
+            return false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    // 切り替え予約をキャンセルする
+    scriptEngine->RegisterGlobalFunction("void CancelSwitch()",
+        asFUNCTIONPR([]() -> void {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<BehaviorTreeComponent>(entity))
+            {
+                registry->GetComponent<BehaviorTreeComponent>(entity)->pendingKey.clear();
+            }
+            }, (), void), asCALL_CDECL);
+
+    // デフォルトの名前空間に戻す
+    scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief コンボ関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterComboAPI(asIScriptEngine* scriptEngine)
+{
     // ComboState enum の登録
     scriptEngine->RegisterEnum("ComboState");
     scriptEngine->RegisterEnumValue("ComboState", "Running", static_cast<int>(ComboState::Running));
     scriptEngine->RegisterEnumValue("ComboState", "Success", static_cast<int>(ComboState::Success));
     scriptEngine->RegisterEnumValue("ComboState", "Failure", static_cast<int>(ComboState::Failure));
     scriptEngine->RegisterEnumValue("ComboState", "Cancelable", static_cast<int>(ComboState::Cancelable));
+
+    scriptEngine->SetDefaultNamespace("ComboTree");
+
+    // ツリー切り替え予約（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("bool Switch(const string &in key)",
+        asFUNCTIONPR([](const std::string& key) -> bool {
+            return RequestComboTreeSwitch(GetActiveEntity(), key);
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool Switch(Entity target, const string &in key)",
+        asFUNCTIONPR([](Entity target, const std::string& key) -> bool {
+            return RequestComboTreeSwitch(target, key);
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    // 強制リセット（被弾・回避キャンセル時など）
+    scriptEngine->RegisterGlobalFunction("void Reset()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                if (auto* entry = registry->GetComponent<ComboTreeComponent>(entity)->GetActiveEntry())
+                {
+                    if (entry->comboTree) entry->comboTree->Reset();
+                }
+            }
+            }, (), void), asCALL_CDECL);
+
+    // コンボ実行中かどうか（移動スクリプト側での攻撃中判定に便利）
+    scriptEngine->RegisterGlobalFunction("bool IsAttacking()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                if (auto* entry = registry->GetComponent<ComboTreeComponent>(entity)->GetActiveEntry())
+                {
+                    return entry->comboTree && entry->comboTree->IsAttacking();
+                }
+            }
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    // 現在のアクティブキー取得
+    scriptEngine->RegisterGlobalFunction("string GetActiveKey()",
+        asFUNCTIONPR([]() -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                return registry->GetComponent<ComboTreeComponent>(entity)->activeKey;
+            }
+            return "";
+            }, (), std::string), asCALL_CDECL);
+
+    // 切り替え予約のキャンセル
+    scriptEngine->RegisterGlobalFunction("void CancelSwitch()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                registry->GetComponent<ComboTreeComponent>(entity)->pendingKey.clear();
+            }
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
 }
