@@ -130,6 +130,9 @@ private:
     /// @return 
     bool IsChildOfUtilitySelector(int nodeId) const;
 
+    /// @brief このエディタ専用の ImNodes コンテキストを生成・設定する
+    void BindEditorContext();
+
 
 private:
 

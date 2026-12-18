@@ -210,6 +210,9 @@ void BehaviorTreeEditor::AddSubTreeNode()
 /// @brief エディタを初期状態にリセットする
 void BehaviorTreeEditor::ClearEditor()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     nodes_.clear();
     links_.clear();
     currentId_ = 1;
@@ -234,6 +237,10 @@ void BehaviorTreeEditor::SaveCurrentTree()
 /// @param fileName 
 void BehaviorTreeEditor::LoadTree(const std::string& fileName)
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
+
     // ファイルから読み込む前にエディタを初期状態にリセットする
     ClearEditor();
     currentFileName_ = fileName;
@@ -417,9 +424,25 @@ bool BehaviorTreeEditor::IsChildOfUtilitySelector(int nodeId) const
     return false;
 }
 
+/// @brief このエディタ専用の ImNodes コンテキストを生成・設定する
+void BehaviorTreeEditor::BindEditorContext()
+{
+    // すでにコンテキストが存在する場合は何もしない
+    if (!editorContext_)
+    {
+        editorContext_ = ImNodes::EditorContextCreate();
+    }
+
+    // ImNodesのコンテキストを設定
+    ImNodes::EditorContextSet(editorContext_);
+}
+
 /// @brief 選択されているノードを削除する
 void BehaviorTreeEditor::DeleteSelectedNodes()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     int numSelectedNodes = ImNodes::NumSelectedNodes();
     int numSelectedLinks = ImNodes::NumSelectedLinks();
 

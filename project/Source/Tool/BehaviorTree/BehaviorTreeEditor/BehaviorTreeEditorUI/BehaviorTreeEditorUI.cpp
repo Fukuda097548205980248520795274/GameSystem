@@ -6,6 +6,9 @@ void BehaviorTreeEditor::DrawNodeTable()
 {
 #ifdef DEVELOPMENT
 
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     ImGui::Begin("ビヘイビアツリーエディタ", nullptr, ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
@@ -269,6 +272,9 @@ void BehaviorTreeEditor::DrawNodeTable()
 void BehaviorTreeEditor::DrawPropertyWindow()
 {
 #ifdef DEVELOPMENT
+
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
 
     // プロパティウィンドウの開始
     ImGui::Begin("ノードプロパティ");
@@ -1038,6 +1044,12 @@ void BehaviorTreeEditor::DrawScriptClassFilterCombo()
 void BehaviorTreeEditor::DrawAssetTab()
 {
 #ifdef DEVELOPMENT
+
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
+
+    // 保存確認ポップアップを開くかどうかのフラグ
     bool requestSavePopup = false;
 
     // 新規ツリーボタン

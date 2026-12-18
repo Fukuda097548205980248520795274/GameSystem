@@ -4,12 +4,17 @@
 #include "ComboTreeEditorHistory/ComboTreeEditorHistory.hpp"
 #include "ComboTreeProjectManager/ComboTreeProjectManager.hpp"
 
+struct ImNodesEditorContext;
+
 class ComboTreeEditor
 {
 public:
 
     /// @brief コンストラクタ
     ComboTreeEditor();
+
+    /// @brief デストラクタ
+    ~ComboTreeEditor();
 
     /// @brief ノードを追加する
     /// @param type 
@@ -113,6 +118,9 @@ private:
     /// @return 
     int FindRootNodeId() const;
 
+    /// @brief このエディタ専用の ImNodes コンテキストを生成・設定する
+    void BindEditorContext();
+
 
 private:
 
@@ -142,5 +150,8 @@ private:
 
     // ノードをドラッグ中かどうかのフラグ
     bool isDraggingNode_ = false;
+
+    // エディタのコンテキスト
+    ImNodesEditorContext* editorContext_ = nullptr;
 };
 

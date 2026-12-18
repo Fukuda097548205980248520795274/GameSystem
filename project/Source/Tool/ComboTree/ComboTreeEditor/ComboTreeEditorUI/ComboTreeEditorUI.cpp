@@ -206,6 +206,9 @@ void ComboTreeEditor::DrawAssetTab()
 /// @brief ノードエディタを描画する
 void ComboTreeEditor::DrawNodeEditor()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     ImGui::Begin("コンボツリーエディタ");
 
     // ファイルが選択されていない場合はノードエディタを描画せずに終了
@@ -220,35 +223,6 @@ void ComboTreeEditor::DrawNodeEditor()
 
     ImNodes::BeginNodeEditor();
 
-
-    // ドラッグによる座標変更の検知と履歴保存
-    for (auto& node : nodes_)
-    {
-        ImVec2 gridPos = ImNodes::GetNodeGridSpacePos(node.id);
-
-        // 無効な座標の場合は、以前の座標を復元する
-        if (node.pos.x == -99999.0f && node.pos.y == -99999.0f)
-        {
-            node.pos = Vector2(gridPos.x, gridPos.y);
-            continue;
-        }
-
-        // ノードがドラッグされている場合は、座標を更新して履歴に保存
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
-        {
-            if (gridPos.x != node.pos.x || gridPos.y != node.pos.y)
-            {
-                if (!isDraggingNode_)
-                {
-                    HandleChange();
-                    isDraggingNode_ = true;
-                }
-
-                // 座標を更新
-                node.pos = Vector2(gridPos.x, gridPos.y);
-            }
-        }
-    }
 
     // マウスの左クリックが離されたら、ドラッグ終了フラグをリセット
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Left))
@@ -371,6 +345,65 @@ void ComboTreeEditor::DrawNodeEditor()
     }
 
 
+    if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive())
+    {
+        ImGuiIO& io = ImGui::GetIO();
+
+        // Ctrl + Sで保存
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))
+        {
+            if (!currentFileName_.empty())
+            {
+                SaveToFile();
+            }
+        }
+
+        // Ctrl + Cでコピー
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C))
+        {
+            clipboard_->HandleCopy(nodes_, links_);
+        }
+
+        // Ctrl + Vで貼り付け
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
+        {
+            clipboard_->HandlePaste(*this);
+        }
+
+        // Ctrl + Zで元に戻す
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z))
+        {
+            history_->Undo(*this);
+        }
+
+        // Ctrl + Yでやり直す
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y))
+        {
+            history_->Redo(*this);
+        }
+
+        // Deleteキー Backspaceキー で選択されたノードを削除
+        if (ImNodes::NumSelectedNodes() > 0 && (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)))
+        {
+            DeleteSelectedNodes();
+
+        }
+
+        // Ctrl + 右クリック でリンクを削除
+        DeleteLink();
+
+        // Homeキー または Ctrl + F でルートノードにカメラを移動
+        if (ImGui::IsKeyPressed(ImGuiKey_Home) || (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F)))
+        {
+            int rootId = FindRootNodeId();
+            if (rootId != -1)
+            {
+                ImNodes::EditorContextMoveToNode(rootId);
+            }
+        }
+    }
+
+
 
     // リンク作成時の処理
     int startPinId, endPinId;
@@ -420,6 +453,9 @@ void ComboTreeEditor::DrawNodeEditor()
 /// @brief プロパティパネルを描画する
 void ComboTreeEditor::DrawPropertyPanel()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     // プロパティウィンドウの描画
     ImGui::Begin("コンボツリープロパティ");
 

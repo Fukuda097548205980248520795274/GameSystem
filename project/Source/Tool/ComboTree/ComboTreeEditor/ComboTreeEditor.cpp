@@ -16,10 +16,23 @@ ComboTreeEditor::ComboTreeEditor()
     history_ = std::make_unique<ComboTreeEditorHistory>();
 }
 
+/// @brief デストラクタ
+ComboTreeEditor::~ComboTreeEditor()
+{
+    if (editorContext_)
+    {
+        ImNodes::EditorContextFree(editorContext_);
+        editorContext_ = nullptr;
+    }
+}
+
 /// @brief ノードを追加する
 /// @param type 
 void ComboTreeEditor::AddNode()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     // 変更があったことを通知
     HandleChange();
 
@@ -68,6 +81,9 @@ std::unique_ptr<ComboTree> ComboTreeEditor::CreateTree(const std::string& fileNa
 /// @brief エディタを初期状態にリセットする
 void ComboTreeEditor::ClearEditor()
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     nodes_.clear();
     links_.clear();
     currentId_ = 1;
@@ -95,6 +111,9 @@ void ComboTreeEditor::SaveToFile()
 /// @param filePath 
 void ComboTreeEditor::LoadFromFile(const std::string& fileName)
 {
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
+
     // エディタを初期状態にリセット
     ClearEditor();
 
@@ -141,63 +160,8 @@ void ComboTreeEditor::DrawUI()
 {
 #ifdef DEVELOPMENT
 
-    if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive())
-    {
-        ImGuiIO& io = ImGui::GetIO();
-
-        // Ctrl + Sで保存
-        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))
-        {
-            if (!currentFileName_.empty())
-            {
-                SaveToFile();
-            }
-        }
-
-        // Ctrl + Cでコピー
-        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C))
-        {
-            clipboard_->HandleCopy(nodes_, links_);
-        }
-
-        // Ctrl + Vで貼り付け
-        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
-        {
-            clipboard_->HandlePaste(*this);
-        }
-
-        // Ctrl + Zで元に戻す
-        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z))
-        {
-            history_->Undo(*this);
-        }
-
-        // Ctrl + Yでやり直す
-        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y))
-        {
-            history_->Redo(*this);
-        }
-
-        // Deleteキー Backspaceキー で選択されたノードを削除
-        if (ImNodes::NumSelectedNodes() > 0 && (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)))
-        {
-            DeleteSelectedNodes();
-
-        }
-
-        // Ctrl + 右クリック でリンクを削除
-        DeleteLink();
-
-        // Homeキー または Ctrl + F でルートノードにカメラを移動
-        if (ImGui::IsKeyPressed(ImGuiKey_Home) || (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F)))
-        {
-            int rootId = FindRootNodeId();
-            if (rootId != -1)
-            {
-                ImNodes::EditorContextMoveToNode(rootId);
-            }
-        }
-    }
+    // ImNodes のコンテキストを設定
+    BindEditorContext();
 
     // ノードエディタの描画
     DrawNodeEditor();
@@ -386,4 +350,17 @@ int ComboTreeEditor::FindRootNodeId() const
 
     // 複雑な循環参照などで見つからなかった場合は、先頭のノードを暫定ルートとする
     return nodes_.front().id;
+}
+
+/// @brief このエディタ専用の ImNodes コンテキストを生成・設定する
+void ComboTreeEditor::BindEditorContext()
+{
+    // すでにコンテキストが存在する場合は何もしない
+    if (!editorContext_)
+    {
+        editorContext_ = ImNodes::EditorContextCreate();
+    }
+
+    // ImNodesのコンテキストをこのエディタ専用のものに切り替える
+    ImNodes::EditorContextSet(editorContext_);
 }
