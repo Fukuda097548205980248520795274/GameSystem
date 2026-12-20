@@ -200,8 +200,25 @@ namespace
                     storage->savedEntityProperties[propName] = currentEntity;
                 }
 
-                std::string btnLabel = currentEntity != kNullEntity ? "Entity " + std::to_string(currentEntity) : "None (Entity)";
-                ImGui::Button(btnLabel.c_str(), ImVec2(-1, 0));
+                std::string btnLabel = "None (Entity)";
+                if (currentEntity != kNullEntity)
+                {
+                    auto* registry = engine->GetRegistryECS();
+                    if (registry)
+                    {
+                        if (auto* tag = registry->GetComponent<TagComponent>(currentEntity); tag && !tag->tag.empty())
+                            btnLabel = tag->tag + " (" + std::to_string(currentEntity) + ")";
+                        else
+                            btnLabel = "Entity " + std::to_string(currentEntity);
+
+                        if (registry->HasComponent<PrefabRenderComponent>(currentEntity))
+                            btnLabel += " [Prefab]";
+                    }
+                }
+
+                const float clearBtnWidth = 24.0f;
+                const float spacing = ImGui::GetStyle().ItemSpacing.x;
+                ImGui::Button((btnLabel + "##EntitySlot").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing, 0));
 
                 if (ImGui::BeginDragDropTarget())
                 {
@@ -212,6 +229,13 @@ namespace
                         if (livePropAddr) *(Entity*)livePropAddr = droppedEntity;
                     }
                     ImGui::EndDragDropTarget();
+                }
+
+                ImGui::SameLine();
+                if (ImGui::Button("×##ClearEntity", ImVec2(clearBtnWidth, 0)))
+                {
+                    storage->savedEntityProperties[propName] = kNullEntity;
+                    if (livePropAddr) *(Entity*)livePropAddr = kNullEntity;
                 }
             }
             else
@@ -467,11 +491,44 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragInt("描画順##描画", &render->priority, 1);
             });
 
-        // InstanceCountComponent
-        DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [this, engine](InstanceCountComponent* instanceCount)
+        // PrefabRenderComponent
+        DrawComponent<PrefabRenderComponent>(entity, "プレハブ (雛形)", [this, engine, entity](PrefabRenderComponent* prefab)
             {
-                ImGui::Text("インスタンス数##インスタンス数 : %d", instanceCount->count);
+                ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "プレハブ雛形（実行時は直接動作しません）");
+                ImGui::DragInt("描画順##プレハブ", &prefab->priority, 1);
+
+                if (ImGui::Button("シーンにインスタンス化", ImVec2(-1, 0)))
+                {
+                    if (engine)
+                    {
+                        selectedEntity_ = engine->InstantiatePrefab(entity);
+                    }
+                }
             });
+
+        // PrefabRenderInstanceComponent（誤削除を防ぐため canRemove = false）
+        DrawComponent<PrefabRenderInstanceComponent>(entity, "プレハブインスタンス", [this](PrefabRenderInstanceComponent* instance)
+            {
+                std::string sourceLabel = (instance->sourcePrefab != kNullEntity)
+                    ? GetEntityDisplayName(instance->sourcePrefab)
+                    : "なし (None)";
+
+                ImGui::Text("参照元プレハブ: %s", sourceLabel.c_str());
+
+                if (instance->sourcePrefab != kNullEntity)
+                {
+                    if (ImGui::Button("参照元プレハブを選択", ImVec2(-1, 0)))
+                    {
+                        selectedEntity_ = instance->sourcePrefab;
+                    }
+                }
+            }, false);
+
+        // InstanceCountComponent
+        DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [](InstanceCountComponent* instanceCount)
+            {
+                ImGui::Text("現在のインスタンス数 : %u", instanceCount->count);
+            }, false);
 
         // SkyboxComponent
         DrawComponent<SkyboxComponent>(entity, "スカイボックス", [this, engine](SkyboxComponent* skybox)
@@ -1407,6 +1464,13 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 }
 
                 ImGui::EndMenu();
+            }
+
+            if (!registry_->HasComponent<PrefabRenderComponent>(entity) &&
+                !registry_->HasComponent<PrefabRenderInstanceComponent>(entity) &&
+                ImGui::MenuItem("プレハブ (雛形)"))
+            {
+                registry_->AddComponent<PrefabRenderComponent>(entity, PrefabRenderComponent{});
             }
 
             if (!registry_->HasComponent<ColliderComponent>(entity) && ImGui::MenuItem("コライダー"))

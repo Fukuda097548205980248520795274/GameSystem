@@ -33,11 +33,12 @@ void Detail::RegistryECS::DestroyEntity(Entity entity)
 		auto hierarchy = GetComponent<HierarchyComponent>(entity);
 		if (hierarchy)
 		{
-			// 子エンティティも再帰的に削除
-			for (Entity child : hierarchy->children)
-			{
-				DestroyEntity(child);
-			}
+            // 子エンティティのコピーを作成してから削除する（再帰的に削除するため）
+            std::vector<Entity> childrenCopy = hierarchy->children;
+            for (Entity child : childrenCopy)
+            {
+                DestroyEntity(child);
+            }
 
 			// 親エンティティの子リストから削除する
 			if (hierarchy->parent != kNullEntity && HasComponent<HierarchyComponent>(hierarchy->parent))

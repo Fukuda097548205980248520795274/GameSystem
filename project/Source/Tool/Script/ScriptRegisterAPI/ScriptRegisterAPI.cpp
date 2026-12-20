@@ -101,6 +101,23 @@ namespace
         *registry->GetComponent<T>(entity) = component;
     }
 
+    /// @brief 指定エンティティのコンポーネントを設定するヘルパー
+    /// @tparam T 
+    /// @param targetEntity 
+    /// @param component 
+    template<typename T>
+    void SetComponentOfEntity(Entity targetEntity, const T& component)
+    {
+        auto registry = Engine::GetInstance()->GetRegistryECS();
+        if (!registry || targetEntity == kNullEntity || !registry->HasComponent<T>(targetEntity))
+        {
+            ThrowScriptException("ターゲットエンティティにコンポーネントを設定できません: " + std::string(typeid(T).name()));
+            return;
+        }
+
+        *registry->GetComponent<T>(targetEntity) = component;
+    }
+
     /// @brief コンポーネントのGet/Set関数をまとめて登録するヘルパー
     /// @tparam T 
     /// @param engine 
@@ -119,6 +136,10 @@ namespace
         // 設定関数
         std::string setDecl = "void Set" + typeName + "(const " + typeName + " &in)";
         r = scriptEngine->RegisterGlobalFunction(setDecl.c_str(), asFUNCTION(SetComponentFromScript<T>), asCALL_CDECL);
+
+        // エンティティ指定で設定する関数
+        std::string setTargetDecl = "void Set" + typeName + "(Entity target, const " + typeName + " &in)";
+        scriptEngine->RegisterGlobalFunction(setTargetDecl.c_str(), asFUNCTION(SetComponentOfEntity<T>), asCALL_CDECL);
     }
 
     /// @brief 指定されたタグを持つエンティティを検索する関数
@@ -664,6 +685,33 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             }, (const Vector3&), void), asCALL_CDECL);
 
     scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief プレハブ関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterPrefabAPI(asIScriptEngine* scriptEngine)
+{
+    // プレハブのインスタンス生成
+    scriptEngine->RegisterGlobalFunction("Entity Instantiate(Entity prefab)",
+        asFUNCTIONPR([](Entity prefab) -> Entity {
+            return Engine::GetInstance()->InstantiatePrefab(prefab);
+            }, (Entity), Entity), asCALL_CDECL);
+
+    // プレハブのインスタンス生成（位置・回転指定）
+    scriptEngine->RegisterGlobalFunction("Entity Instantiate(Entity prefab, const Vector3 &in pos, const Vector3 &in rot)",
+        asFUNCTIONPR([](Entity prefab, const Vector3& pos, const Vector3& rot) -> Entity {
+            return Engine::GetInstance()->GetRenderContext()->InstantiatePrefab(prefab, pos, rot);
+            }, (Entity, const Vector3&, const Vector3&), Entity), asCALL_CDECL);
+
+    // エンティティの破棄（遅延破棄キューへ積む）
+    scriptEngine->RegisterGlobalFunction("void Destroy(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            Engine::GetInstance()->QueueDestroyEntity(target);
+            }, (Entity), void), asCALL_CDECL);
+
+    // 自身のエンティティIDを取得
+    scriptEngine->RegisterGlobalFunction("Entity GetSelfEntity()",
+        asFUNCTION(GetActiveEntity), asCALL_CDECL);
 }
 
 /// @brief AI関連のAPIをスクリプトエンジンに登録する

@@ -687,6 +687,9 @@ void Detail::ScriptManager::RegisterEngineAPI()
     // Collision API の登録
     ScriptRegisterAPI::RegisterCollisionAPI(scriptEngine_);
 
+    // Prefab API の登録
+    ScriptRegisterAPI::RegisterPrefabAPI(scriptEngine_);
+
     // AI API の登録
     ScriptRegisterAPI::RegisterAIAPI(scriptEngine_);
 

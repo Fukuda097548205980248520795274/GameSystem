@@ -58,359 +58,54 @@ void Detail::ScriptSystem::Initialize()
 /// @param registry 
 void Detail::ScriptSystem::Update(RegistryECS* registry)
 {
-    // 有効なエンティティを取得
-    auto activeEntities = registry->GetActiveEntities();
+    if (!registry) return;
 
-    // スクリプトエンジンを取得
-    auto scriptEngine = scriptManager_->GetScriptEngine();
+    // Instantiate() による再確保を防ぐため値コピーで走査
+    auto activeEntities = registry->GetActiveEntities();
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
 
     for (Entity entity : activeEntities)
     {
-        // プレハブ（雛形）自体はスクリプトを実行しない
-        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
+        if (IsPrefabEntity(registry, entity)) continue;
 
-        // スクリプトコンポーネントを持っていない場合はスキップ
-        if (auto scriptComp = registry->GetComponent<ScriptComponent>(entity))
+        // 1. 未初期化のスクリプトを遅延初期化（シーン読込直後などのエンティティ用）
+        if (!InitializeEntity(registry, entity)) return;
+
+        // 2. 初期化中の再確保に備え、必ず再取得してから Update() を実行
+        auto* scriptComp = registry->GetComponent<ScriptComponent>(entity);
+        if (!scriptComp || !scriptComp->scriptObject || !scriptComp->updateFunc) continue;
+
+        asIScriptObject* scriptObj = scriptComp->scriptObject;
+        asIScriptFunction* updateFunc = scriptComp->updateFunc;
+        scriptObj->AddRef();
+
+        asIScriptContext* ctx = scriptEngine->RequestContext();
+        ctx->Prepare(updateFunc);
+        ctx->SetObject(scriptObj);
+        ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+        ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+        auto startTime = std::chrono::steady_clock::now();
+        ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+        int r = ctx->Execute();
+        bool hasError = (r != asEXECUTION_FINISHED);
+        if (hasError)
         {
-            // スクリプトハンドルが無効な場合はスキップ
-            if (!scriptComp->handle.IsValid()) continue;
-
-            // スクリプトインスタンスの生成（初回のみ）
-            if (!scriptComp->scriptObject)
-            {
-                // スクリプトがロードされていない場合はスキップ
-                if (!scriptManager_->EnsureLoaded(scriptComp->handle))continue;
-
-                // スクリプトモジュールを取得
-                std::string moduleName = scriptManager_->GetModuleName(scriptComp->handle);
-                asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
-                if (!mod) continue;
-
-                // スクリプトクラスの型情報を取得
-                std::string className = scriptManager_->GetScriptClass(scriptComp->handle);
-                asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
-                if (!type) continue;
-
-                // コンストラクタ呼び出し
-                asIScriptFunction* factory = type->GetFactoryByDecl((className + "@ " + className + "()").c_str());
-
-                // コンストラクタが見つからない場合はエラーログを出力してスキップ
-                if (!factory)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "スクリプトのコンストラクタが見つかりません: " + className);
-                    continue;
-                }
-
-                asIScriptContext* ctx = scriptEngine->RequestContext();
-                ctx->Prepare(factory);
-
-                // エンティティIDをスクリプト側に渡すためにユーザーデータとして設定
-                ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-
-                // 例外コールバック
-                ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-
-#ifdef DEVELOPMENT
-                // デバッグ用のラインコールバック
-                auto startTime = std::chrono::steady_clock::now();
-                ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
-#endif
-
-                // コンストラクタ
-                int r = ctx->Execute();
-                bool hasError = (r != asEXECUTION_FINISHED);
-                if (hasError)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "スクリプトのコンストラクタ実行時にエラーが発生しました");
-                    Engine::GetInstance()->StopExecution();
-                }
-                else
-                {
-                    // 正常終了時のみ取得
-                    scriptComp->scriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
-                    if (scriptComp->scriptObject) scriptComp->scriptObject->AddRef();
-                }
-
-#ifdef DEVELOPMENT
-
-                // デバッグ用のラインコールバックをクリア
-                ctx->ClearLineCallback();
-#endif
-
-                // コンテキストを返却
-                scriptEngine->ReturnContext(ctx);
-
-                // エラー発生時は Initialize や他エンティティの Update に進まず即座に終了
-                if (hasError)
-                {
-                    return;
-                }
-
-                // スクリプトのプロパティを保存している場合は、スクリプトオブジェクトに反映する
-                ApplySavedProperties(scriptEngine, scriptComp->scriptObject, scriptComp);
-
-                // メソッドの取得
-                scriptComp->initFunc = type->GetMethodByDecl("void Initialize()");
-                scriptComp->updateFunc = type->GetMethodByDecl("void Update()");
-
-                // 衝突判定関連のメソッドを取得
-                scriptComp->onCollisionEnterFunc = type->GetMethodByDecl("void OnCollisionEnter(Entity)");
-                scriptComp->onCollisionStayFunc = type->GetMethodByDecl("void OnCollisionStay(Entity)");
-                scriptComp->onCollisionExitFunc = type->GetMethodByDecl("void OnCollisionExit(Entity)");
-                scriptComp->onTriggerEnterFunc = type->GetMethodByDecl("void OnTriggerEnter(Entity)");
-                scriptComp->onTriggerStayFunc = type->GetMethodByDecl("void OnTriggerStay(Entity)");
-                scriptComp->onTriggerExitFunc = type->GetMethodByDecl("void OnTriggerExit(Entity)");
-
-                // Initialize の実行
-                if (scriptComp->initFunc)
-                {
-                    asIScriptContext* initCtx = scriptEngine->RequestContext();
-                    initCtx->Prepare(scriptComp->initFunc);
-                    initCtx->SetObject(scriptComp->scriptObject);
-
-                    // エンティティIDをスクリプト側に渡すためにユーザーデータとして設定
-                    initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-
-                    // 例外コールバックを設定
-                    initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-
-#ifdef DEVELOPMENT
-                    // デバッグ用のラインコールバック
-                    auto initStartTime = std::chrono::steady_clock::now();
-                    initCtx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &initStartTime, asCALL_CDECL);
-#endif
-
-                    // Initialize メソッドの実行
-                    int r = initCtx->Execute();
-                    bool hasError = (r != asEXECUTION_FINISHED);
-                    if (hasError)
-                    {
-                        Engine::GetInstance()->Log(LogLevel::Error, "スクリプトの初期化時にエラーが発生しました");
-                        Engine::GetInstance()->StopExecution();
-                    }
-
-#ifdef DEVELOPMENT
-                    // デバッグ用のラインコールバックをクリア
-                    initCtx->ClearLineCallback();
-#endif
-
-                    // コンテキストを返却
-                    scriptEngine->ReturnContext(initCtx);
-
-                    // エラー発生時は Initialize や他エンティティの Update に進まず即座に終了
-                    if (hasError)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            // Update メソッドの実行
-            if (scriptComp->scriptObject && scriptComp->updateFunc)
-            {
-                asIScriptContext* ctx = scriptEngine->RequestContext();
-                ctx->Prepare(scriptComp->updateFunc);
-                ctx->SetObject(scriptComp->scriptObject);
-
-                // エンティティIDをスクリプト側に渡すためにユーザーデータとして設定
-                ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-
-                // 例外コールバックを設定
-                ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-
-#ifdef DEVELOPMENT
-                // デバッグ用のラインコールバック
-                auto startTime = std::chrono::steady_clock::now();
-                ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
-#endif
-
-                // Update メソッドの実行
-                int r = ctx->Execute();
-                bool hasError = (r != asEXECUTION_FINISHED);
-                if (hasError)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "スクリプトの更新処理時にエラーが発生しました");
-                    Engine::GetInstance()->StopExecution();
-                }
-
-#ifdef DEVELOPMENT
-
-                // デバッグ用のラインコールバックをクリア
-                ctx->ClearLineCallback();
-#endif
-
-                // コンテキストを返却
-                scriptEngine->ReturnContext(ctx);
-
-                // エラー発生時は Initialize や他エンティティの Update に進まず即座に終了
-                if (hasError)
-                {
-                    return;
-                }
-            }
+            Engine::GetInstance()->Log(LogLevel::Error, "スクリプトの更新処理時にエラーが発生しました");
+            Engine::GetInstance()->StopExecution();
         }
 
-        // BehaviorTreeComponentを持っている場合は、各エントリのAIスクリプトの初期化を行う
-        if (auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity))
-        {
-            for (auto& entry : btComp->entries)
-            {
-                if (!entry.aiScriptHandle.IsValid() || entry.aiScriptObject) continue;
-
-                if (!scriptManager_->EnsureLoaded(entry.aiScriptHandle)) continue;
-
-                std::string moduleName = scriptManager_->GetModuleName(entry.aiScriptHandle);
-                asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
-                if (!mod) continue;
-
-                std::string className = scriptManager_->GetScriptClass(entry.aiScriptHandle);
-                asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
-                if (!type) continue;
-
-                asIScriptFunction* factory = type->GetFactoryByDecl((className + "@ " + className + "()").c_str());
-                if (!factory)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "AIスクリプトのコンストラクタが見つかりません: " + className);
-                    continue;
-                }
-
-                asIScriptContext* ctx = scriptEngine->RequestContext();
-                ctx->Prepare(factory);
-                ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-                ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
 #ifdef DEVELOPMENT
-                auto startTime = std::chrono::steady_clock::now();
-                ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+        ctx->ClearLineCallback();
 #endif
-                int r = ctx->Execute();
-                bool hasError = (r != asEXECUTION_FINISHED);
-                if (hasError)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "AIスクリプトのコンストラクタ実行時にエラーが発生しました");
-                    Engine::GetInstance()->StopExecution();
-                }
-                else
-                {
-                    entry.aiScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
-                    if (entry.aiScriptObject) entry.aiScriptObject->AddRef();
-                }
-#ifdef DEVELOPMENT
-                ctx->ClearLineCallback();
-#endif
-                scriptEngine->ReturnContext(ctx);
-                if (hasError) return;
 
-                // インスペクターで編集した public 変数を反映
-                ApplySavedProperties(scriptEngine, entry.aiScriptObject, &entry);
+        scriptEngine->ReturnContext(ctx);
+        scriptObj->Release();
 
-                // AIスクリプト側に Initialize() があれば実行
-                if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
-                {
-                    asIScriptContext* initCtx = scriptEngine->RequestContext();
-                    initCtx->Prepare(initFunc);
-                    initCtx->SetObject(entry.aiScriptObject);
-                    initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-                    initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-#ifdef DEVELOPMENT
-                    auto initStartTime = std::chrono::steady_clock::now();
-                    initCtx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &initStartTime, asCALL_CDECL);
-#endif
-                    int initR = initCtx->Execute();
-                    bool initErr = (initR != asEXECUTION_FINISHED);
-                    if (initErr)
-                    {
-                        Engine::GetInstance()->Log(LogLevel::Error, "AIスクリプトの初期化時にエラーが発生しました");
-                        Engine::GetInstance()->StopExecution();
-                    }
-#ifdef DEVELOPMENT
-                    initCtx->ClearLineCallback();
-#endif
-                    scriptEngine->ReturnContext(initCtx);
-                    if (initErr) return;
-                }
-            }
-        }
-
-        // ComboTreeComponentを持っている場合は、各エントリのコンボスクリプト初期化と更新を行う
-        if (auto comboComp = registry->GetComponent<ComboTreeComponent>(entity))
-        {
-            for (auto& entry : comboComp->entries)
-            {
-                if (!entry.comboScriptHandle.IsValid() || entry.comboScriptObject) continue;
-
-                if (!scriptManager_->EnsureLoaded(entry.comboScriptHandle)) continue;
-
-                std::string moduleName = scriptManager_->GetModuleName(entry.comboScriptHandle);
-                asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
-                if (!mod) continue;
-
-                std::string className = scriptManager_->GetScriptClass(entry.comboScriptHandle);
-                asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
-                if (!type) continue;
-
-                asIScriptFunction* factory = type->GetFactoryByDecl((className + "@ " + className + "()").c_str());
-                if (!factory)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトのコンストラクタが見つかりません: " + className);
-                    continue;
-                }
-
-                asIScriptContext* ctx = scriptEngine->RequestContext();
-                ctx->Prepare(factory);
-                ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-                ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-#ifdef DEVELOPMENT
-                auto startTime = std::chrono::steady_clock::now();
-                ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
-#endif
-                int r = ctx->Execute();
-                bool hasError = (r != asEXECUTION_FINISHED);
-                if (hasError)
-                {
-                    Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトのコンストラクタ実行時にエラーが発生しました");
-                    Engine::GetInstance()->StopExecution();
-                }
-                else
-                {
-                    entry.comboScriptObject = static_cast<asIScriptObject*>(ctx->GetReturnObject());
-                    if (entry.comboScriptObject) entry.comboScriptObject->AddRef();
-                }
-#ifdef DEVELOPMENT
-                ctx->ClearLineCallback();
-#endif
-                scriptEngine->ReturnContext(ctx);
-                if (hasError) return;
-
-                // インスペクターで編集した public 変数を反映
-                ApplySavedProperties(scriptEngine, entry.comboScriptObject, &entry);
-
-                // コンボスクリプト側に Initialize() があれば実行
-                if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
-                {
-                    asIScriptContext* initCtx = scriptEngine->RequestContext();
-                    initCtx->Prepare(initFunc);
-                    initCtx->SetObject(entry.comboScriptObject);
-                    initCtx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
-                    initCtx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
-#ifdef DEVELOPMENT
-                    auto initStartTime = std::chrono::steady_clock::now();
-                    initCtx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &initStartTime, asCALL_CDECL);
-#endif
-                    int initR = initCtx->Execute();
-                    bool initErr = (initR != asEXECUTION_FINISHED);
-                    if (initErr)
-                    {
-                        Engine::GetInstance()->Log(LogLevel::Error, "コンボスクリプトの初期化時にエラーが発生しました");
-                        Engine::GetInstance()->StopExecution();
-                    }
-#ifdef DEVELOPMENT
-                    initCtx->ClearLineCallback();
-#endif
-                    scriptEngine->ReturnContext(initCtx);
-                    if (initErr) return;
-                }
-            }
-        }
+        if (hasError) return;
     }
 }
 
@@ -1000,6 +695,47 @@ void Detail::ScriptSystem::OnCollision(const CollisionEvent& ev)
     InvokeCollisionMethod(ev.entityB, ev.entityA, ev.type, ev.isTrigger);
 }
 
+/// @brief 指定エンティティのスクリプト群（本体・BT・Combo）を初期化する
+/// @return 
+bool Detail::ScriptSystem::InitializeEntity(RegistryECS* registry, Entity entity)
+{
+    if (!registry || IsPrefabEntity(registry, entity)) return true;
+
+    if (!InitializeScriptComponent(registry, entity)) return false;
+    if (!InitializeBehaviorTreeScripts(registry, entity)) return false;
+    if (!InitializeComboTreeScripts(registry, entity)) return false;
+
+    return true;
+}
+
+/// @brief 指定エンティティ配下（子ノード含む）のスクリプト群を初期化する
+/// @return 
+bool Detail::ScriptSystem::InitializeEntityTree(RegistryECS* registry, Entity rootEntity)
+{
+    if (!registry || rootEntity == kNullEntity) return true;
+    if (IsPrefabEntity(registry, rootEntity)) return true;
+
+    if (!InitializeEntity(registry, rootEntity)) return false;
+
+    // 子の初期化中に Instantiate() が呼ばれても安全なように値コピーしてから再帰
+    std::vector<Entity> children;
+    if (auto* h = registry->GetComponent<HierarchyComponent>(rootEntity))
+    {
+        children.insert(children.end(), h->children.begin(), h->children.end());
+    }
+    if (auto* jh = registry->GetComponent<JointHierarchyComponent>(rootEntity))
+    {
+        children.insert(children.end(), jh->children.begin(), jh->children.end());
+    }
+
+    for (Entity child : children)
+    {
+        if (!InitializeEntityTree(registry, child)) return false;
+    }
+
+    return true;
+}
+
 /// @brief 衝突判定イベントに関連するスクリプトメソッドを呼び出す
 /// @param self 
 /// @param other 
@@ -1008,12 +744,11 @@ void Detail::ScriptSystem::OnCollision(const CollisionEvent& ev)
 void Detail::ScriptSystem::InvokeCollisionMethod(Entity self, Entity other, CollisionEventType type, bool isTrigger)
 {
     auto registry = Engine::GetInstance()->GetRegistryECS();
-    if (!registry || !registry->HasComponent<ScriptComponent>(self)) return;
+    if (!registry || IsPrefabEntity(registry, self)) return;
 
     auto* scriptComp = registry->GetComponent<ScriptComponent>(self);
     if (!scriptComp || !scriptComp->scriptObject) return;
 
-    // 呼び出すメソッドを選択
     asIScriptFunction* func = nullptr;
     if (isTrigger)
     {
@@ -1030,14 +765,14 @@ void Detail::ScriptSystem::InvokeCollisionMethod(Entity self, Entity other, Coll
 
     if (!func) return;
 
+    asIScriptObject* scriptObj = scriptComp->scriptObject;
+    scriptObj->AddRef();
+
     auto scriptEngine = scriptManager_->GetScriptEngine();
     asIScriptContext* ctx = scriptEngine->RequestContext();
     ctx->Prepare(func);
-    ctx->SetObject(scriptComp->scriptObject);
-
-    // 値型 (asOBJ_VALUE) として登録されている Entity を第0引数にセット
+    ctx->SetObject(scriptObj);
     ctx->SetArgObject(0, &other);
-
     ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(self)));
     ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
 
@@ -1058,6 +793,7 @@ void Detail::ScriptSystem::InvokeCollisionMethod(Entity self, Entity other, Coll
 #endif
 
     scriptEngine->ReturnContext(ctx);
+    scriptObj->Release();
 }
 
 /// @brief デバッグ用コールバック
@@ -1122,4 +858,293 @@ void Detail::ScriptSystem::ExceptionCallback(asIScriptContext* ctx, void* param)
         }
         engine->Log(LogLevel::Error, "----------------------");
     }
+}
+
+
+/// @brief プレハブ（雛形）またはその子エンティティかを判定する
+/// @param registry 
+/// @param entity 
+/// @return 
+bool Detail::ScriptSystem::IsPrefabEntity(RegistryECS* registry, Entity entity)
+{
+    Entity current = entity;
+    while (current != kNullEntity)
+    {
+        // プレハブレンダーコンポーネントを持っている場合はプレハブエンティティと判定
+        if (registry->GetComponent<PrefabRenderComponent>(current)) return true;
+
+        // 親エンティティを辿る
+        if (auto* h = registry->GetComponent<HierarchyComponent>(current))
+        {
+            current = h->parent;
+        }
+        else if (auto* jh = registry->GetComponent<JointHierarchyComponent>(current))
+        {
+            current = jh->parent;
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    return false;
+}
+
+/// @brief コンストラクタを実行し、AddRef済みのスクリプトオブジェクトを返す
+/// @param handle 
+/// @param entity 
+/// @param outType 
+/// @param label 
+/// @param outHasError 
+/// @return 
+asIScriptObject* Detail::ScriptSystem::CreateScriptInstance(const ScriptHandle& handle, Entity entity, asITypeInfo** outType, const std::string& label, bool& outHasError)
+{
+    outHasError = false;
+    if (outType) *outType = nullptr;
+
+    if (!scriptManager_->EnsureLoaded(handle)) return nullptr;
+
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+    std::string moduleName = scriptManager_->GetModuleName(handle);
+    asIScriptModule* mod = scriptEngine->GetModule(moduleName.c_str());
+    if (!mod) return nullptr;
+
+    std::string className = scriptManager_->GetScriptClass(handle);
+    asITypeInfo* type = mod->GetTypeInfoByName(className.c_str());
+    if (!type) return nullptr;
+
+    asIScriptFunction* factory = type->GetFactoryByDecl((className + "@ " + className + "()").c_str());
+    if (!factory)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, label + "のコンストラクタが見つかりません: " + className);
+        return nullptr;
+    }
+
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(factory);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    asIScriptObject* resultObj = nullptr;
+    int r = ctx->Execute();
+    if (r != asEXECUTION_FINISHED)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, label + "のコンストラクタ実行時にエラーが発生しました");
+        Engine::GetInstance()->StopExecution();
+        outHasError = true;
+    }
+    else
+    {
+        // ReturnContext 前に退避し、AddRef した状態で呼び出し元へ返す
+        resultObj = static_cast<asIScriptObject*>(ctx->GetReturnObject());
+        if (resultObj) resultObj->AddRef();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+
+    if (!outHasError && resultObj && outType)
+    {
+        *outType = type;
+    }
+    return resultObj;
+}
+
+/// @brief スクリプトオブジェクトの Initialize() メソッドを実行する
+/// @param scriptObj 
+/// @param initFunc 
+/// @param entity 
+/// @param label 
+/// @return 
+bool Detail::ScriptSystem::ExecuteInitializeMethod(asIScriptObject* scriptObj, asIScriptFunction* initFunc, Entity entity, const std::string& label)
+{
+    if (!scriptObj || !initFunc) return true;
+
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(initFunc);
+    ctx->SetObject(scriptObj);
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(entity)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int r = ctx->Execute();
+    bool succeeded = (r == asEXECUTION_FINISHED);
+    if (!succeeded)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, label + "の初期化時にエラーが発生しました");
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    return succeeded;
+}
+
+/// @brief ScriptComponent の初期化
+/// @param registry 
+/// @param entity 
+/// @return 
+bool Detail::ScriptSystem::InitializeScriptComponent(RegistryECS* registry, Entity entity)
+{
+    auto* scriptComp = registry->GetComponent<ScriptComponent>(entity);
+    if (!scriptComp || !scriptComp->handle.IsValid() || scriptComp->scriptObject)
+        return true;
+
+    ScriptHandle handle = scriptComp->handle; // 値コピー
+
+    asITypeInfo* type = nullptr;
+    bool hasError = false;
+    asIScriptObject* newObj = CreateScriptInstance(handle, entity, &type, "スクリプト", hasError);
+    if (hasError) return false;
+    if (!newObj || !type) return true;
+
+    // コンストラクタ内の Instantiate() によるメモリ再確保に備えて再取得
+    scriptComp = registry->GetComponent<ScriptComponent>(entity);
+    if (!scriptComp || scriptComp->scriptObject)
+    {
+        newObj->Release(); // 不要ならリークさせず解放
+        return true;
+    }
+
+    scriptComp->scriptObject = newObj; // AddRef済みの所有権を移す
+    ApplySavedProperties(scriptManager_->GetScriptEngine(), scriptComp->scriptObject, scriptComp);
+
+    scriptComp->initFunc = type->GetMethodByDecl("void Initialize()");
+    scriptComp->updateFunc = type->GetMethodByDecl("void Update()");
+    scriptComp->onCollisionEnterFunc = type->GetMethodByDecl("void OnCollisionEnter(Entity)");
+    scriptComp->onCollisionStayFunc = type->GetMethodByDecl("void OnCollisionStay(Entity)");
+    scriptComp->onCollisionExitFunc = type->GetMethodByDecl("void OnCollisionExit(Entity)");
+    scriptComp->onTriggerEnterFunc = type->GetMethodByDecl("void OnTriggerEnter(Entity)");
+    scriptComp->onTriggerStayFunc = type->GetMethodByDecl("void OnTriggerStay(Entity)");
+    scriptComp->onTriggerExitFunc = type->GetMethodByDecl("void OnTriggerExit(Entity)");
+
+    if (scriptComp->initFunc)
+    {
+        // Initialize() 中にコンポーネントが破棄／再確保されても落ちないように保護
+        asIScriptFunction* initFunc = scriptComp->initFunc;
+        newObj->AddRef();
+        bool ok = ExecuteInitializeMethod(newObj, initFunc, entity, "スクリプト");
+        newObj->Release();
+        if (!ok) return false;
+    }
+
+    return true;
+}
+
+/// @brief BehaviorTreeComponent の各AIスクリプト初期化
+/// @param registry 
+/// @param entity 
+/// @return 
+bool Detail::ScriptSystem::InitializeBehaviorTreeScripts(RegistryECS* registry, Entity entity)
+{
+    auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+    if (!btComp) return true;
+
+    size_t entryCount = btComp->entries.size();
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+
+    // 範囲for文ではなくインデックス走査にし、Execute() の前後で btComp を毎回再取得する
+    for (size_t i = 0; i < entryCount; ++i)
+    {
+        btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+        if (!btComp || i >= btComp->entries.size()) return true;
+
+        auto& entry = btComp->entries[i];
+        if (!entry.aiScriptHandle.IsValid() || entry.aiScriptObject) continue;
+
+        ScriptHandle handle = entry.aiScriptHandle;
+
+        asITypeInfo* type = nullptr;
+        bool hasError = false;
+        asIScriptObject* newObj = CreateScriptInstance(handle, entity, &type, "AIスクリプト", hasError);
+        if (hasError) return false;
+        if (!newObj || !type) continue;
+
+        btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
+        if (!btComp || i >= btComp->entries.size() || btComp->entries[i].aiScriptObject)
+        {
+            newObj->Release();
+            continue;
+        }
+
+        btComp->entries[i].aiScriptObject = newObj;
+        ApplySavedProperties(scriptEngine, btComp->entries[i].aiScriptObject, &btComp->entries[i]);
+
+        if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
+        {
+            newObj->AddRef();
+            bool ok = ExecuteInitializeMethod(newObj, initFunc, entity, "AIスクリプト");
+            newObj->Release();
+            if (!ok) return false;
+        }
+    }
+
+    return true;
+}
+
+/// @brief ComboTreeComponent の各コンボスクリプト初期化
+/// @param registry 
+/// @param entity 
+/// @return 
+bool Detail::ScriptSystem::InitializeComboTreeScripts(RegistryECS* registry, Entity entity)
+{
+    auto* comboComp = registry->GetComponent<ComboTreeComponent>(entity);
+    if (!comboComp) return true;
+
+    size_t entryCount = comboComp->entries.size();
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+
+    for (size_t i = 0; i < entryCount; ++i)
+    {
+        comboComp = registry->GetComponent<ComboTreeComponent>(entity);
+        if (!comboComp || i >= comboComp->entries.size()) return true;
+
+        auto& entry = comboComp->entries[i];
+        if (!entry.comboScriptHandle.IsValid() || entry.comboScriptObject) continue;
+
+        ScriptHandle handle = entry.comboScriptHandle;
+
+        asITypeInfo* type = nullptr;
+        bool hasError = false;
+        asIScriptObject* newObj = CreateScriptInstance(handle, entity, &type, "コンボスクリプト", hasError);
+        if (hasError) return false;
+        if (!newObj || !type) continue;
+
+        comboComp = registry->GetComponent<ComboTreeComponent>(entity);
+        if (!comboComp || i >= comboComp->entries.size() || comboComp->entries[i].comboScriptObject)
+        {
+            newObj->Release();
+            continue;
+        }
+
+        comboComp->entries[i].comboScriptObject = newObj;
+        ApplySavedProperties(scriptEngine, comboComp->entries[i].comboScriptObject, &comboComp->entries[i]);
+
+        if (asIScriptFunction* initFunc = type->GetMethodByDecl("void Initialize()"))
+        {
+            newObj->AddRef();
+            bool ok = ExecuteInitializeMethod(newObj, initFunc, entity, "コンボスクリプト");
+            newObj->Release();
+            if (!ok) return false;
+        }
+    }
+
+    return true;
 }

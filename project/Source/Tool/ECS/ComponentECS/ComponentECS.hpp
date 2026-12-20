@@ -521,6 +521,12 @@ struct StructuredBufferComponent
 // @brief インスタンスデータ用構造化バッファコンポーネント
 struct InstanceDataStructuredBufferComponent : public StructuredBufferComponent { InstanceDataStructuredBufferComponent(uint32_t handle) : StructuredBufferComponent(handle) {} };
 
+template<>
+inline void ComponentArray<InstanceDataStructuredBufferComponent>::CopyEntity(Entity, Entity)
+{
+    // 何もしない（RemoveComponent時のReleaseコールバックで雛形バッファが解放されるのを防ぐ）
+}
+
 
 // @brief ポストエフェクトのパラメータをまとめる
 using PostEffectParams = std::variant<GrayscaleData, VignettingData>;

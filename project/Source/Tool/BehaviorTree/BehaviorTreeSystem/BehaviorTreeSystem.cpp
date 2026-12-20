@@ -15,7 +15,8 @@ void Detail::BehaviorTreeSystem::Update(RegistryECS* registry)
     auto* ecsEditor = renderContext ? renderContext->GetECSEditor() : nullptr;
     auto* btEditor = ecsEditor ? ecsEditor->GetBehaviorTreeEditor() : nullptr;
 
-    for (Entity entity : registry->GetActiveEntities())
+    auto activeEntities = registry->GetActiveEntities();
+    for (Entity entity : activeEntities)
     {
         // プレハブ（雛形）は実行しない
         if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;

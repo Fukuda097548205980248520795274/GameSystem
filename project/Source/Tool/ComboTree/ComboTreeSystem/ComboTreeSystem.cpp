@@ -18,7 +18,8 @@ void Detail::ComboTreeSystem::Update(RegistryECS* registry)
     auto* ecsEditor = renderContext ? renderContext->GetECSEditor() : nullptr;
     auto* ctEditor = ecsEditor ? ecsEditor->GetComboTreeEditor() : nullptr;
 
-    for (Entity entity : registry->GetActiveEntities())
+    auto activeEntities = registry->GetActiveEntities();
+    for (Entity entity : activeEntities)
     {
         if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
         if (!registry->HasComponent<ComboTreeComponent>(entity)) continue;

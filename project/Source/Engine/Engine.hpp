@@ -313,6 +313,10 @@ public:
     /// @return 
     Detail::AssetsWindow* GetAssetsWindow() { return renderContext_->GetECSEditor()->GetAssetsWindow(); }
 
+    /// @brief 次のフレームで破棄するための予約用エンティティを追加する
+    /// @param entity 
+    void QueueDestroyEntity(Entity entity) { pendingDestroyEntities_.push_back(entity); }
+
 
 
 private:
@@ -384,6 +388,9 @@ private:
 
 	// 次のフレームで差し替えるための予約用レジストリ
 	std::unique_ptr<Detail::RegistryECS> pendingRestoreRegistry_ = nullptr;
+
+    // @brief 次のフレームで破棄するための予約用エンティティリスト
+    std::vector<Entity> pendingDestroyEntities_;
 
 
 private:

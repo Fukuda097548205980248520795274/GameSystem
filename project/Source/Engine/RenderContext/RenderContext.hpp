@@ -106,6 +106,13 @@ namespace Detail
         /// @return 
         Entity InstantiatePrefab(Entity prefabEntity) { return prefabRenderSystem_->Instantiate(prefabEntity); }
 
+        /// @brief プレハブのインスタンスを作成する（位置と回転を指定）
+        /// @param prefabEntity 
+        /// @param position 
+        /// @param rotation 
+        /// @return 
+        Entity InstantiatePrefab(Entity prefabEntity, const Vector3& position, const Vector3& rotation = { 0.0f, 0.0f, 0.0f }) { return prefabRenderSystem_->Instantiate(prefabEntity, position, rotation); }
+
 		/// @brief カメラエンティティを作成する
 		/// @return 
 		Entity CreateCameraEntity() { return cameraSystem_->CreateCameraEntity(); }
@@ -248,6 +255,10 @@ namespace Detail
 		/// @brief テクスチャファイルがドロップされたときの処理
 		/// @param filePath 
 		void OnTextureDropped(const std::string& filePath);
+
+        /// @brief レジストリのコールバックをバインドする
+        /// @param registry 
+        void BindRegistryCallbacks(RegistryECS* registry);
 
 
 #ifdef DEVELOPMENT

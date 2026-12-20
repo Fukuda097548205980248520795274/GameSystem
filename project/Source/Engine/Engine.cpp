@@ -123,6 +123,10 @@ void Engine::NewFrame()
 	{
 		registry_ = std::move(pendingRestoreRegistry_);
 		pendingRestoreRegistry_ = nullptr;
+        pendingDestroyEntities_.clear();
+
+        // 復元後のレジストリに各種リソース解放・カウント減算コールバックを再登録
+        renderContext_->BindRegistryCallbacks(registry_.get());
 
         // コリジョンシステムの履歴をクリアする
         collisionSystem_->Clear();
@@ -164,6 +168,16 @@ void Engine::PostDraw()
 
         // コリジョンシステムの更新
         collisionSystem_->Update(registry_.get());
+
+        // 予約用エンティティの破棄
+        if (!pendingDestroyEntities_.empty())
+        {
+            for (Entity e : pendingDestroyEntities_)
+            {
+                registry_->DestroyEntity(e);
+            }
+            pendingDestroyEntities_.clear();
+        }
 	}
 
 	// 描画後処理

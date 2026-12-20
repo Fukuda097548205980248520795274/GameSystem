@@ -48,23 +48,8 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
     // レンダーリソースストアを生成する
     resourceStore_ = std::make_unique<ResourceStore>(core_->GetDevice());
 
-    // TransformConstantBufferComponent と MaterialConstantBufferComponent の削除時にリソースを解放するコールバックを登録する
-    registry->SetOnRemoveComponentCallback<TransformConstantBufferComponent>([this](Entity entity, const TransformConstantBufferComponent& comp)
-        {
-            if (resourceStore_)resourceStore_->Release(comp.handle);
-        });
-    registry->SetOnRemoveComponentCallback<MaterialConstantBufferComponent>([this](Entity entity, const MaterialConstantBufferComponent& comp)
-        {
-            if (resourceStore_)resourceStore_->Release(comp.handle);
-        });
-    registry->SetOnRemoveComponentCallback<PostEffectConstantBufferComponent>([this](Entity entity, const PostEffectConstantBufferComponent& comp)
-        {
-            if (resourceStore_)resourceStore_->Release(comp.handle);
-        });
-    registry->SetOnRemoveComponentCallback<ShadowCasterComponent>([this](Entity entity, const ShadowCasterComponent& comp)
-        {
-            if (resourceStore_)resourceStore_->Release(comp.shadowMapTextureHandle);
-        });
+    // レジストリのコールバックをバインドする
+    BindRegistryCallbacks(registry);
 
 
     // テクスチャストアを作成
@@ -435,6 +420,54 @@ void Detail::RenderContext::Resize(int32_t width, int32_t height)
 	scissorRect_.right = width;
 	scissorRect_.top = 0;
 	scissorRect_.bottom = height;
+}
+
+/// @brief レジストリのコールバックをバインドする
+/// @param registry 
+void Detail::RenderContext::BindRegistryCallbacks(RegistryECS* registry)
+{
+    if (!registry) return;
+
+    registry->SetOnRemoveComponentCallback<TransformConstantBufferComponent>(
+        [this](Entity, const TransformConstantBufferComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.handle);
+        });
+    registry->SetOnRemoveComponentCallback<MaterialConstantBufferComponent>(
+        [this](Entity, const MaterialConstantBufferComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.handle);
+        });
+    registry->SetOnRemoveComponentCallback<PostEffectConstantBufferComponent>(
+        [this](Entity, const PostEffectConstantBufferComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.handle);
+        });
+    registry->SetOnRemoveComponentCallback<ShadowCasterComponent>(
+        [this](Entity, const ShadowCasterComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.shadowMapTextureHandle);
+        });
+    registry->SetOnRemoveComponentCallback<InstanceDataStructuredBufferComponent>(
+        [this](Entity, const InstanceDataStructuredBufferComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.handle);
+        });
+
+    registry->SetOnRemoveComponentCallback<PrefabRenderInstanceComponent>(
+        [registry](Entity, const PrefabRenderInstanceComponent& comp)
+        {
+            if (registry->HasComponent<InstanceCountComponent>(comp.sourcePrefab))
+            {
+                if (auto* countComp = registry->GetComponent<InstanceCountComponent>(comp.sourcePrefab))
+                {
+                    if (countComp->count > 0)
+                    {
+                        countComp->count--;
+                    }
+                }
+            }
+        });
 }
 
 /// @brief テクスチャファイルがドロップされたときの処理
