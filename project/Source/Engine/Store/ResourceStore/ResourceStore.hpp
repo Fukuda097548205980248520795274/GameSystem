@@ -89,12 +89,7 @@ namespace Detail
 
             // リソースエントリを取得
             const auto& entry = resources_[handle];
-            if (entry.type != std::type_index(typeid(ResType)))
-            {
-                const char* actualType = entry.type.name();        // resources_[2] の実際の型
-                const char* expectedType = typeid(ResType).name();   // 要求している型
-                return nullptr;
-            }
+            if (entry.type != std::type_index(typeid(ResType)))return nullptr;
 
             // 型が一致する場合はリソースを返す
             return static_cast<ResType*>(entry.resource.get());
