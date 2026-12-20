@@ -19,7 +19,7 @@
 
 #include "Render/CameraSystem/CameraSystem.hpp"
 #include "Render/RenderSystem/RenderSystem.hpp"
-#include "Render/PrefabSystem/PrefabSystem.hpp"
+#include "Render/PrefabRenderSystem/PrefabRenderSystem.hpp"
 #include "Render/ShadowRenderSystem/ShadowRenderSystem.hpp"
 #include "Render/LightSystem/LightSystem.hpp"
 #include "Render/SkyboxSystem/SkyboxSystem.hpp"
@@ -99,12 +99,12 @@ namespace Detail
         /// @param modelHandle 
         /// @param instanceCount 
         /// @return 
-        Entity CreateModelPrefabEntity(ModelHandle modelHandle, uint32_t instanceCount) { return prefabSystem_->CreateModelEntity(modelHandle, instanceCount); }
+        Entity CreateModelPrefabEntity(ModelHandle modelHandle, uint32_t instanceCount) { return prefabRenderSystem_->CreateModelEntity(modelHandle, instanceCount); }
 
         /// @brief プレハブのインスタンスを作成する
         /// @param prefabEntity 
         /// @return 
-        Entity InstantiatePrefab(Entity prefabEntity) { return prefabSystem_->Instantiate(prefabEntity); }
+        Entity InstantiatePrefab(Entity prefabEntity) { return prefabRenderSystem_->Instantiate(prefabEntity); }
 
 		/// @brief カメラエンティティを作成する
 		/// @return 
@@ -340,7 +340,7 @@ namespace Detail
 		std::unique_ptr<RenderSystem> renderSystem_ = nullptr;
 
         /// @brief プレハブシステム
-        std::unique_ptr<PrefabSystem> prefabSystem_ = nullptr;
+        std::unique_ptr<PrefabRenderSystem> prefabRenderSystem_ = nullptr;
 
         // @brief シャドウレンダーシステム
         std::unique_ptr<ShadowRenderSystem> shadowRenderSystem_ = nullptr;

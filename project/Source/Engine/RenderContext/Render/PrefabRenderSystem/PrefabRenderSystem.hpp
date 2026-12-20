@@ -9,14 +9,14 @@ namespace Detail
     class PSOEditor;
 
     ///brief プレハブシステム
-    class PrefabSystem
+    class PrefabRenderSystem
     {
     public:
 
         /// @brief コンストラクタ
         /// @param device 
         /// @param shaderCompiler 
-        PrefabSystem(ID3D12Device* device, ShaderCompiler* shaderCompiler) { Initialize(device, shaderCompiler); }
+        PrefabRenderSystem(ID3D12Device* device, ShaderCompiler* shaderCompiler) { Initialize(device, shaderCompiler); }
 
         /// @brief 更新処理
         /// @param commandList 

@@ -67,7 +67,7 @@ void Detail::ScriptSystem::Update(RegistryECS* registry)
     for (Entity entity : activeEntities)
     {
         // プレハブ（雛形）自体はスクリプトを実行しない
-        if (registry->HasComponent<PrefabComponent>(entity)) continue;
+        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
         // スクリプトコンポーネントを持っていない場合はスキップ
         if (auto scriptComp = registry->GetComponent<ScriptComponent>(entity))

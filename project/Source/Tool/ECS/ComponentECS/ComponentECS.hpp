@@ -291,18 +291,18 @@ struct RenderComponent
 };
 
 /// @brief プレハブコンポーネント
-struct PrefabComponent
+struct PrefabRenderComponent
 {
-    PrefabComponent() : priority(0) {}
+    PrefabRenderComponent() : priority(0) {}
 
     // 描画順序（数値が小さいほど先に描画）
     int priority = 0;
 };
 
 // @brief プレハブのインスタンスを示すコンポーネント
-struct PrefabInstanceComponent
+struct PrefabRenderInstanceComponent
 {
-    PrefabInstanceComponent(Entity sourcePrefab) : sourcePrefab(sourcePrefab) {}
+    PrefabRenderInstanceComponent(Entity sourcePrefab) : sourcePrefab(sourcePrefab) {}
 
     // 参照するPrefabのエンティティ
     Entity sourcePrefab;

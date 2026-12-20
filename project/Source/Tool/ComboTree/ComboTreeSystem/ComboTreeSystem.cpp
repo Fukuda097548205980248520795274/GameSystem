@@ -20,7 +20,7 @@ void Detail::ComboTreeSystem::Update(RegistryECS* registry)
 
     for (Entity entity : registry->GetActiveEntities())
     {
-        if (registry->HasComponent<PrefabComponent>(entity)) continue;
+        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
         if (!registry->HasComponent<ComboTreeComponent>(entity)) continue;
 
         auto* ctComp = registry->GetComponent<ComboTreeComponent>(entity);

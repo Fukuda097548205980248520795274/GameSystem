@@ -112,7 +112,7 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
 	renderSystem_ = std::make_unique<RenderSystem>(core_->GetDevice(), shaderCompiler_.get());
 
     // プレハブシステムを作成
-    prefabSystem_ = std::make_unique<PrefabSystem>(core_->GetDevice(), shaderCompiler_.get());
+    prefabRenderSystem_ = std::make_unique<PrefabRenderSystem>(core_->GetDevice(), shaderCompiler_.get());
 
     // シャドウレンダーシステムを作成
     shadowRenderSystem_ = std::make_unique<ShadowRenderSystem>(core_->GetDevice(), shaderCompiler_.get());
@@ -317,15 +317,15 @@ void Detail::RenderContext::PostDraw()
 
 	// スキニング処理を実行する
 	renderSystem_->Update(commandList, frameIndex_);
-
+    
     // プレハブの更新処理を実行する
-    prefabSystem_->Update(commandList, frameIndex_);
+    prefabRenderSystem_->Update(commandList, frameIndex_);
 
     // シャドウマップの描画を実行する
     shadowRenderSystem_->Update(commandList, frameIndex_);
 
 	// ライトカリングを実行する
-	multiPass_->Execute(commandList, renderSystem_.get(), prefabSystem_.get(), skyboxSystem_.get(), lightSystem_.get(), frameIndex_);
+	multiPass_->Execute(commandList, renderSystem_.get(), prefabRenderSystem_.get(), skyboxSystem_.get(), lightSystem_.get(), frameIndex_);
 
 	// バックバッファのインデックスを取得
 	UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();

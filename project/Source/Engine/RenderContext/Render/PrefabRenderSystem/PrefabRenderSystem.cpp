@@ -1,11 +1,11 @@
-#include "PrefabSystem.hpp"
+#include "PrefabRenderSystem.hpp"
 #include "Engine.hpp"
 #include "Func/AnimationFunc/AnimationFunc.hpp"
 
 /// @brief 初期化
 /// @param device 
 /// @param shaderCompiler 
-void Detail::PrefabSystem::Initialize(ID3D12Device* device, ShaderCompiler* shaderCompiler)
+void Detail::PrefabRenderSystem::Initialize(ID3D12Device* device, ShaderCompiler* shaderCompiler)
 {
     // nullptrチェック
     assert(device);
@@ -29,7 +29,7 @@ void Detail::PrefabSystem::Initialize(ID3D12Device* device, ShaderCompiler* shad
 /// @brief 更新処理
 /// @param commandList 
 /// @param frameIndex 
-void Detail::PrefabSystem::Update(ID3D12GraphicsCommandList* commandList, int32_t frameIndex)
+void Detail::PrefabRenderSystem::Update(ID3D12GraphicsCommandList* commandList, int32_t frameIndex)
 {
     // トランスフォームの更新
     UpdateTransform(frameIndex);
@@ -39,7 +39,7 @@ void Detail::PrefabSystem::Update(ID3D12GraphicsCommandList* commandList, int32_
 /// @param modelHandle 
 /// @param numInstances 
 /// @return 
-Entity Detail::PrefabSystem::CreateModelEntity(ModelHandle modelHandle, uint32_t numInstances)
+Entity Detail::PrefabRenderSystem::CreateModelEntity(ModelHandle modelHandle, uint32_t numInstances)
 {
     auto engine = Engine::GetInstance();
     auto renderContext = engine->GetRenderContext();
@@ -70,7 +70,7 @@ Entity Detail::PrefabSystem::CreateModelEntity(ModelHandle modelHandle, uint32_t
     registry->AddComponent(rootEntity, modelComp);
 
     // プレハブルートとしてコンポーネントを追加
-    registry->AddComponent(rootEntity, PrefabComponent());
+    registry->AddComponent(rootEntity, PrefabRenderComponent());
     registry->AddComponent(rootEntity, InstanceCountComponent());
 
 
@@ -266,7 +266,7 @@ Entity Detail::PrefabSystem::CreateModelEntity(ModelHandle modelHandle, uint32_t
 /// @brief プレハブのインスタンスを作成する
 /// @param sourcePrefab
 /// @return 
-Entity Detail::PrefabSystem::Instantiate(Entity prefabEntity)
+Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
 {
     auto engine = Engine::GetInstance();
     if (!engine) return kNullEntity;
@@ -279,7 +279,7 @@ Entity Detail::PrefabSystem::Instantiate(Entity prefabEntity)
     if (!registry) return kNullEntity;
 
     // 渡されたエンティティがプレハブかチェック
-    if (!registry->HasComponent<PrefabComponent>(prefabEntity)) return kNullEntity;
+    if (!registry->HasComponent<PrefabRenderComponent>(prefabEntity)) return kNullEntity;
 
     // インスタンス数をインクリメント（再帰の外で行う）
     if (auto instanceCountComp = registry->GetComponent<InstanceCountComponent>(prefabEntity))
@@ -297,9 +297,9 @@ Entity Detail::PrefabSystem::Instantiate(Entity prefabEntity)
             registry->CopyComponents(source, newEntity);
 
             // インスタンス側には不要なひな形用のコンポーネントを削除
-            if (registry->HasComponent<PrefabComponent>(newEntity))
+            if (registry->HasComponent<PrefabRenderComponent>(newEntity))
             {
-                registry->RemoveComponent<PrefabComponent>(newEntity);
+                registry->RemoveComponent<PrefabRenderComponent>(newEntity);
             }
             if (registry->HasComponent<InstanceCountComponent>(newEntity))
             {
@@ -309,7 +309,7 @@ Entity Detail::PrefabSystem::Instantiate(Entity prefabEntity)
             // ルートエンティティの場合のみ、プレハブのインスタンスであることを示すコンポーネントを追加
             if (newParent == kNullEntity)
             {
-                PrefabInstanceComponent instanceComp(prefabEntity);
+                PrefabRenderInstanceComponent instanceComp(prefabEntity);
                 registry->AddComponent(newEntity, instanceComp);
             }
 
@@ -386,7 +386,7 @@ Entity Detail::PrefabSystem::Instantiate(Entity prefabEntity)
 }
 
 /// @brief すべてのインスタンスを削除する
-void Detail::PrefabSystem::DestroyAllInstances()
+void Detail::PrefabRenderSystem::DestroyAllInstances()
 {
     // Engineのインスタンスを取得する
     auto engine = Engine::GetInstance();
@@ -396,7 +396,7 @@ void Detail::PrefabSystem::DestroyAllInstances()
     if (!registry) return;
 
     // 破棄対象のインスタンスルートを収集（イテレーション中の破棄を避けるためコピー）
-    auto* instanceArray = registry->GetComponentArray<PrefabInstanceComponent>();
+    auto* instanceArray = registry->GetComponentArray<PrefabRenderInstanceComponent>();
     std::vector<Entity> instanceRoots = instanceArray->GetEntities();
 
     // 再帰的に子エンティティごと破棄するラムダ
@@ -425,7 +425,7 @@ void Detail::PrefabSystem::DestroyAllInstances()
     }
 
     // 全プレハブのインスタンスカウントを 0 にリセット
-    for (Entity prefabRoot : registry->GetComponentArray<PrefabComponent>()->GetEntities())
+    for (Entity prefabRoot : registry->GetComponentArray<PrefabRenderComponent>()->GetEntities())
     {
         if (auto countComp = registry->GetComponent<InstanceCountComponent>(prefabRoot))
         {
@@ -437,7 +437,7 @@ void Detail::PrefabSystem::DestroyAllInstances()
 /// @brief 深度値のみの描画を実行する
 /// @param commandList 
 /// @param frameIndex 
-void Detail::PrefabSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* commandList, int32_t frameIndex)
+void Detail::PrefabRenderSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* commandList, int32_t frameIndex)
 {
     auto engine = Engine::GetInstance();
     if (!engine) return;
@@ -455,9 +455,9 @@ void Detail::PrefabSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* comman
     if (!registry) return;
 
     // プレハブごとに深度描画
-    for (Entity rootEntity : registry->GetComponentArray<PrefabComponent>()->GetEntities())
+    for (Entity rootEntity : registry->GetComponentArray<PrefabRenderComponent>()->GetEntities())
     {
-        auto pass = registry->GetComponent<PrefabComponent>(rootEntity);
+        auto pass = registry->GetComponent<PrefabRenderComponent>(rootEntity);
         auto instanceCountComp = registry->GetComponent<InstanceCountComponent>(rootEntity);
         auto modelComp = registry->GetComponent<ModelComponent>(rootEntity);
 
@@ -511,7 +511,7 @@ void Detail::PrefabSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* comman
 /// @brief すべての3D描画を実行する
 /// @param commandList 
 /// @param priority 
-void Detail::PrefabSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority)
+void Detail::PrefabRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority)
 {
     // priority が負の値の場合は何もしない
     if (priority < 0) return;
@@ -539,7 +539,7 @@ void Detail::PrefabSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, in
     if (!registry) return;
 
     // PrefabComponentの配列を取得する（プレハブのルートエンティティ）
-    auto* passArray = registry->GetComponentArray<PrefabComponent>();
+    auto* passArray = registry->GetComponentArray<PrefabRenderComponent>();
     const auto& entities = passArray->GetEntities();
 
     // 今のフレームインデックスを取得する
@@ -549,7 +549,7 @@ void Detail::PrefabSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, in
     std::vector<std::pair<Entity, int>> sortedPasses;
     for (Entity entity : entities)
     {
-        auto pass = registry->GetComponent<PrefabComponent>(entity);
+        auto pass = registry->GetComponent<PrefabRenderComponent>(entity);
         auto instanceCountComp = registry->GetComponent<InstanceCountComponent>(entity);
 
         // priority が一致しない場合、またはインスタンスがない場合はスキップ
@@ -697,7 +697,7 @@ void Detail::PrefabSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, in
 
 /// @brief トランスフォームの更新
 /// @param frameIndex 
-void Detail::PrefabSystem::UpdateTransform(int32_t frameIndex)
+void Detail::PrefabRenderSystem::UpdateTransform(int32_t frameIndex)
 {
     auto engine = Engine::GetInstance();
     if (!engine) return;
@@ -745,18 +745,18 @@ void Detail::PrefabSystem::UpdateTransform(int32_t frameIndex)
         };
 
     // 1. プレハブ（雛形）のルートエンティティを反復
-    for (Entity prefabRoot : registry->GetComponentArray<PrefabComponent>()->GetEntities())
+    for (Entity prefabRoot : registry->GetComponentArray<PrefabRenderComponent>()->GetEntities())
     {
         // プレハブコンポーネントとインスタンスカウントを取得
-        auto prefabComp = registry->GetComponent<PrefabComponent>(prefabRoot);
+        auto prefabComp = registry->GetComponent<PrefabRenderComponent>(prefabRoot);
         auto instanceCountComp = registry->GetComponent<InstanceCountComponent>(prefabRoot);
         if (!prefabComp || !instanceCountComp || instanceCountComp->count == 0) continue;
 
         // このプレハブに属する全インスタンス（ルート）を収集
         std::vector<Entity> instanceRoots;
-        for (Entity instEntity : registry->GetComponentArray<PrefabInstanceComponent>()->GetEntities())
+        for (Entity instEntity : registry->GetComponentArray<PrefabRenderInstanceComponent>()->GetEntities())
         {
-            auto instComp = registry->GetComponent<PrefabInstanceComponent>(instEntity);
+            auto instComp = registry->GetComponent<PrefabRenderInstanceComponent>(instEntity);
             if (instComp && instComp->sourcePrefab == prefabRoot)
             {
                 instanceRoots.push_back(instEntity);
@@ -856,7 +856,7 @@ void Detail::PrefabSystem::UpdateTransform(int32_t frameIndex)
 /// @param isAnimation 
 /// @param meshIndex 
 /// @return 
-Matrix4x4 Detail::PrefabSystem::CalculateGlobalWorldMatrix(Entity entity, Entity rootEntity)
+Matrix4x4 Detail::PrefabRenderSystem::CalculateGlobalWorldMatrix(Entity entity, Entity rootEntity)
 {
     auto registry = Engine::GetInstance()->GetRegistryECS();
     if (!registry) return Matrix4x4();

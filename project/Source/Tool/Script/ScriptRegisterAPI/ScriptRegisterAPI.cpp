@@ -141,7 +141,7 @@ namespace
         for (Entity entity : registry->GetActiveEntities())
         {
             // プレハブ（雛形）は除外（ScriptSystemと同様の配慮）
-            if (registry->HasComponent<PrefabComponent>(entity)) continue;
+            if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
             if (registry->HasComponent<TagComponent>(entity))
             {

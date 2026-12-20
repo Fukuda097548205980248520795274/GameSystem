@@ -353,17 +353,11 @@
     <Filter Include="Source\Engine\RenderContext\Render\InstancingParticleSystem">
       <UniqueIdentifier>{afcb6193-84e8-4c8c-86b8-13e87e0b6bb9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Engine\RenderContext\Render\PrefabSystem">
-      <UniqueIdentifier>{b8e23744-b92f-4868-ab5c-5989385311b8}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shader\Prefab">
       <UniqueIdentifier>{c9d57990-4684-4c8e-9607-d685d862efb5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Shader\Prefab\Prefab3D">
       <UniqueIdentifier>{e19d8bd4-2d7e-4a83-bcae-d403762bbf28}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source\Engine\RenderContext\Render\PrefabSystem\DepthOnlyPrefabPSO">
-      <UniqueIdentifier>{1db0989c-4371-435d-9bce-afaae4a4ab62}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source\Tool\Script\ScriptRegisterAPI">
       <UniqueIdentifier>{06773da3-bd1a-4235-af53-e1df70291d1a}</UniqueIdentifier>
@@ -517,6 +511,12 @@
     </Filter>
     <Filter Include="Source\Tool\ComboTree\ComboTreeSystem">
       <UniqueIdentifier>{636f4c9e-d4aa-40bf-be85-d897bdaf9d84}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Engine\RenderContext\Render\PrefabRenderSystem">
+      <UniqueIdentifier>{b8e23744-b92f-4868-ab5c-5989385311b8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO">
+      <UniqueIdentifier>{1db0989c-4371-435d-9bce-afaae4a4ab62}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -787,11 +787,11 @@
     <ClCompile Include="Source\Engine\RenderContext\Render\InstancingParticleSystem\InstancingParticleSystem.cpp">
       <Filter>Source\Engine\RenderContext\Render\InstancingParticleSystem</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\RenderContext\Render\PrefabSystem\PrefabSystem.cpp">
-      <Filter>Source\Engine\RenderContext\Render\PrefabSystem</Filter>
+    <ClCompile Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\PrefabRenderSystem.cpp">
+      <Filter>Source\Engine\RenderContext\Render\PrefabRenderSystem</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\RenderContext\Render\PrefabSystem\DepthOnlyPrefabPSO\DepthOnlyPrefabPSO.cpp">
-      <Filter>Source\Engine\RenderContext\Render\PrefabSystem\DepthOnlyPrefabPSO</Filter>
+    <ClCompile Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO\DepthOnlyPrefabPSO.cpp">
+      <Filter>Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tool\Script\ScriptRegisterAPI\ScriptRegisterAPI.cpp">
       <Filter>Source\Tool\Script\ScriptRegisterAPI</Filter>
@@ -1212,11 +1212,11 @@
     <ClInclude Include="Source\Engine\RenderContext\Render\InstancingParticleSystem\InstancingParticleSystem.hpp">
       <Filter>Source\Engine\RenderContext\Render\InstancingParticleSystem</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\RenderContext\Render\PrefabSystem\PrefabSystem.hpp">
-      <Filter>Source\Engine\RenderContext\Render\PrefabSystem</Filter>
+    <ClInclude Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\PrefabRenderSystem.hpp">
+      <Filter>Source\Engine\RenderContext\Render\PrefabRenderSystem</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\RenderContext\Render\PrefabSystem\DepthOnlyPrefabPSO\DepthOnlyPrefabPSO.hpp">
-      <Filter>Source\Engine\RenderContext\Render\PrefabSystem\DepthOnlyPrefabPSO</Filter>
+    <ClInclude Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO\DepthOnlyPrefabPSO.hpp">
+      <Filter>Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tool\Script\ScriptRegisterAPI\ScriptRegisterAPI.hpp">
       <Filter>Source\Tool\Script\ScriptRegisterAPI</Filter>

@@ -52,10 +52,10 @@ Entity Detail::RenderPassSystem::CreatePass(int priority, BlendMode blendMode)
 /// @param multiPass 
 /// @param dsvHandle 
 /// @param renderSystem 
-/// @param prefabSystem 
+/// @param prefabRenderSystem 
 /// @param skyboxSystem 
 void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass,
-    RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem)
+    RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem)
 {
 	// ECSレジストリを取得する
 	auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -114,7 +114,7 @@ void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList
 
 		// 描画処理の実行
 		renderSystem->ExecuteAll(commandList, pair.second);
-        prefabSystem->ExecuteAll(commandList, pair.second);
+        prefabRenderSystem->ExecuteAll(commandList, pair.second);
 
         // リソースバリアの設定（レンダーターゲット状態からシェーダーリソース状態へ遷移）
         destinationResource->Barrier(commandList, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, frameIndex);

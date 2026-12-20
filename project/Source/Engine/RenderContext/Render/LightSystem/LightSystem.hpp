@@ -21,7 +21,7 @@ namespace Detail
 	class RenderSystem;
 
     /// @brief プレハブシステム
-    class PrefabSystem;
+    class PrefabRenderSystem;
 
 	/// @brief ライトシステム
 	class LightSystem
@@ -102,8 +102,8 @@ namespace Detail
 		/// @param commandList 
 		/// @param frameIndex 
 		/// @param renderSystem 
-		/// @param prefabSystem 
-		void LightCulling(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex, RenderSystem* renderSystem, PrefabSystem* prefabSystem);
+		/// @param prefabRenderSystem 
+		void LightCulling(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex, RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem);
 
 
 

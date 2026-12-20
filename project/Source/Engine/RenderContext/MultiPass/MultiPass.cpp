@@ -104,21 +104,21 @@ void Detail::MultiPass::RenderSwapChain(ID3D12GraphicsCommandList* commandList, 
 
 /// @brief レンダーパスを実行する
 /// @param commandList 
-void Detail::MultiPass::Execute(ID3D12GraphicsCommandList* commandList, RenderSystem* renderSystem, PrefabSystem* prefabSystem, SkyboxSystem* skyboxSystem, LightSystem* lightSystem, int frameIndex)
+void Detail::MultiPass::Execute(ID3D12GraphicsCommandList* commandList, RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem, SkyboxSystem* skyboxSystem, LightSystem* lightSystem, int frameIndex)
 {
 	// nullptrチェック
 	assert(commandList);
 	assert(renderSystem);
-	assert(prefabSystem);
+	assert(prefabRenderSystem);
 	assert(skyboxSystem);
 	assert(lightSystem);
 	assert(frameIndex >= 0);
 
 	// ライトカリングを実行する
-	lightSystem->LightCulling(commandList, frameIndex, renderSystem, prefabSystem);
+	lightSystem->LightCulling(commandList, frameIndex, renderSystem, prefabRenderSystem);
 
 	// レンダーパスを実行する
-	renderPassSystem_->ExecuteAll(commandList, depthResource_->GetDsvHandle(frameIndex), this, renderSystem, prefabSystem, skyboxSystem, postEffectSystem_.get());
+	renderPassSystem_->ExecuteAll(commandList, depthResource_->GetDsvHandle(frameIndex), this, renderSystem, prefabRenderSystem, skyboxSystem, postEffectSystem_.get());
 
 	// レンダーパスの結果が存在しない場合は、ダミーリソースを設定する
 	if (!currentResource_)

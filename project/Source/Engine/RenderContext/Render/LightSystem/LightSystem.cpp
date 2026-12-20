@@ -194,8 +194,8 @@ Entity Detail::LightSystem::CreateSpotLightEntity(const Vector3& position, const
 /// @param commandList 
 /// @param frameIndex 
 /// @param renderSystem 
-/// @param prefabSystem 
-void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex, RenderSystem* renderSystem, PrefabSystem* prefabSystem)
+/// @param prefabRenderSystem 
+void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex, RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem)
 {
 	// ECSレジストリを取得する
 	auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -298,7 +298,7 @@ void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, u
 
 	// 深度値を取得するためのレンダーパスを実行する
 	renderSystem->ExecuteDepthPrePass(commandList, frameIndex);
-    prefabSystem->ExecuteDepthPrePass(commandList, frameIndex);
+    prefabRenderSystem->ExecuteDepthPrePass(commandList, frameIndex);
 
 
 	/*---------------------------------------

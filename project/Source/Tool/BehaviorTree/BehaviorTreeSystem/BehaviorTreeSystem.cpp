@@ -18,7 +18,7 @@ void Detail::BehaviorTreeSystem::Update(RegistryECS* registry)
     for (Entity entity : registry->GetActiveEntities())
     {
         // プレハブ（雛形）は実行しない
-        if (registry->HasComponent<PrefabComponent>(entity)) continue;
+        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
         if (!registry->HasComponent<BehaviorTreeComponent>(entity)) continue;
 
