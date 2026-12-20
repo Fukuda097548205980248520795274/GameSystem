@@ -970,10 +970,13 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                                 for (const auto& fileName : fileList)
                                 {
                                     bool isSelected = (entry.treeFileName == fileName);
+
+                                    // コンボボックス選択時
                                     if (ImGui::Selectable(fileName.c_str(), isSelected))
                                     {
                                         entry.treeFileName = fileName;
-                                        entry.behaviorTree = btEditor->CreateTree(fileName, entity);
+                                        entry.behaviorTree.reset(); // プレイ中なら次フレームのUpdateで自動再生成される
+                                        entry.isLoadFailed = false;
                                     }
 
                                     if (isSelected)
@@ -992,11 +995,10 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             {
                                 std::string droppedFile(static_cast<const char*>(payload->Data));
                                 entry.treeFileName = droppedFile;
-                                if (btEditor)
-                                {
-                                    entry.behaviorTree = btEditor->CreateTree(droppedFile, entity);
-                                }
+                                entry.behaviorTree.reset();
+                                entry.isLoadFailed = false;
                             }
+
                             ImGui::EndDragDropTarget();
                         }
 
@@ -1006,16 +1008,19 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         {
                             entry.treeFileName.clear();
                             entry.behaviorTree.reset();
+                            entry.isLoadFailed = false;
                         }
 
-                        // ツリー状態と再読み込みボタン
-                        ImGui::Text("ツリー状態: %s", entry.behaviorTree ? "構築済み" : "未設定");
-                        if (!entry.treeFileName.empty() && btEditor)
+                        // ツリー状態の表示と再読み込みボタン
+                        const char* statusText = entry.behaviorTree ? "構築済み (実行中)" : (entry.isLoadFailed ? "読み込み失敗" : (!entry.treeFileName.empty() ? "設定済み (実行時に生成)" : "未設定"));
+                        ImGui::Text("ツリー状態: %s", statusText);
+                        if (!entry.treeFileName.empty())
                         {
                             ImGui::SameLine();
                             if (ImGui::SmallButton("再読み込み##ReloadBT"))
                             {
-                                entry.behaviorTree = btEditor->CreateTree(entry.treeFileName, entity);
+                                entry.behaviorTree.reset(); // 次フレームで再構築
+                                entry.isLoadFailed = false;
                             }
                         }
 
@@ -1177,7 +1182,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                                 if (ImGui::Selectable(fileName.c_str(), isSelected))
                                 {
                                     entry.treeFileName = fileName;
-                                    entry.comboTree = ctEditor->CreateTree(fileName, entity);
+                                    entry.comboTree.reset(); // プレイ中なら次フレームのUpdateで自動再生成される
+                                    entry.isLoadFailed = false;
                                 }
                                 if (isSelected)
                                 {
@@ -1194,7 +1200,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             {
                                 std::string droppedFile(static_cast<const char*>(payload->Data));
                                 entry.treeFileName = droppedFile;
-                                entry.comboTree = ctEditor->CreateTree(droppedFile, entity);
+                                entry.comboTree.reset();
+                                entry.isLoadFailed = false;
                             }
                             ImGui::EndDragDropTarget();
                         }
@@ -1205,16 +1212,19 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         {
                             entry.treeFileName.clear();
                             entry.comboTree.reset();
+                            entry.isLoadFailed = false;
                         }
 
                         // ツリー状態と再読み込みボタン
-                        ImGui::Text("ツリー状態: %s", entry.comboTree ? "構築済み" : "未設定");
+                        const char* statusText = entry.comboTree ? "構築済み" : (entry.isLoadFailed ? "読み込み失敗" : (!entry.treeFileName.empty() ? "設定済み (実行時に生成)" : "未設定"));
+                        ImGui::Text("ツリー状態: %s", statusText);
                         if (!entry.treeFileName.empty())
                         {
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("再読み込み##ReloadCTTree"))
+                            if (ImGui::SmallButton("再読み込み##ReloadCT"))
                             {
-                                entry.comboTree = ctEditor->CreateTree(entry.treeFileName, entity);
+                                entry.comboTree.reset(); // 次フレームで再構築
+                                entry.isLoadFailed = false;
                             }
                         }
 

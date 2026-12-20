@@ -9,8 +9,14 @@ void Detail::ComboTreeSystem::Update(RegistryECS* registry)
 {
     if (!registry) return;
 
-    auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
+    auto* engine = Engine::GetInstance();
+    auto* scriptSystem = engine ? engine->GetScriptSystem() : nullptr;
     if (!scriptSystem) return;
+
+    // ループ外でエディタを取得しておく
+    auto* renderContext = engine->GetRenderContext();
+    auto* ecsEditor = renderContext ? renderContext->GetECSEditor() : nullptr;
+    auto* ctEditor = ecsEditor ? ecsEditor->GetComboTreeEditor() : nullptr;
 
     for (Entity entity : registry->GetActiveEntities())
     {
@@ -31,7 +37,20 @@ void Detail::ComboTreeSystem::Update(RegistryECS* registry)
 
         // 3. アクティブなエントリを取得
         ComboTreeEntry* activeEntry = ctComp->GetActiveEntry();
-        if (!activeEntry || !activeEntry->comboTree) continue;
+        if (!activeEntry) continue;
+
+        // ツリーが未構築かつファイル名が設定されていれば遅延生成する
+        if (!activeEntry->comboTree && !activeEntry->isLoadFailed && !activeEntry->treeFileName.empty() && ctEditor)
+        {
+            activeEntry->comboTree = ctEditor->CreateTree(activeEntry->treeFileName, entity);
+            if (!activeEntry->comboTree)
+            {
+                activeEntry->isLoadFailed = true;
+            }
+        }
+
+        // 生成に失敗した、または未設定ならスキップ
+        if (!activeEntry->comboTree) continue;
 
         // スクリプトオブジェクトが未生成ならスキップ
         if (!scriptSystem->GetComboTreeScriptObject(entity)) continue;

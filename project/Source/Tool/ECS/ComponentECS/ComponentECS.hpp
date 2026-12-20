@@ -898,6 +898,7 @@ struct BehaviorTreeEntry
         filePath(other.filePath),
         moduleName(other.moduleName),
         className(other.className),
+        isLoadFailed(other.isLoadFailed), 
         savedEntityProperties(other.savedEntityProperties),
         savedIntProperties(other.savedIntProperties),
         savedFloatProperties(other.savedFloatProperties),
@@ -933,6 +934,7 @@ struct BehaviorTreeEntry
         filePath = other.filePath;
         moduleName = other.moduleName;
         className = other.className;
+        isLoadFailed = other.isLoadFailed;
         savedEntityProperties = other.savedEntityProperties;
         savedIntProperties = other.savedIntProperties;
         savedFloatProperties = other.savedFloatProperties;
@@ -970,6 +972,9 @@ struct BehaviorTreeEntry
 
     // @brief スクリプトのクラス名
     std::string className = "";
+
+    // @brief ビヘイビアツリーのロードに失敗したかどうかのフラグ
+    bool isLoadFailed = false;
 
 
     // @brief インスペクターから編集したpublic変数の保存領域（Entity型）
@@ -1040,6 +1045,7 @@ inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
 
             // 複製時にビヘイビアツリーをリセットしておく
             entry.behaviorTree.reset();
+            entry.isLoadFailed = false;
         }
     }
 }
@@ -1061,6 +1067,7 @@ struct ComboTreeEntry
         filePath(other.filePath),
         moduleName(other.moduleName),
         className(other.className),
+        isLoadFailed(other.isLoadFailed),
         savedEntityProperties(other.savedEntityProperties),
         savedIntProperties(other.savedIntProperties),
         savedFloatProperties(other.savedFloatProperties),
@@ -1096,6 +1103,7 @@ struct ComboTreeEntry
         filePath = other.filePath;
         moduleName = other.moduleName;
         className = other.className;
+        isLoadFailed = other.isLoadFailed;
         savedEntityProperties = other.savedEntityProperties;
         savedIntProperties = other.savedIntProperties;
         savedFloatProperties = other.savedFloatProperties;
@@ -1131,6 +1139,9 @@ struct ComboTreeEntry
 
     /// @brief スクリプトのクラス名
     std::string className = "";
+
+    // @brief コンボツリーのロードに失敗したかどうかのフラグ
+    bool isLoadFailed = false;
 
     // インスペクターから編集したpublic変数の保存領域
     std::unordered_map<std::string, Entity> savedEntityProperties;
@@ -1188,6 +1199,7 @@ inline void ComponentArray<ComboTreeComponent>::PostCopyProcess()
 
             // 複製時にコンボツリーをリセットしておく
             entry.comboTree.reset();
+            entry.isLoadFailed = false;
         }
     }
 }

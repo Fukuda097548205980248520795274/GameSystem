@@ -9,6 +9,12 @@ void Detail::BehaviorTreeSystem::Update(RegistryECS* registry)
 {
     if (!registry) return;
 
+    // ループ外でエディタを取得しておく
+    auto* engine = Engine::GetInstance();
+    auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+    auto* ecsEditor = renderContext ? renderContext->GetECSEditor() : nullptr;
+    auto* btEditor = ecsEditor ? ecsEditor->GetBehaviorTreeEditor() : nullptr;
+
     for (Entity entity : registry->GetActiveEntities())
     {
         // プレハブ（雛形）は実行しない
@@ -32,7 +38,17 @@ void Detail::BehaviorTreeSystem::Update(RegistryECS* registry)
         BehaviorTreeEntry* activeEntry = btComp->GetActiveEntry();
         if (!activeEntry) continue;
 
-        // ツリーが未構築ならスキップ（※遅延構築を入れる場合はここで行う）
+        // ツリーが未構築かつファイル名が設定されていれば遅延生成する
+        if (!activeEntry->behaviorTree && !activeEntry->isLoadFailed && !activeEntry->treeFileName.empty() && btEditor)
+        {
+            activeEntry->behaviorTree = btEditor->CreateTree(activeEntry->treeFileName, entity);
+            if (!activeEntry->behaviorTree)
+            {
+                activeEntry->isLoadFailed = true;
+            }
+        }
+
+        // 生成に失敗した、または未設定ならスキップ
         if (!activeEntry->behaviorTree) continue;
 
         // 4. アクティブなツリーを1ステップ実行
