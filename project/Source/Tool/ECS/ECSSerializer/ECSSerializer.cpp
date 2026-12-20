@@ -961,7 +961,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             if (maxInstances == 0) maxInstances = 1;
 
             // StructuredBufferResource<TransformDataForGPU> を作成してハンドルを取得
-            uint32_t sbHandle = resourceStore->Create<StructuredBufferResource<TransformDataForGPU>>(uploadBufferAllocator, device, heap, maxInstances, maxBufferCount);
+            uint32_t sbHandle = resourceStore->Create<StructuredBufferResource<InstanceDataForGPU>>(uploadBufferAllocator, device, heap, maxInstances, maxBufferCount);
 
             // InstanceDataStructuredBufferComponent を追加
             registry->AddComponent<InstanceDataStructuredBufferComponent>(newId, InstanceDataStructuredBufferComponent(sbHandle));

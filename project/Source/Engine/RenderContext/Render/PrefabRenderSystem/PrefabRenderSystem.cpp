@@ -298,13 +298,65 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
 
             // インスタンス側には不要なひな形用のコンポーネントを削除
             if (registry->HasComponent<PrefabRenderComponent>(newEntity))
-            {
                 registry->RemoveComponent<PrefabRenderComponent>(newEntity);
-            }
             if (registry->HasComponent<InstanceCountComponent>(newEntity))
-            {
                 registry->RemoveComponent<InstanceCountComponent>(newEntity);
+
+
+            // ScriptComponent のランタイム状態をリセット（次フレームのScriptSystemで新規生成させる）
+            if (auto* scriptComp = registry->GetComponent<ScriptComponent>(newEntity))
+            {
+                if (scriptComp->scriptObject)
+                {
+                    scriptComp->scriptObject->Release();
+                    scriptComp->scriptObject = nullptr;
+                }
+                scriptComp->initFunc = nullptr;
+                scriptComp->updateFunc = nullptr;
+                scriptComp->onCollisionEnterFunc = nullptr;
+                scriptComp->onCollisionStayFunc = nullptr;
+                scriptComp->onCollisionExitFunc = nullptr;
+                scriptComp->onTriggerEnterFunc = nullptr;
+                scriptComp->onTriggerStayFunc = nullptr;
+                scriptComp->onTriggerExitFunc = nullptr;
             }
+
+            // BehaviorTreeComponent のランタイム状態をリセット
+            if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(newEntity))
+            {
+                for (auto& entry : btComp->entries)
+                {
+                    if (entry.aiScriptObject)
+                    {
+                        entry.aiScriptObject->Release();
+                        entry.aiScriptObject = nullptr;
+                    }
+                    entry.behaviorTree.reset();
+                    entry.isLoadFailed = false;
+                }
+            }
+
+            // ComboTreeComponent のランタイム状態をリセット
+            if (auto* ctComp = registry->GetComponent<ComboTreeComponent>(newEntity))
+            {
+                for (auto& entry : ctComp->entries)
+                {
+                    if (entry.comboScriptObject)
+                    {
+                        entry.comboScriptObject->Release();
+                        entry.comboScriptObject = nullptr;
+                    }
+                    entry.comboTree.reset();
+                    entry.isLoadFailed = false;
+                }
+            }
+
+            // AudioComponent の再生中ハンドルをクリア
+            if (auto* audioComp = registry->GetComponent<AudioComponent>(newEntity))
+            {
+                audioComp->playHandles.clear();
+            }
+
 
             // ルートエンティティの場合のみ、プレハブのインスタンスであることを示すコンポーネントを追加
             if (newParent == kNullEntity)
@@ -386,60 +438,6 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
                 registry->RemoveComponent<InstanceCountComponent>(newEntity);
             if (registry->HasComponent<InstanceDataStructuredBufferComponent>(newEntity))
                 registry->RemoveComponent<InstanceDataStructuredBufferComponent>(newEntity);
-
-            // ScriptComponent のランタイム状態をリセット（次フレームのScriptSystemで新規生成させる）
-            if (auto* scriptComp = registry->GetComponent<ScriptComponent>(newEntity))
-            {
-                if (scriptComp->scriptObject)
-                {
-                    scriptComp->scriptObject->Release();
-                    scriptComp->scriptObject = nullptr;
-                }
-                scriptComp->initFunc = nullptr;
-                scriptComp->updateFunc = nullptr;
-                scriptComp->onCollisionEnterFunc = nullptr;
-                scriptComp->onCollisionStayFunc = nullptr;
-                scriptComp->onCollisionExitFunc = nullptr;
-                scriptComp->onTriggerEnterFunc = nullptr;
-                scriptComp->onTriggerStayFunc = nullptr;
-                scriptComp->onTriggerExitFunc = nullptr;
-            }
-
-            // BehaviorTreeComponent のランタイム状態をリセット
-            if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(newEntity))
-            {
-                for (auto& entry : btComp->entries)
-                {
-                    if (entry.aiScriptObject)
-                    {
-                        entry.aiScriptObject->Release();
-                        entry.aiScriptObject = nullptr;
-                    }
-                    entry.behaviorTree.reset();
-                    entry.isLoadFailed = false;
-                }
-            }
-
-            // ComboTreeComponent のランタイム状態をリセット
-            if (auto* ctComp = registry->GetComponent<ComboTreeComponent>(newEntity))
-            {
-                for (auto& entry : ctComp->entries)
-                {
-                    if (entry.comboScriptObject)
-                    {
-                        entry.comboScriptObject->Release();
-                        entry.comboScriptObject = nullptr;
-                    }
-                    entry.comboTree.reset();
-                    entry.isLoadFailed = false;
-                }
-            }
-
-            // AudioComponent の再生中ハンドルをクリア
-            if (auto* audioComp = registry->GetComponent<AudioComponent>(newEntity))
-            {
-                audioComp->playHandles.clear();
-            }
 
 
             return newEntity;
@@ -562,19 +560,22 @@ void Detail::PrefabRenderSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* 
 
                 if (instanceDataComp && nodeComp)
                 {
-                    const auto& node = modelData->nodes[nodeComp->index];
-                    if (node.meshIndex.has_value())
+                    auto instanceDataBuffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(instanceDataComp->handle);
+                    if (instanceDataBuffer)
                     {
-                        int32_t meshIdx = node.meshIndex.value();
+                        const auto& node = modelData->nodes[nodeComp->index];
+                        if (node.meshIndex.has_value())
+                        {
+                            int32_t meshIdx = node.meshIndex.value();
 
-                        modelStore->Register(commandList, modelComp->handle, meshIdx);
+                            modelStore->Register(commandList, modelComp->handle, meshIdx);
 
-                        // Transform (InstanceData) 用のリソースをバインド (DepthOnlyPSOのレジスタ0番を想定)
-                        auto instanceDataBuffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(instanceDataComp->handle);
-                        if (instanceDataBuffer) instanceDataBuffer->RegisterGraphics(commandList, 0, frameIndex);
+                            // Transform (InstanceData) 用のリソースをバインド (DepthOnlyPSOのレジスタ0番を想定)
+                            instanceDataBuffer->RegisterGraphics(commandList, 0, frameIndex);
 
-                        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-                        commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
+                            commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                            commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
+                        }
                     }
                 }
 
@@ -676,90 +677,93 @@ void Detail::PrefabRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
                 // メッシュ描画に必要なコンポーネントが揃っているか確認
                 if (nodeComp && instanceDataComp && material && uvTransform && texture)
                 {
-                    const auto& node = modelData->nodes[nodeComp->index];
-                    if (node.meshIndex.has_value())
+                    auto instanceDataBuffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(instanceDataComp->handle);
+                    if (instanceDataBuffer)
                     {
-                        int32_t meshIdx = node.meshIndex.value();
-                        auto psoComp = registry->GetComponent<PSOComponent>(currentEntity);
-
-                        // PSOを取得する
-                        auto psoItem = psoEditor_->GetPSOItem(psoComp->psoName);
-                        if (psoItem && psoItem->pso)
+                        const auto& node = modelData->nodes[nodeComp->index];
+                        if (node.meshIndex.has_value())
                         {
-                            // PSOとルートシグネチャを設定する
-                            commandList->SetPipelineState(psoItem->pso.Get());
-                            commandList->SetGraphicsRootSignature(psoItem->rootSig.Get());
+                            int32_t meshIdx = node.meshIndex.value();
+                            auto psoComp = registry->GetComponent<PSOComponent>(currentEntity);
 
-                            auto skinningComp = registry->GetComponent<SkinningInstanceComponent>(currentEntity);
-                            auto skinClusterComp = registry->GetComponent<SkinClusterComponent>(currentEntity);
-
-                            // スキニングコンポーネントとスキンクラスターが存在する場合
-                            if (skeletonComp && skinningComp && skinClusterComp)
+                            // PSOを取得する
+                            auto psoItem = psoEditor_->GetPSOItem(psoComp->psoName);
+                            if (psoItem && psoItem->pso)
                             {
-                                auto skinClusterStore = engine->GetRenderContext()->GetSkinClusterStore();
-                                if (skinClusterStore)
+                                // PSOとルートシグネチャを設定する
+                                commandList->SetPipelineState(psoItem->pso.Get());
+                                commandList->SetGraphicsRootSignature(psoItem->rootSig.Get());
+
+                                auto skinningComp = registry->GetComponent<SkinningInstanceComponent>(currentEntity);
+                                auto skinClusterComp = registry->GetComponent<SkinClusterComponent>(currentEntity);
+
+                                // スキニングコンポーネントとスキンクラスターが存在する場合
+                                if (skeletonComp && skinningComp && skinClusterComp)
                                 {
-                                    auto skinClusterData = skinClusterStore->GetSkinCluster(skinClusterComp->handle);
-                                    if (skinClusterData)
+                                    auto skinClusterStore = engine->GetRenderContext()->GetSkinClusterStore();
+                                    if (skinClusterStore)
                                     {
-                                        skinClusterData->RegisterVertex(commandList, frameIndex);
-                                        modelStore->RegisterIndexBuffer(commandList, modelComp->handle, meshIdx);
+                                        auto skinClusterData = skinClusterStore->GetSkinCluster(skinClusterComp->handle);
+                                        if (skinClusterData)
+                                        {
+                                            skinClusterData->RegisterVertex(commandList, frameIndex);
+                                            modelStore->RegisterIndexBuffer(commandList, modelComp->handle, meshIdx);
+                                        }
                                     }
                                 }
-                            }
-                            else
-                            {
-                                // スキニングコンポーネントが存在しない場合は、通常の描画処理を行う
-                                modelStore->Register(commandList, modelComp->handle, meshIdx);
-                            }
-
-                            // PSOの要求に従って動的にパラメータをバインドする（現状維持）
-                            for (UINT i = 0; i < psoItem->desc.rootParameters.size(); ++i)
-                            {
-                                const auto& param = psoItem->desc.rootParameters[i];
-                                switch (param.binding)
+                                else
                                 {
-                                case RenderBinding::InstaceData:
-                                    if (auto instanceDataBuffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(instanceDataComp->handle))
-                                        instanceDataBuffer->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::Camera:
-                                    if (auto cbResource = lightSystem->GetCameraDataBuffer())
-                                        cbResource->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::NumLights:
-                                    if (auto cbResource = lightSystem->GetNumLightDataBuffer())
-                                        cbResource->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::DirectionalLight:
-                                    if (auto cbResource = lightSystem->GetDirectionalLightDataBuffer())
-                                        cbResource->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::PointLight:
-                                    if (auto cbResource = lightSystem->GetPointLightDataBuffer())
-                                        cbResource->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::SpotLight:
-                                    if (auto cbResource = lightSystem->GetSpotLightDataBuffer())
-                                        cbResource->RegisterGraphics(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::LightCullingTitle:
-                                    if (auto cbResource = lightSystem->GetTileLightIndexBuffer())
-                                        cbResource->RegisterGraphicsSRV(commandList, i, frameIndex);
-                                    break;
-                                case RenderBinding::Texture:
-                                    commandList->SetGraphicsRootDescriptorTable(i, textureStore->GetSrvHandle(texture->handle).gpuHandle);
-                                    break;
+                                    // スキニングコンポーネントが存在しない場合は、通常の描画処理を行う
+                                    modelStore->Register(commandList, modelComp->handle, meshIdx);
                                 }
+
+                                // PSOの要求に従って動的にパラメータをバインドする（現状維持）
+                                for (UINT i = 0; i < psoItem->desc.rootParameters.size(); ++i)
+                                {
+                                    const auto& param = psoItem->desc.rootParameters[i];
+                                    switch (param.binding)
+                                    {
+                                    case RenderBinding::InstaceData:
+                                        instanceDataBuffer->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::Camera:
+                                        if (auto cbResource = lightSystem->GetCameraDataBuffer())
+                                            cbResource->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::NumLights:
+                                        if (auto cbResource = lightSystem->GetNumLightDataBuffer())
+                                            cbResource->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::DirectionalLight:
+                                        if (auto cbResource = lightSystem->GetDirectionalLightDataBuffer())
+                                            cbResource->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::PointLight:
+                                        if (auto cbResource = lightSystem->GetPointLightDataBuffer())
+                                            cbResource->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::SpotLight:
+                                        if (auto cbResource = lightSystem->GetSpotLightDataBuffer())
+                                            cbResource->RegisterGraphics(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::LightCullingTitle:
+                                        if (auto cbResource = lightSystem->GetTileLightIndexBuffer())
+                                            cbResource->RegisterGraphicsSRV(commandList, i, frameIndex);
+                                        break;
+                                    case RenderBinding::Texture:
+                                        commandList->SetGraphicsRootDescriptorTable(i, textureStore->GetSrvHandle(texture->handle).gpuHandle);
+                                        break;
+                                    }
+                                }
+
+                                // プリミティブトポロジーを設定する
+                                if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                                else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
+                                else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_POINTLIST);
+
+                                // メッシュインデックスを使用してドローコール（インスタンス描画）
+                                commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
                             }
-
-                            // プリミティブトポロジーを設定する
-                            if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-                            else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
-                            else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_POINTLIST);
-
-                            // メッシュインデックスを使用してドローコール（インスタンス描画）
-                            commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
                         }
                     }
                 }
