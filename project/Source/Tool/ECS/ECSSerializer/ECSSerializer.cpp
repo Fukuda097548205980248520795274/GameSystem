@@ -5,6 +5,39 @@
 #include "ECS/RegistryECS/RegistryECS.hpp"
 #include "ECS/ComponentECS/ComponentECS.hpp"
 
+namespace
+{
+    /// @brief プレハブのインスタンス、またはその子孫エンティティかを判定する
+    /// @param registry 
+    /// @param entity 
+    /// @return 
+    bool IsPrefabInstanceEntity(Detail::RegistryECS* registry, Entity entity)
+    {
+        Entity current = entity;
+        while (current != kNullEntity)
+        {
+            if (registry->HasComponent<PrefabRenderInstanceComponent>(current))
+            {
+                return true;
+            }
+
+            if (auto* h = registry->GetComponent<HierarchyComponent>(current); h && h->parent != kNullEntity)
+            {
+                current = h->parent;
+            }
+            else if (auto* jh = registry->GetComponent<JointHierarchyComponent>(current); jh && jh->parent != kNullEntity)
+            {
+                current = jh->parent;
+            }
+            else
+            {
+                break;
+            }
+        }
+        return false;
+    }
+}
+
 /// @brief json形式にシリアライズする
 /// @param registry 
 /// @param sceneName 
@@ -28,8 +61,9 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         if (auto cameraSystem = engine->GetCameraSystem())
         {
             Entity cam = cameraSystem->GetCurrentCamera();
-            // 有効なカメラコンポーネントを持つエンティティのみ記録
-            if (cam != kNullEntity && registry->HasComponent<CameraComponent>(cam))
+
+            // プレハブのインスタンスやその子孫は保存しない
+            if (cam != kNullEntity && registry->HasComponent<CameraComponent>(cam) && !IsPrefabInstanceEntity(registry, cam))
             {
                 currentCamera = cam;
             }
@@ -41,6 +75,10 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
     const auto& activeEntities = registry->GetActiveEntities();
     for (Entity entity : activeEntities)
     {
+        // プレハブのインスタンスやその子孫は保存しない
+        if (IsPrefabInstanceEntity(registry, entity))
+            continue;
+
         nlohmann::json entityJson;
         entityJson["id"] = entity;
         entityJson["components"] = nlohmann::json::object();
@@ -175,6 +213,42 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             };
         }
 
+        // PrefabRenderComponent
+        if (registry->HasComponent<PrefabRenderComponent>(entity))
+        {
+            auto* c = registry->GetComponent<PrefabRenderComponent>(entity);
+            entityJson["components"]["PrefabRenderComponent"] = {
+                { "priority", c->priority }
+            };
+        }
+
+        // InstanceCountComponent
+        if (registry->HasComponent<InstanceCountComponent>(entity))
+        {
+            entityJson["components"]["InstanceCountComponent"] = nlohmann::json::object();
+        }
+
+        // InstanceDataStructuredBufferComponent
+        if (registry->HasComponent<InstanceDataStructuredBufferComponent>(entity))
+        {
+            auto* c = registry->GetComponent<InstanceDataStructuredBufferComponent>(entity);
+            uint32_t maxInstances = 1;
+
+            // StructuredBufferResource の要素数を取得して保存する
+            if (auto* resourceStore = renderContext ? renderContext->GetResourceStore() : nullptr)
+            {
+                // StructuredBufferResource の要素数を取得して保存する
+                if (auto* sb = resourceStore->Get<IStructuredBufferResource>(c->handle))
+                {
+                    maxInstances = std::max<uint32_t>(1, sb->GetElementCount());
+                }
+            }
+
+            entityJson["components"]["InstanceDataStructuredBufferComponent"] = {
+                { "maxInstances", maxInstances }
+            };
+        }
+
         // PSOComponent
         if (registry->HasComponent<PSOComponent>(entity))
         {
@@ -248,9 +322,20 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         if (registry->HasComponent<HierarchyComponent>(entity))
         {
             auto* c = registry->GetComponent<HierarchyComponent>(entity);
+
+            // 子エンティティの中で、プレハブのインスタンスやその子孫は除外して保存する
+            std::vector<Entity> validChildren;
+            for (Entity child : c->children)
+            {
+                if (!IsPrefabInstanceEntity(registry, child))
+                {
+                    validChildren.push_back(child);
+                }
+            }
+
             entityJson["components"]["HierarchyComponent"] = {
-                {"parent", c->parent},
-                {"children", c->children}
+                { "parent", c->parent },
+                { "children", validChildren }
             };
         }
 
@@ -258,9 +343,20 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         if (registry->HasComponent<JointHierarchyComponent>(entity))
         {
             auto* c = registry->GetComponent<JointHierarchyComponent>(entity);
+
+            // 子エンティティの中で、プレハブのインスタンスやその子孫は除外して保存する
+            std::vector<Entity> validChildren;
+            for (Entity child : c->children)
+            {
+                if (!IsPrefabInstanceEntity(registry, child))
+                {
+                    validChildren.push_back(child);
+                }
+            }
+
             entityJson["components"]["JointHierarchyComponent"] = {
                 { "parent", c->parent },
-                { "children", c->children }
+                { "children", validChildren }
             };
         }
 
@@ -691,6 +787,12 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         idMap[oldId] = newId;
     }
 
+
+    auto device = renderContext ? renderContext->GetCore()->GetDevice() : nullptr;
+    auto commandList = renderContext ? renderContext->GetCommand()->GetCommandList() : nullptr;
+    auto heap = renderContext ? renderContext->GetHeap() : nullptr;
+
+
     // コンポーネントの復元
     for (const auto& entityJson : rootJson["entities"])
     {
@@ -834,6 +936,37 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 
             registry->AddComponent<MeshDrawComponent>(newId, comp);
         }
+
+
+        // PrefabRenderComponent の復元
+        if (componentsJson.contains("PrefabRenderComponent"))
+        {
+            PrefabRenderComponent comp;
+            const auto& cJson = componentsJson["PrefabRenderComponent"];
+            comp.priority = cJson.value("priority", 0);
+            registry->AddComponent<PrefabRenderComponent>(newId, comp);
+        }
+
+        // InstanceCountComponent の復元（インスタンスは保存しないため常に 0 で初期化）
+        if (componentsJson.contains("InstanceCountComponent"))
+        {
+            registry->AddComponent<InstanceCountComponent>(newId, InstanceCountComponent{});
+        }
+
+        // InstanceDataStructuredBufferComponent の再生成
+        if (componentsJson.contains("InstanceDataStructuredBufferComponent") && resourceStore && uploadBufferAllocator && device && heap)
+        {
+            // maxInstances を取得（0の場合は1にする）
+            uint32_t maxInstances = componentsJson["InstanceDataStructuredBufferComponent"].value("maxInstances", 1u);
+            if (maxInstances == 0) maxInstances = 1;
+
+            // StructuredBufferResource<TransformDataForGPU> を作成してハンドルを取得
+            uint32_t sbHandle = resourceStore->Create<StructuredBufferResource<TransformDataForGPU>>(uploadBufferAllocator, device, heap, maxInstances, maxBufferCount);
+
+            // InstanceDataStructuredBufferComponent を追加
+            registry->AddComponent<InstanceDataStructuredBufferComponent>(newId, InstanceDataStructuredBufferComponent(sbHandle));
+        }
+
 
         // PSOComponent の復元
         if (componentsJson.contains("PSOComponent"))
@@ -1448,9 +1581,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
     }
 
 
-    auto device = renderContext ? renderContext->GetCore()->GetDevice() : nullptr;
-    auto commandList = renderContext ? renderContext->GetCommand()->GetCommandList() : nullptr;
-    auto heap = renderContext ? renderContext->GetHeap() : nullptr;
+    
 
     for (const auto& entityJson : rootJson["entities"])
     {

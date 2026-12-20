@@ -34,6 +34,13 @@ namespace Detail
         /// @return 
         Entity Instantiate(Entity prefabEntity);
 
+        /// @brief プレハブのインスタンスを作成する（位置と回転を指定）
+        /// @param prefabEntity 
+        /// @param position 
+        /// @param rotation 
+        /// @return 
+        Entity Instantiate(Entity prefabEntity, const Vector3& position, const Vector3& rotation = { 0.0f, 0.0f, 0.0f });
+
         /// @brief すべてのインスタンスを削除する
         void DestroyAllInstances();
 

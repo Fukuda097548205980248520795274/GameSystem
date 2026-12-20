@@ -323,7 +323,6 @@ std::string Detail::ECSEditor::GetEntityDisplayName(Entity entity) const
 {
     std::string label = "Entity " + std::to_string(entity);
 
-    // タグコンポーネントがある場合、タグ名を優先して表示
     if (auto tagComp = registry_->GetComponent<TagComponent>(entity))
     {
         if (!tagComp->tag.empty())
@@ -331,6 +330,12 @@ std::string Detail::ECSEditor::GetEntityDisplayName(Entity entity) const
             label = tagComp->tag + " (Entity " + std::to_string(entity) + ")";
         }
     }
+
+    // プレハブ／インスタンスの識別を先頭に付与
+    if (registry_->HasComponent<PrefabRenderComponent>(entity))
+        label += " [Prefab]";
+    else if (registry_->HasComponent<PrefabRenderInstanceComponent>(entity))
+        label += " [Instance]";
 
     if (registry_->HasComponent<CameraComponent>(entity))
         label += " [Camera]";
@@ -345,7 +350,6 @@ std::string Detail::ECSEditor::GetEntityDisplayName(Entity entity) const
     else if (registry_->HasComponent<ModelComponent>(entity))
         label += " [Model]";
 
-    // スクリプトコンポーネントがある場合、クラス名を表示
     if (auto script = registry_->GetComponent<ScriptComponent>(entity))
     {
         if (!script->className.empty())

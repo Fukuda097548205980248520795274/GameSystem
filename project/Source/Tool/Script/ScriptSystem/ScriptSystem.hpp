@@ -141,6 +141,15 @@ namespace Detail
         void OnCollision(const CollisionEvent& ev);
 
 
+        /// @brief 指定エンティティのスクリプト群（本体・BT・Combo）を初期化する
+        /// @return 
+        bool InitializeEntity(RegistryECS* registry, Entity entity);
+
+        /// @brief 指定エンティティ配下（子ノード含む）のスクリプト群を初期化する
+        /// @return 
+        bool InitializeEntityTree(RegistryECS* registry, Entity rootEntity);
+
+
 	private:
 
 		/// @brief 初期化
@@ -162,6 +171,50 @@ namespace Detail
         /// @param type 
         /// @param isTrigger 
         void InvokeCollisionMethod(Entity self, Entity other, CollisionEventType type, bool isTrigger);
+
+
+        /// @brief プレハブ（雛形）またはその子エンティティかを判定する
+        /// @param registry 
+        /// @param entity 
+        /// @return 
+        static bool IsPrefabEntity(RegistryECS* registry, Entity entity);
+
+        /// @brief コンストラクタを実行し、AddRef済みのスクリプトオブジェクトを返す
+        /// @param handle 
+        /// @param entity 
+        /// @param outType 
+        /// @param label 
+        /// @param outHasError 
+        /// @return 
+        asIScriptObject* CreateScriptInstance(const ScriptHandle& handle, Entity entity, asITypeInfo** outType, const std::string& label, bool& outHasError);
+
+        /// @brief スクリプトオブジェクトの Initialize() メソッドを実行する
+        /// @param scriptObj 
+        /// @param initFunc 
+        /// @param entity 
+        /// @param label 
+        /// @return 
+        bool ExecuteInitializeMethod(asIScriptObject* scriptObj, asIScriptFunction* initFunc, Entity entity, const std::string& label);
+
+        /// @brief ScriptComponent の初期化
+        /// @param registry 
+        /// @param entity 
+        /// @return 
+        bool InitializeScriptComponent(RegistryECS* registry, Entity entity);
+
+        /// @brief BehaviorTreeComponent の各AIスクリプト初期化
+        /// @param registry 
+        /// @param entity 
+        /// @return 
+        bool InitializeBehaviorTreeScripts(RegistryECS* registry, Entity entity);
+
+        /// @brief ComboTreeComponent の各コンボスクリプト初期化
+        /// @param registry 
+        /// @param entity 
+        /// @return 
+        bool InitializeComboTreeScripts(RegistryECS* registry, Entity entity);
+
+
 
 		// @brief スクリプトマネージャ
 		std::unique_ptr<ScriptManager> scriptManager_;

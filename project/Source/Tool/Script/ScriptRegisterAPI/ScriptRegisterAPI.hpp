@@ -30,6 +30,10 @@ namespace Detail
         /// @param scriptEngine 
         void RegisterCollisionAPI(asIScriptEngine* scriptEngine);
 
+        /// @brief プレハブ関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterPrefabAPI(asIScriptEngine* scriptEngine);
+
         /// @brief AI関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine
         void RegisterAIAPI(asIScriptEngine* scriptEngine);

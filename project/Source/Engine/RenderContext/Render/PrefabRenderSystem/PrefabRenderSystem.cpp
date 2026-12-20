@@ -376,6 +376,72 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
             }
 
 
+            // 元のエンティティから全コンポーネントをコピー
+            registry->CopyComponents(source, newEntity);
+
+            // ひな形専用コンポーネントとGPUインスタンシング用バッファ参照を削除
+            if (registry->HasComponent<PrefabRenderComponent>(newEntity))
+                registry->RemoveComponent<PrefabRenderComponent>(newEntity);
+            if (registry->HasComponent<InstanceCountComponent>(newEntity))
+                registry->RemoveComponent<InstanceCountComponent>(newEntity);
+            if (registry->HasComponent<InstanceDataStructuredBufferComponent>(newEntity))
+                registry->RemoveComponent<InstanceDataStructuredBufferComponent>(newEntity);
+
+            // ScriptComponent のランタイム状態をリセット（次フレームのScriptSystemで新規生成させる）
+            if (auto* scriptComp = registry->GetComponent<ScriptComponent>(newEntity))
+            {
+                if (scriptComp->scriptObject)
+                {
+                    scriptComp->scriptObject->Release();
+                    scriptComp->scriptObject = nullptr;
+                }
+                scriptComp->initFunc = nullptr;
+                scriptComp->updateFunc = nullptr;
+                scriptComp->onCollisionEnterFunc = nullptr;
+                scriptComp->onCollisionStayFunc = nullptr;
+                scriptComp->onCollisionExitFunc = nullptr;
+                scriptComp->onTriggerEnterFunc = nullptr;
+                scriptComp->onTriggerStayFunc = nullptr;
+                scriptComp->onTriggerExitFunc = nullptr;
+            }
+
+            // BehaviorTreeComponent のランタイム状態をリセット
+            if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(newEntity))
+            {
+                for (auto& entry : btComp->entries)
+                {
+                    if (entry.aiScriptObject)
+                    {
+                        entry.aiScriptObject->Release();
+                        entry.aiScriptObject = nullptr;
+                    }
+                    entry.behaviorTree.reset();
+                    entry.isLoadFailed = false;
+                }
+            }
+
+            // ComboTreeComponent のランタイム状態をリセット
+            if (auto* ctComp = registry->GetComponent<ComboTreeComponent>(newEntity))
+            {
+                for (auto& entry : ctComp->entries)
+                {
+                    if (entry.comboScriptObject)
+                    {
+                        entry.comboScriptObject->Release();
+                        entry.comboScriptObject = nullptr;
+                    }
+                    entry.comboTree.reset();
+                    entry.isLoadFailed = false;
+                }
+            }
+
+            // AudioComponent の再生中ハンドルをクリア
+            if (auto* audioComp = registry->GetComponent<AudioComponent>(newEntity))
+            {
+                audioComp->playHandles.clear();
+            }
+
+
             return newEntity;
         };
 
@@ -383,6 +449,25 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
     Entity instanceRootEntity = CloneEntityTree(prefabEntity, kNullEntity);
 
     return instanceRootEntity;
+}
+
+/// @brief プレハブのインスタンスを作成する（位置と回転を指定）
+/// @param prefabEntity 
+/// @param position 
+/// @param rotation 
+/// @return 
+Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity, const Vector3& position, const Vector3& rotation)
+{
+    Entity instanceRoot = Instantiate(prefabEntity);
+    if (instanceRoot == kNullEntity) return kNullEntity;
+
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (auto* transform = registry->GetComponent<TransformComponent>(instanceRoot))
+    {
+        transform->position = position;
+        transform->rotation = rotation;
+    }
+    return instanceRoot;
 }
 
 /// @brief すべてのインスタンスを削除する

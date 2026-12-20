@@ -42,6 +42,10 @@ namespace Detail
         /// @return 
         ID3D12Resource* Get(uint32_t bufferIndex = 0) const;
 
+        /// @brief 要素数を取得する
+        /// @return 
+        UINT GetElementCount() const { return static_cast<UINT>(oldSize_); }
+
 
 	protected:
 

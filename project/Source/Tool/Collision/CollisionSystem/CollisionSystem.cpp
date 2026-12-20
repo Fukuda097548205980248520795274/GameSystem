@@ -176,10 +176,18 @@ void Detail::CollisionSystem::Update(RegistryECS* registry)
 
         Entity entityA = entities[i];
 
+        // プレハブ（雛形）はスキップ
+        if (registry->HasComponent<PrefabRenderComponent>(entityA)) continue;
+
         for (size_t j = i + 1; j < count; ++j)
         {
             const ColliderComponent& colB = colliders[j];
             if (!colB.isEnabled) continue;
+
+            Entity entityB = entities[j];
+
+            // プレハブ（雛形）はスキップ
+            if (registry->HasComponent<PrefabRenderComponent>(entityB)) continue;
 
             // レイヤー＆マスクによるフィルタリング
             if (((colA.layer & colB.mask) == 0) || ((colB.layer & colA.mask) == 0))
@@ -240,6 +248,15 @@ void Detail::CollisionSystem::Update(RegistryECS* registry)
 
     // 履歴を次フレーム用にスワップ
     prevCollisions_.swap(currCollisions_);
+
+    // コールバックが登録されていれば、全イベントを通知する
+    if (onCollisionCallback_)
+    {
+        for (const auto& ev : events_)
+        {
+            onCollisionCallback_(ev);
+        }
+    }
 }
 
 /// @brief 衝突履歴をリセットする
@@ -265,6 +282,11 @@ void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
         if (!colliders[i].isEnabled) continue;
 
         Entity entity = entities[i];
+
+        // プレハブ（雛形）はスキップ
+        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
+
+        // TransformComponent を取得
         auto* transform = registry->GetComponent<TransformComponent>(entity);
         if (!transform) continue;
 
