@@ -525,9 +525,79 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             }, false);
 
         // InstanceCountComponent
-        DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [](InstanceCountComponent* instanceCount)
+        DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [entity, engine](InstanceCountComponent* instanceCount)
             {
-                ImGui::Text("現在のインスタンス数 : %u", instanceCount->count);
+                auto prefabSystem = engine ? engine->GetPrefabRenderSystem() : nullptr;
+                if (!prefabSystem)
+                {
+                    ImGui::Text("現在のインスタンス数 : %u", instanceCount->count);
+                    ImGui::Text("最大インスタンス数 : %u", instanceCount->maxCount);
+                    return;
+                }
+
+                const uint32_t activeCount = std::max(instanceCount->count, prefabSystem->GetActiveInstanceCount(entity));
+                const uint32_t minAllowed = std::max<uint32_t>(1, activeCount);
+                const uint32_t currentMax = prefabSystem->GetMaxInstanceCount(entity);
+
+                ImGui::Text("現在のインスタンス数 : %u / %u", activeCount, currentMax);
+
+                static Entity lastEntity = kNullEntity;
+                static uint32_t lastObservedMax = 0;
+                static int pendingMaxCount = 1;
+                static std::string resizeErrorMsg;
+
+                // 最大インスタンス数の変更があった場合は pendingMaxCount を更新
+                if (lastEntity != entity || lastObservedMax != currentMax)
+                {
+                    lastEntity = entity;
+                    lastObservedMax = currentMax;
+                    pendingMaxCount = static_cast<int>(std::max<uint32_t>(1, currentMax));
+                    resizeErrorMsg.clear();
+                }
+
+                // 最大インスタンス数の変更は実行中にはできない
+                if (!engine->IsPlaying())
+                {
+                    ImGui::SetNextItemWidth(140.0f);
+                    ImGui::InputInt("最大インスタンス数##PrefabMax", &pendingMaxCount, 1, 10);
+
+                    const bool isUnderMin = (pendingMaxCount <= 0) || (static_cast<uint32_t>(pendingMaxCount) < minAllowed);
+                    const bool isUnchanged = (!isUnderMin && static_cast<uint32_t>(pendingMaxCount) == currentMax);
+
+                    ImGui::BeginDisabled(isUnderMin || isUnchanged);
+                    const bool applyClicked = ImGui::Button("適用##PrefabMaxApply");
+                    ImGui::EndDisabled();
+
+                    // エラー表示
+                    if (isUnderMin)
+                    {
+                        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f),
+                            "※配置済み数（最低 %u）未満には変更できません", minAllowed);
+                    }
+
+                    // 適用処理
+                    if (applyClicked)
+                    {
+                        if (prefabSystem->ResizeMaxInstanceCount(entity, static_cast<uint32_t>(pendingMaxCount)))
+                        {
+                            lastObservedMax = prefabSystem->GetMaxInstanceCount(entity);
+                            pendingMaxCount = static_cast<int>(lastObservedMax);
+                            resizeErrorMsg.clear();
+                        }
+                        else
+                        {
+                            resizeErrorMsg = "変更失敗: バッファのリサイズに失敗しました。";
+                        }
+                    }
+
+                    // エラー表示
+                    if (!resizeErrorMsg.empty())
+                    {
+                        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", resizeErrorMsg.c_str());
+                    }
+                }
+
+                
             }, false);
 
         // SkyboxComponent

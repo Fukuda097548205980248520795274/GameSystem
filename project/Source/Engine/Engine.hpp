@@ -313,6 +313,10 @@ public:
     /// @return 
     Detail::AssetsWindow* GetAssetsWindow() { return renderContext_->GetECSEditor()->GetAssetsWindow(); }
 
+    /// @brief プレハブレンダーシステムを取得する
+    /// @return 
+    Detail::PrefabRenderSystem* GetPrefabRenderSystem() { return renderContext_->GetPrefabRenderSystem(); }
+
     /// @brief 次のフレームで破棄するための予約用エンティティを追加する
     /// @param entity 
     void QueueDestroyEntity(Entity entity) { pendingDestroyEntities_.push_back(entity); }

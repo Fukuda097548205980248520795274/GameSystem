@@ -195,6 +195,10 @@ namespace Detail
         /// @brief リソースストアを取得する
         /// @return 
         ResourceStore* GetResourceStore() const { return resourceStore_.get(); }
+        
+        /// @brief プレハブレンダーシステムを取得する
+        /// @return 
+        PrefabRenderSystem* GetPrefabRenderSystem() const { return prefabRenderSystem_.get(); }
 
         /// @brief UPLOADヒープ用バッファアロケータを取得する
         /// @return 

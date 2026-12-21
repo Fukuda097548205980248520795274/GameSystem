@@ -58,15 +58,21 @@ public:
 	/// @param component 
 	void Insert(Entity entity, T component)
 	{
-		// エンティティがすでに存在する場合は、コンポーネントを更新する
-		if (entity >= sparse_.size())
-			sparse_.resize(entity + 1, kNullEntity);
+        // エンティティがすでに存在する場合は、コンポーネントを更新する
+        if (Has(entity))
+        {
+            dense_[sparse_[entity]] = std::move(component);
+            return;
+        }
 
-		// インデックスを取得し、スパース配列にエンティティを登録する
-		size_t index = dense_.size();
-		sparse_[entity] = static_cast<uint32_t>(index);
-		denseToEntity_.push_back(entity);
-		dense_.push_back(component);
+        if (entity >= sparse_.size())
+            sparse_.resize(entity + 1, kNullEntity);
+
+        // インデックスを取得し、スパース配列にエンティティを登録する
+        size_t index = dense_.size();
+        sparse_[entity] = static_cast<uint32_t>(index);
+        denseToEntity_.push_back(entity);
+        dense_.push_back(std::move(component));
 	}
 
 	/// @brief エンティティを削除する

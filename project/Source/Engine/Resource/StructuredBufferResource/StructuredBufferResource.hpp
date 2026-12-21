@@ -128,49 +128,82 @@ void Detail::StructuredBufferResource<T>::Resize(BufferAllocator* allocator, ID3
     assert(allocator);
     assert(device);
     assert(num > 0);
+    assert(num <= static_cast<UINT>(std::numeric_limits<int32_t>::max()));
 
-    uint64_t newSize = sizeof(T) * num;
+    // maxBufferCount_ はフレームバッファ数に合わせる
+    if (regions_.size() < maxBufferCount_ || handle_.size() < maxBufferCount_)
+    {
+        return;
+    }
 
+    // 過去の要素数とアロケータが同じ場合はリサイズ不要
+    const uint32_t oldCount = (oldSize_ > 0) ? static_cast<uint32_t>(oldSize_) : 0;
+    if (oldCount == num && allocator_ == allocator)
+    {
+        return;
+    }
+
+    // 新しいサイズを計算
+    const uint64_t newSize = static_cast<uint64_t>(sizeof(T)) * static_cast<uint64_t>(num);
+
+    // 先に全フレーム分の新領域を確保する（失敗時に既存バッファを壊さないため）
+    std::vector<SubAllocatedRegion> newRegions(maxBufferCount_);
     for (uint32_t i = 0; i < maxBufferCount_; ++i)
     {
-        // リソースステートを初期化する
-        SetState(i, D3D12_RESOURCE_STATE_GENERIC_READ);
-
-
-        // 新しいサイズでアロケータから領域を確保する（要素サイズでアライメント）
-        SubAllocatedRegion newRegion = allocator->Allocate(newSize, sizeof(T));
-
-        // （必要であれば）古い領域から新しい領域へデータをコピーする
-        if (regions_[i].IsValid() && regions_[i].cpuAddress && newRegion.cpuAddress)
+        newRegions[i] = allocator->Allocate(newSize, sizeof(T));
+        if (!newRegions[i].IsValid() || !newRegions[i].parentBuffer)
         {
-            memcpy(newRegion.cpuAddress, regions_[i].cpuAddress, oldSize_ * sizeof(T));
+            for (uint32_t j = 0; j < i; ++j)
+            {
+                allocator->Free(newRegions[j]);
+            }
+            if (newRegions[i].IsValid())
+            {
+                allocator->Free(newRegions[i]);
+            }
+            return;
+        }
+        assert(newRegions[i].allocation.offset % sizeof(T) == 0);
+    }
+
+    // データコピー・拡張部分のゼロクリア・旧領域解放・SRV更新
+    const uint32_t copyCount = std::min(oldCount, static_cast<uint32_t>(num));
+    for (uint32_t i = 0; i < maxBufferCount_; ++i)
+    {
+        // 縮小時は num 要素分だけコピーしてオーバーフローを防ぐ
+        if (copyCount > 0 && regions_[i].IsValid() && regions_[i].cpuAddress && newRegions[i].cpuAddress)
+        {
+            std::memcpy(newRegions[i].cpuAddress, regions_[i].cpuAddress, static_cast<size_t>(copyCount) * sizeof(T));
         }
 
-        // 古い領域をアロケータに返却する
-        if (regions_[i].IsValid())
+        // 拡張した末尾領域をゼロクリア
+        if (num > copyCount && newRegions[i].cpuAddress)
+        {
+            auto* dst = static_cast<uint8_t*>(newRegions[i].cpuAddress) + static_cast<size_t>(copyCount) * sizeof(T);
+            std::memset(dst, 0, static_cast<size_t>(num - copyCount) * sizeof(T));
+        }
+
+        // 旧領域は元の allocator_ に返却
+        if (regions_[i].IsValid() && allocator_)
         {
             allocator_->Free(regions_[i]);
         }
 
-        // 領域情報を更新する
-        regions_[i] = newRegion;
+        regions_[i] = newRegions[i];
+        SetState(i, D3D12_RESOURCE_STATE_GENERIC_READ);
 
-        // SRV（シェーダーリソースビュー）を作り直す
         D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
         srvDesc.Format = DXGI_FORMAT_UNKNOWN;
         srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
         srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-
-        // オフセットから要素インデックスを算出
         srvDesc.Buffer.FirstElement = regions_[i].allocation.offset / sizeof(T);
         srvDesc.Buffer.NumElements = num;
         srvDesc.Buffer.StructureByteStride = sizeof(T);
 
-        // 既存のハンドル（CPUディスクリプタ）に上書きでビューを生成
         device->CreateShaderResourceView(regions_[i].parentBuffer->GetResource(), &srvDesc, handle_[i].cpuHandle);
     }
 
-    // リサイズ前の要素数を更新する
-    oldSize_ = num;
+    allocator_ = allocator;
+    oldSize_ = static_cast<int32_t>(num);
 }

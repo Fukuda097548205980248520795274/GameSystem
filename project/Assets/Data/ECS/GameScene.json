@@ -373,7 +373,9 @@
                     ],
                     "parent": 4294967295
                 },
-                "InstanceCountComponent": {},
+                "InstanceCountComponent": {
+                    "maxCount": 10
+                },
                 "JointHierarchyComponent": {
                     "children": [],
                     "parent": 4294967295
@@ -443,7 +445,7 @@
                     "parent": 9
                 },
                 "InstanceDataStructuredBufferComponent": {
-                    "maxInstances": 1
+                    "maxInstances": 10
                 },
                 "MaterialComponent": {
                     "color": [

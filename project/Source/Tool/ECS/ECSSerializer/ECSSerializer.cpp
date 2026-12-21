@@ -225,7 +225,10 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         // InstanceCountComponent
         if (registry->HasComponent<InstanceCountComponent>(entity))
         {
-            entityJson["components"]["InstanceCountComponent"] = nlohmann::json::object();
+            auto* c = registry->GetComponent<InstanceCountComponent>(entity);
+            entityJson["components"]["InstanceCountComponent"] = {
+                { "maxCount", c->maxCount }
+            };
         }
 
         // InstanceDataStructuredBufferComponent
@@ -238,7 +241,7 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             if (auto* resourceStore = renderContext ? renderContext->GetResourceStore() : nullptr)
             {
                 // StructuredBufferResource の要素数を取得して保存する
-                if (auto* sb = resourceStore->Get<IStructuredBufferResource>(c->handle))
+                if (auto* sb = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(c->handle))
                 {
                     maxInstances = std::max<uint32_t>(1, sb->GetElementCount());
                 }
@@ -947,10 +950,11 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             registry->AddComponent<PrefabRenderComponent>(newId, comp);
         }
 
-        // InstanceCountComponent の復元（インスタンスは保存しないため常に 0 で初期化）
+        // InstanceCountComponent の復元
         if (componentsJson.contains("InstanceCountComponent"))
         {
-            registry->AddComponent<InstanceCountComponent>(newId, InstanceCountComponent{});
+            uint32_t maxCount = componentsJson["InstanceCountComponent"].value("maxCount", 0u);
+            registry->AddComponent<InstanceCountComponent>(newId, InstanceCountComponent(maxCount));
         }
 
         // InstanceDataStructuredBufferComponent の再生成

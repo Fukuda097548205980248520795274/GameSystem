@@ -312,10 +312,13 @@ struct PrefabRenderInstanceComponent
 struct InstanceCountComponent
 {
     // @brief コンストラクタ
-    InstanceCountComponent() : count(0) {}
+    InstanceCountComponent(uint32_t maxCount = 0) : count(0), maxCount(maxCount) {}
 
     // @brief インスタンス数
     uint32_t count = 0;
+
+    // @brief 使用可能な最大インスタンス数
+    uint32_t maxCount = 0;
 };
 
 /// @brief メッシュコンポーネント

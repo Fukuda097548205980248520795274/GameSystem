@@ -56,6 +56,24 @@ namespace Detail
 
 
 
+        /// @brief プレハブインスタンスの使用可能最大数を変更する
+        /// @param prefabEntity 
+        /// @param newMaxCount 
+        /// @return 
+        bool ResizeMaxInstanceCount(Entity prefabEntity, uint32_t newMaxCount);
+
+        /// @brief プレハブの使用可能最大インスタンス数を取得する
+        /// @param prefabEntity 
+        /// @return 
+        uint32_t GetMaxInstanceCount(Entity prefabEntity);
+
+        /// @brief プレハブに紐づく実配置済みインスタンス数を取得する
+        /// @param prefabEntity 
+        /// @return 
+        uint32_t GetActiveInstanceCount(Entity prefabEntity);
+
+
+
     private:
 
 

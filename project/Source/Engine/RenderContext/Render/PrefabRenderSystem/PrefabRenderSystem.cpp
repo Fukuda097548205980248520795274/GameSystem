@@ -41,6 +41,9 @@ void Detail::PrefabRenderSystem::Update(ID3D12GraphicsCommandList* commandList, 
 /// @return 
 Entity Detail::PrefabRenderSystem::CreateModelEntity(ModelHandle modelHandle, uint32_t numInstances)
 {
+    // インスタンス数が0の場合はエラーとしてkNullEntityを返す
+    if (numInstances == 0) return kNullEntity;
+
     auto engine = Engine::GetInstance();
     auto renderContext = engine->GetRenderContext();
     auto device = renderContext->GetCore()->GetDevice();
@@ -71,7 +74,7 @@ Entity Detail::PrefabRenderSystem::CreateModelEntity(ModelHandle modelHandle, ui
 
     // プレハブルートとしてコンポーネントを追加
     registry->AddComponent(rootEntity, PrefabRenderComponent());
-    registry->AddComponent(rootEntity, InstanceCountComponent());
+    registry->AddComponent(rootEntity, InstanceCountComponent(numInstances));
 
 
     // アニメーションを持つかどうかを判定する
@@ -281,12 +284,22 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
     // 渡されたエンティティがプレハブかチェック
     if (!registry->HasComponent<PrefabRenderComponent>(prefabEntity)) return kNullEntity;
 
-    // インスタンス数をインクリメント（再帰の外で行う）
+    // InstanceCountComponent を取得して、インスタンス数が上限に達していないか確認
     if (auto instanceCountComp = registry->GetComponent<InstanceCountComponent>(prefabEntity))
     {
+        const uint32_t maxCount = (instanceCountComp->maxCount > 0) ? instanceCountComp->maxCount : GetMaxInstanceCount(prefabEntity);
+
+        // インスタンス数が上限に達している場合はインスタンス化できない
+        if (maxCount > 0 && instanceCountComp->count >= maxCount)
+        {
+            return kNullEntity;
+        }
+
+        // インスタンス数をインクリメント
         instanceCountComp->count++;
     }
 
+    // 再帰的にエンティティツリーを複製するラムダ関数
     // 再帰的にエンティティツリーを複製するラムダ関数
     std::function<Entity(Entity, Entity)> CloneEntityTree = [&](Entity source, Entity newParent) -> Entity
         {
@@ -301,7 +314,8 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
                 registry->RemoveComponent<PrefabRenderComponent>(newEntity);
             if (registry->HasComponent<InstanceCountComponent>(newEntity))
                 registry->RemoveComponent<InstanceCountComponent>(newEntity);
-
+            if (registry->HasComponent<InstanceDataStructuredBufferComponent>(newEntity))
+                registry->RemoveComponent<InstanceDataStructuredBufferComponent>(newEntity);
 
             // ScriptComponent のランタイム状態をリセット（次フレームのScriptSystemで新規生成させる）
             if (auto* scriptComp = registry->GetComponent<ScriptComponent>(newEntity))
@@ -357,14 +371,12 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
                 audioComp->playHandles.clear();
             }
 
-
             // ルートエンティティの場合のみ、プレハブのインスタンスであることを示すコンポーネントを追加
             if (newParent == kNullEntity)
             {
                 PrefabRenderInstanceComponent instanceComp(prefabEntity);
                 registry->AddComponent(newEntity, instanceComp);
             }
-
 
             // 親子関係コンポーネントの更新
             if (auto hierarchy = registry->GetComponent<HierarchyComponent>(newEntity))
@@ -397,7 +409,6 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
                 }
             }
 
-
             // ジョイント階層コンポーネントの更新
             if (auto jointHierarchy = registry->GetComponent<JointHierarchyComponent>(newEntity))
             {
@@ -426,19 +437,6 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity)
                     jointHierarchy->children = newJointChildren;
                 }
             }
-
-
-            // 元のエンティティから全コンポーネントをコピー
-            registry->CopyComponents(source, newEntity);
-
-            // ひな形専用コンポーネントとGPUインスタンシング用バッファ参照を削除
-            if (registry->HasComponent<PrefabRenderComponent>(newEntity))
-                registry->RemoveComponent<PrefabRenderComponent>(newEntity);
-            if (registry->HasComponent<InstanceCountComponent>(newEntity))
-                registry->RemoveComponent<InstanceCountComponent>(newEntity);
-            if (registry->HasComponent<InstanceDataStructuredBufferComponent>(newEntity))
-                registry->RemoveComponent<InstanceDataStructuredBufferComponent>(newEntity);
-
 
             return newEntity;
         };
@@ -573,8 +571,15 @@ void Detail::PrefabRenderSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* 
                             // Transform (InstanceData) 用のリソースをバインド (DepthOnlyPSOのレジスタ0番を想定)
                             instanceDataBuffer->RegisterGraphics(commandList, 0, frameIndex);
 
+                            // プリミティブトポロジーを設定
                             commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-                            commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
+
+                            // インスタンス数を制限して描画する
+                            const UINT drawCount = std::min(instanceCountComp->count, instanceDataBuffer->GetElementCount());
+                            if (drawCount > 0)
+                            {
+                                commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), drawCount, 0, 0, 0);
+                            }
                         }
                     }
                 }
@@ -761,8 +766,12 @@ void Detail::PrefabRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
                                 else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
                                 else if (psoItem->desc.primitiveTopology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT) commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_POINTLIST);
 
-                                // メッシュインデックスを使用してドローコール（インスタンス描画）
-                                commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), instanceCountComp->count, 0, 0, 0);
+                                // インスタンス数を制限して描画する
+                                const UINT drawCount = std::min(instanceCountComp->count, instanceDataBuffer->GetElementCount());
+                                if (drawCount > 0)
+                                {
+                                    commandList->DrawIndexedInstanced(modelData->meshes[meshIdx].indexBufferResource->GetNumIndex(), drawCount, 0, 0, 0);
+                                }
                             }
                         }
                     }
@@ -783,6 +792,208 @@ void Detail::PrefabRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
         DrawMeshNodes(rootEntity);
     }
 }
+
+
+/// @brief プレハブインスタンスの使用可能最大数を変更する
+/// @param prefabEntity 
+/// @param newMaxCount 
+/// @return 
+bool Detail::PrefabRenderSystem::ResizeMaxInstanceCount(Entity prefabEntity, uint32_t newMaxCount)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return false;
+
+    auto renderContext = engine->GetRenderContext();
+    if (!renderContext || !renderContext->GetCore()) return false;
+
+    auto device = renderContext->GetCore()->GetDevice();
+    auto resourceStore = renderContext->GetResourceStore();
+    if (!device || !resourceStore) return false;
+
+    auto allocator = resourceStore->GetUploadBufferAllocator();
+    if (!allocator) return false;
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry || !registry->HasComponent<PrefabRenderComponent>(prefabEntity)) return false;
+
+    auto* instanceCountComp = registry->GetComponent<InstanceCountComponent>(prefabEntity);
+    if (!instanceCountComp) return false;
+
+    // すでに配置済みのインスタンス数未満（および 0）への縮小を拒否
+    const uint32_t actualCount = GetActiveInstanceCount(prefabEntity);
+    const uint32_t minAllowed = std::max<uint32_t>(1, std::max(instanceCountComp->count, actualCount));
+    if (newMaxCount < minAllowed)
+    {
+        return false;
+    }
+
+    // プレハブ配下の全メッシュノードの構造化バッファハンドルを収集
+    std::vector<uint32_t> bufferHandles;
+
+    // 再帰的に構造化バッファコンポーネントを探索するラムダ関数
+    std::function<void(Entity)> CollectBufferHandles = [&](Entity currentEntity)
+        {
+            // 構造化バッファコンポーネントを取得し、ハンドルを収集
+            if (const auto* bufferComp = registry->GetComponent<InstanceDataStructuredBufferComponent>(currentEntity))
+            {
+                bufferHandles.push_back(bufferComp->handle);
+            }
+
+            // 子ノードを再帰的に探索
+            if (const auto* hierarchy = registry->GetComponent<HierarchyComponent>(currentEntity))
+            {
+                for (Entity child : hierarchy->children) CollectBufferHandles(child);
+            }
+
+            // ジョイント階層の子ノードも再帰的に探索
+            if (const auto* jointHierarchy = registry->GetComponent<JointHierarchyComponent>(currentEntity))
+            {
+                for (Entity child : jointHierarchy->children) CollectBufferHandles(child);
+            }
+        };
+
+    // プレハブのルートから構造化バッファハンドルを収集
+    CollectBufferHandles(prefabEntity);
+
+    // 変更が必要なバッファが1つも無ければそのまま終了
+    bool needsResize = false;
+    for (uint32_t handle : bufferHandles)
+    {
+        if (auto buffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(handle))
+        {
+            if (buffer->GetElementCount() != newMaxCount)
+            {
+                needsResize = true;
+                break;
+            }
+        }
+    }
+
+    // 変更が不要な場合は、最大数を更新して終了
+    if (!needsResize)
+    {
+        instanceCountComp->maxCount = newMaxCount;
+        return true;
+    }
+
+    bool allSucceeded = true;
+    bool hasValidBuffer = false;
+    uint32_t actualMinCapacity = std::numeric_limits<uint32_t>::max();
+
+    // プレハブ配下の全メッシュノードの構造化バッファをリサイズ
+    for (uint32_t handle : bufferHandles)
+    {
+        auto buffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(handle);
+        if (!buffer) continue;
+
+        // バッファが存在する場合は有効なバッファとしてフラグを立てる
+        hasValidBuffer = true;
+        if (buffer->GetElementCount() != newMaxCount)
+        {
+            buffer->Resize(allocator, device, newMaxCount);
+        }
+
+        // 新しい最大数にリサイズした後の要素数を確認し、最小値を更新
+        const uint32_t elementCount = buffer->GetElementCount();
+        actualMinCapacity = std::min(actualMinCapacity, elementCount);
+        if (elementCount != newMaxCount)
+        {
+            allSucceeded = false;
+        }
+    }
+
+    instanceCountComp->maxCount = hasValidBuffer ? actualMinCapacity : newMaxCount;
+    return allSucceeded;
+}
+
+/// @brief プレハブの使用可能最大インスタンス数を取得する
+/// @param prefabEntity 
+/// @return 
+uint32_t Detail::PrefabRenderSystem::GetMaxInstanceCount(Entity prefabEntity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return 0;
+
+    auto renderContext = engine->GetRenderContext();
+    if (!renderContext) return 0;
+
+    auto resourceStore = renderContext->GetResourceStore();
+    if (!resourceStore) return 0;
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry || !registry->HasComponent<PrefabRenderComponent>(prefabEntity)) return 0;
+
+    bool hasBuffer = false;
+    uint32_t minElementCount = std::numeric_limits<uint32_t>::max();
+
+    // プレハブのルートから再帰的に構造化バッファを探索し、最小要素数を求めるラムダ関数
+    std::function<void(Entity)> CollectMinCapacity = [&](Entity currentEntity)
+        {
+            // 構造化バッファコンポーネントを取得
+            if (const auto* bufferComp = registry->GetComponent<InstanceDataStructuredBufferComponent>(currentEntity))
+            {
+                // 構造化バッファリソースを取得し、最小要素数を更新
+                if (auto buffer = resourceStore->Get<StructuredBufferResource<InstanceDataForGPU>>(bufferComp->handle))
+                {
+                    hasBuffer = true;
+                    minElementCount = std::min(minElementCount, buffer->GetElementCount());
+                }
+            }
+
+            // 子ノードを再帰的に探索
+            if (const auto* hierarchy = registry->GetComponent<HierarchyComponent>(currentEntity))
+            {
+                for (Entity child : hierarchy->children) CollectMinCapacity(child);
+            }
+
+            // ジョイント階層の子ノードも再帰的に探索
+            if (const auto* jointHierarchy = registry->GetComponent<JointHierarchyComponent>(currentEntity))
+            {
+                for (Entity child : jointHierarchy->children) CollectMinCapacity(child);
+            }
+        };
+
+    // プレハブのルートから最小要素数を収集
+    CollectMinCapacity(prefabEntity);
+
+    // 構造化バッファが存在する場合は、その最小要素数を返す
+    if (hasBuffer)
+    {
+        return minElementCount;
+    }
+
+    const auto* countComp = registry->GetComponent<InstanceCountComponent>(prefabEntity);
+    return countComp ? countComp->maxCount : 0;
+}
+
+/// @brief プレハブに紐づく実配置済みインスタンス数を取得する
+/// @param prefabEntity 
+/// @return 
+uint32_t Detail::PrefabRenderSystem::GetActiveInstanceCount(Entity prefabEntity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return 0;
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry) return 0;
+
+    uint32_t activeCount = 0;
+    auto* instanceArray = registry->GetComponentArray<PrefabRenderInstanceComponent>();
+    for (Entity instEntity : instanceArray->GetEntities())
+    {
+        if (const auto* instComp = registry->GetComponent<PrefabRenderInstanceComponent>(instEntity))
+        {
+            // このインスタンスが指定されたプレハブに紐づいているか確認
+            if (instComp->sourcePrefab == prefabEntity)
+            {
+                ++activeCount;
+            }
+        }
+    }
+
+    return activeCount;
+}
+
 
 /// @brief トランスフォームの更新
 /// @param frameIndex 
@@ -862,8 +1073,9 @@ void Detail::PrefabRenderSystem::UpdateTransform(int32_t frameIndex)
                     {
                         if (auto mappedData = cb->GetData(frameIndex))
                         {
-                            // 各インスタンスごとに該当ノードのワールド行列を計算して配列に格納
-                            for (size_t i = 0; i < instanceRoots.size(); ++i)
+                            // インスタンスのルートごとに同名ノードを検索して、ワールド行列等を計算して構造化バッファに書き込む
+                            const size_t maxWritable = std::min(instanceRoots.size(), static_cast<size_t>(cb->GetElementCount()));
+                            for (size_t i = 0; i < maxWritable; ++i)
                             {
                                 Entity instRoot = instanceRoots[i];
 
@@ -872,19 +1084,23 @@ void Detail::PrefabRenderSystem::UpdateTransform(int32_t frameIndex)
 
                                 if (targetInstNode != kNullEntity)
                                 {
-                                    // 1. 構造体をゼロクリア初期化して生成（不要なゴミデータが入るのを防ぐ）
+                                    // 構造体をゼロクリア初期化して生成（不要なゴミデータが入るのを防ぐ）
                                     InstanceDataForGPU data{};
 
-                                    // 2. ワールド行列やビュープロジェクション行列を計算して代入
+                                    // ワールド行列やビュープロジェクション行列を計算して代入
                                     data.world = CalculateGlobalWorldMatrix(targetInstNode, instRoot);
                                     data.worldViewProjection = data.world * viewProj;
                                     data.worldInverseTranspose = data.world.Inverse().Transpose();
 
-                                    // 3. その他必要なマテリアル情報等があればここで代入
+                                    // その他必要なマテリアル情報等があればここで代入
                                     if (auto matComp = registry->GetComponent<MaterialComponent>(targetInstNode))
+                                    {
                                         data.color = matComp->color;
+                                    }
                                     else
+                                    {
                                         data.color = { 1.0f, 1.0f, 1.0f, 1.0f };
+                                    }
 
                                     data.textureIndex = 0; // ルートパラメータ仕様に合わせる場合
 
