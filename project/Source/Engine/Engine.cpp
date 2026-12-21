@@ -281,7 +281,7 @@ void Engine::Initialize(const EngineConfig& config)
 
 	// レンダーコンテキストを作成
 	renderContext_ = std::make_unique<Detail::RenderContext>();
-	renderContext_->Initialize(winApp_.get(), dxDebug, registry_.get(), config);
+	renderContext_->Initialize(winApp_.get(), dxDebug, registry_.get(), logger_.get(), config);
 
     // デルタタイムを初期化
     ResetDeltaTime();

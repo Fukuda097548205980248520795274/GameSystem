@@ -4,23 +4,46 @@
         {
             "components": {
                 "ComboTreeComponent": {
-                    "activeKey": "State_0",
+                    "activeKey": "Sowrd",
                     "entries": [
                         {
-                            "className": "PlayerCombo",
-                            "filePath": "./Assets/Script/PlayerCombo.as",
-                            "key": "State_0",
-                            "moduleName": "PlayerCombo",
+                            "className": "SwordCombo",
+                            "filePath": "./Assets/Script/SwordCombo.as",
+                            "key": "Sowrd",
+                            "moduleName": "SwordCombo",
                             "savedBoolProperties": {},
                             "savedEntityProperties": {},
                             "savedFloatProperties": {
-                                "timer_": 0.0
+                                "oneComboDuration_": 0.44999998807907104,
+                                "oneStepDistance_": 1.2000000476837158,
+                                "oneStepDuration_": 0.18000000715255737,
+                                "threeComboDuration_": 0.6499999761581421,
+                                "threeStepDistance_": 2.200000047683716,
+                                "threeStepDuration_": 0.25,
+                                "timer_": 0.0,
+                                "twoComboDuration_": 0.44999998807907104,
+                                "twoStepDistance_": 1.5,
+                                "twoStepDuration_": 0.18000000715255737
                             },
                             "savedIntProperties": {},
                             "savedStringProperties": {},
                             "savedVector2Properties": {},
                             "savedVector3Properties": {},
-                            "treeFileName": "PlayerCombo"
+                            "treeFileName": "SowrdCombo"
+                        },
+                        {
+                            "className": "UnarmedCombo",
+                            "filePath": "./Assets/Script/UnarmedCombo.as",
+                            "key": "Nonw",
+                            "moduleName": "UnarmedCombo",
+                            "savedBoolProperties": {},
+                            "savedEntityProperties": {},
+                            "savedFloatProperties": {},
+                            "savedIntProperties": {},
+                            "savedStringProperties": {},
+                            "savedVector2Properties": {},
+                            "savedVector3Properties": {},
+                            "treeFileName": "UnarmedCombo"
                         }
                     ]
                 },
@@ -55,7 +78,9 @@
                         "currentHp_": 1,
                         "maxHp_": 1
                     },
-                    "savedStringProperties": {},
+                    "savedStringProperties": {
+                        "equippedWeapon_": "Sowrd"
+                    },
                     "savedVector2Properties": {},
                     "savedVector3Properties": {}
                 },
@@ -495,6 +520,23 @@
                 }
             },
             "id": 10
+        },
+        {
+            "components": {
+                "ScriptComponent": {
+                    "className": "GameScene",
+                    "filePath": "./Assets/Script/GameScene.as",
+                    "moduleName": "GameScene",
+                    "savedBoolProperties": {},
+                    "savedEntityProperties": {},
+                    "savedFloatProperties": {},
+                    "savedIntProperties": {},
+                    "savedStringProperties": {},
+                    "savedVector2Properties": {},
+                    "savedVector3Properties": {}
+                }
+            },
+            "id": 11
         }
     ]
 }

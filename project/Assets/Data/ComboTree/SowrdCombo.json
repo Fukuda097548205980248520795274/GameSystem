@@ -1,0 +1,75 @@
+{
+    "links": [
+        {
+            "end": 4,
+            "id": 8,
+            "start": 7
+        },
+        {
+            "end": 6,
+            "id": 10,
+            "start": 9
+        }
+    ],
+    "nodes": [
+        {
+            "action_name": "OneCombo",
+            "branches": [
+                {
+                    "conditions": [
+                        {
+                            "invert": false,
+                            "method_name": "IsNextInputTriggered"
+                        }
+                    ],
+                    "label": "",
+                    "match_mode": 0,
+                    "pin_id": 7,
+                    "priority": 0
+                }
+            ],
+            "id": 1,
+            "input_pin": 2,
+            "node_name": "",
+            "pos": [
+                64.0,
+                151.5
+            ]
+        },
+        {
+            "action_name": "TwoCombo",
+            "branches": [
+                {
+                    "conditions": [
+                        {
+                            "invert": false,
+                            "method_name": "IsNextInputTriggered"
+                        }
+                    ],
+                    "label": "",
+                    "match_mode": 0,
+                    "pin_id": 9,
+                    "priority": 0
+                }
+            ],
+            "id": 3,
+            "input_pin": 4,
+            "node_name": "",
+            "pos": [
+                271.0,
+                160.5
+            ]
+        },
+        {
+            "action_name": "ThreeCombo",
+            "branches": [],
+            "id": 5,
+            "input_pin": 6,
+            "node_name": "",
+            "pos": [
+                495.0,
+                174.5
+            ]
+        }
+    ]
+}

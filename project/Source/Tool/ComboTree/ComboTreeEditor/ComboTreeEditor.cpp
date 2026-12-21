@@ -87,6 +87,8 @@ void ComboTreeEditor::ClearEditor()
     nodes_.clear();
     links_.clear();
     currentId_ = 1;
+    selectedScriptPath_.clear();
+    isScriptLoadFailed_ = false;
 
     // 選択状態のクリア（ファイル切り替え時のゴミ残り防止）
     ImNodes::ClearNodeSelection();

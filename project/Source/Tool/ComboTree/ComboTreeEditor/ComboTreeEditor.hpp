@@ -146,7 +146,10 @@ private:
     std::string currentFileName_{};
 
     // 関数候補を絞り込むスクリプトクラス名
-    std::string selectedScriptClass_{};
+    std::string selectedScriptPath_{};
+
+    // スクリプトがロード済みかどうかのフラグ
+    bool isScriptLoadFailed_ = false;
 
     // ノードをドラッグ中かどうかのフラグ
     bool isDraggingNode_ = false;

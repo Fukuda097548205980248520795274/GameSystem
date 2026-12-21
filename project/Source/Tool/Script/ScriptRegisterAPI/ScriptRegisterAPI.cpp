@@ -499,6 +499,8 @@ void Detail::ScriptRegisterAPI::RegisterInputButtonAPI(asIScriptEngine* scriptEn
     scriptEngine->RegisterEnumValue("Key", "E", DIK_E);
     scriptEngine->RegisterEnumValue("Key", "R", DIK_R);
     scriptEngine->RegisterEnumValue("Key", "J", DIK_J);
+    scriptEngine->RegisterEnumValue("Key", "K", DIK_K);
+    scriptEngine->RegisterEnumValue("Key", "L", DIK_L);
     scriptEngine->RegisterEnumValue("Key", "Space", DIK_SPACE);
     scriptEngine->RegisterEnumValue("Key", "Enter", DIK_RETURN);
     scriptEngine->RegisterEnumValue("Key", "Escape", DIK_ESCAPE);
@@ -803,7 +805,7 @@ void Detail::ScriptRegisterAPI::RegisterAIAPI(asIScriptEngine* scriptEngine)
 
 /// @brief コンボ関連のAPIをスクリプトエンジンに登録する
 /// @param scriptEngine 
-void Detail::ScriptRegisterAPI::RegisterComboAPI(asIScriptEngine* scriptEngine)
+void Detail::ScriptRegisterAPI::RegisterComboAPI(asIScriptEngine* scriptEngine, std::unordered_map<Entity, std::string>& comboInputTriggers)
 {
     // ComboState enum の登録
     scriptEngine->RegisterEnum("ComboState");
@@ -876,6 +878,44 @@ void Detail::ScriptRegisterAPI::RegisterComboAPI(asIScriptEngine* scriptEngine)
                 registry->GetComponent<ComboTreeComponent>(entity)->pendingKey.clear();
             }
             }, (), void), asCALL_CDECL);
+
+    using ComboTriggerMap = std::unordered_map<Entity, std::string>;
+
+    // 指定キーのコンボに対して入力があったことを通知する
+    scriptEngine->RegisterGlobalFunction("void NotifyInput(const string &in key)",
+        asFUNCTIONPR([](ComboTriggerMap* triggers, const std::string& key) {
+            Entity entity = GetActiveEntity();
+            if (triggers && entity != kNullEntity)
+            {
+                (*triggers)[entity] = key;
+            }
+            }, (ComboTriggerMap*, const std::string&), void),
+        asCALL_CDECL_OBJFIRST, &comboInputTriggers);
+
+    // 指定キーへの入力を消費して取得する
+    scriptEngine->RegisterGlobalFunction("bool ConsumeInput(const string &in key)",
+        asFUNCTIONPR([](ComboTriggerMap* triggers, const std::string& key) -> bool {
+            if (!triggers) return false;
+            Entity entity = GetActiveEntity();
+            auto it = triggers->find(entity);
+            if (it != triggers->end() && it->second == key)
+            {
+                it->second.clear();
+                return true;
+            }
+            return false;
+            }, (ComboTriggerMap*, const std::string&), bool),
+        asCALL_CDECL_OBJFIRST, &comboInputTriggers);
+
+    // 保留中のコンボ入力をクリアする
+    scriptEngine->RegisterGlobalFunction("void ClearInput()",
+        asFUNCTIONPR([](ComboTriggerMap* triggers) {
+            if (!triggers) return;
+            Entity entity = GetActiveEntity();
+            triggers->erase(entity);
+            }, (ComboTriggerMap*), void),
+        asCALL_CDECL_OBJFIRST, &comboInputTriggers);
+
 
     scriptEngine->SetDefaultNamespace("");
 }

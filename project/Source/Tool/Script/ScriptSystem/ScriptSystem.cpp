@@ -461,6 +461,119 @@ asIScriptObject* Detail::ScriptSystem::GetComboTreeScriptObject(Entity entity)
     return scriptManager_->GetScriptFromEntity(entity);
 }
 
+
+/// @brief 登録済みのスクリプトファイルパス一覧を取得する
+/// @return 
+std::vector<std::string> Detail::ScriptSystem::GetRegisteredScriptPaths() const
+{
+    if (!scriptManager_) return {};
+    return scriptManager_->GetRegisteredScriptPaths();
+}
+
+/// @brief 指定パスのスクリプトが未ロードならロードする
+/// @param scriptPath 
+/// @return 
+bool Detail::ScriptSystem::EnsureScriptLoaded(const std::string& scriptPath)
+{
+    if (!scriptManager_ || scriptPath.empty()) return false;
+
+    // スクリプトパスからハンドルを取得
+    ScriptHandle handle = scriptManager_->FindHandleByPath(scriptPath);
+    if (!handle.IsValid()) return false;
+
+    return scriptManager_->EnsureLoaded(handle);
+}
+
+/// @brief 指定したスクリプトファイル内からコンボツリー用のメソッド名一覧を取得する
+/// @param type 
+/// @param scriptPath 
+/// @return 
+std::vector<std::string> Detail::ScriptSystem::GetComboTreeMethodsByFile(ComboMethodType type, const std::string& scriptPath) const
+{
+    std::vector<std::string> result;
+    if (!scriptManager_ || scriptPath.empty()) return result;
+
+    // 指定パスのハンドルを取得（未ロードの場合は空を返す）
+    ScriptHandle handle = scriptManager_->FindHandleByPath(scriptPath);
+    if (!handle.IsValid() || !scriptManager_->IsLoaded(handle)) return result;
+
+    asIScriptEngine* engine = scriptManager_->GetScriptEngine();
+    if (!engine) return result;
+
+    // 選択されたファイルに対応するモジュールのみを取得
+    std::string moduleName = scriptManager_->GetModuleName(handle);
+    asIScriptModule* mod = engine->GetModule(moduleName.c_str());
+    if (!mod) return result;
+
+    // 指定クラスが存在する場合はそのクラスのみを対象とし、存在しない場合はモジュール内の全ての型を対象とする
+    std::vector<asITypeInfo*> targetTypes;
+    std::string className = scriptManager_->GetScriptClass(handle);
+    if (asITypeInfo* mainType = mod->GetTypeInfoByName(className.c_str()))
+    {
+        targetTypes.push_back(mainType);
+    }
+    else
+    {
+        // 指定クラスが見つからない場合は、モジュール内の全ての型を対象とする
+        asUINT typeCount = mod->GetObjectTypeCount();
+        for (asUINT t = 0; t < typeCount; ++t)
+        {
+            if (asITypeInfo* typeInfo = mod->GetObjectTypeByIndex(t))
+            {
+                targetTypes.push_back(typeInfo);
+            }
+        }
+    }
+
+    // 重複を避けるために一時的にunordered_setを使用
+    std::unordered_set<std::string> uniqueMethods;
+
+    // 各型のメソッドを走査して条件に合致するものを収集
+    for (asITypeInfo* typeInfo : targetTypes)
+    {
+        asUINT methodCount = typeInfo->GetMethodCount();
+        for (asUINT f = 0; f < methodCount; ++f)
+        {
+            asIScriptFunction* func = typeInfo->GetMethodByIndex(f);
+            if (!func) continue;
+
+            // private / protected や引数ありのメソッドは除外
+            if (func->IsPrivate() || func->IsProtected()) continue;
+            if (func->GetParamCount() != 0) continue;
+
+            int returnTypeId = func->GetReturnTypeId();
+            std::string methodName = func->GetName();
+
+            // NextInputメソッドはbool型、Comboメソッドはint型であることを確認
+            if (type == ComboMethodType::NextInput && returnTypeId == asTYPEID_BOOL)
+            {
+                // 開始判定用の予約メソッドは遷移条件候補から除外
+                if (methodName == "CanStartCombo") continue;
+
+                if (uniqueMethods.insert(methodName).second)
+                    result.push_back(methodName);
+            }
+            else if (type == ComboMethodType::Combo && returnTypeId == asTYPEID_INT32)
+            {
+                // "<ActionName>_Combo" から "<ActionName>" を抽出
+                const std::string suffix = "_Combo";
+                if (methodName.size() > suffix.size() &&
+                    methodName.compare(methodName.size() - suffix.size(), suffix.size(), suffix) == 0)
+                {
+                    std::string actionName = methodName.substr(0, methodName.size() - suffix.size());
+                    if (uniqueMethods.insert(actionName).second)
+                        result.push_back(actionName);
+                }
+            }
+        }
+    }
+
+    // ソートして返す
+    std::sort(result.begin(), result.end());
+    return result;
+}
+
+
 /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
 /// @param entity 
 /// @return 

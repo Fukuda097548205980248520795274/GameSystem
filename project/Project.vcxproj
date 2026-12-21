@@ -460,7 +460,8 @@
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="Source\Engine\Func\TextureFunc\TextureFunc.cpp" />
-    <ClCompile Include="Source\Engine\Logger\Logger.cpp">
+    <ClCompile Include="Source\Tool\Log\LogEditor\LogEditor.cpp" />
+    <ClCompile Include="Source\Tool\Log\Logger\Logger.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
@@ -723,7 +724,8 @@
     <ClInclude Include="Source\Engine\Func\RandomFunc\RandomFunc.hpp" />
     <ClInclude Include="Source\Engine\Func\ResourceFunc\ResourceFunc.hpp" />
     <ClInclude Include="Source\Engine\Func\TextureFunc\TextureFunc.hpp" />
-    <ClInclude Include="Source\Engine\Logger\Logger.hpp" />
+    <ClInclude Include="Source\Tool\Log\LogEditor\LogEditor.hpp" />
+    <ClInclude Include="Source\Tool\Log\Logger\Logger.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\Render\SkyboxSystem\SkyboxPSO\SkyboxPSO.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\Render\SkyboxSystem\SkyboxSystem.hpp" />
     <ClInclude Include="Source\Engine\Resource\IndexBufferResource\IndexBufferResource.hpp" />

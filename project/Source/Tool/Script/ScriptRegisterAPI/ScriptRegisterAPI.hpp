@@ -1,6 +1,8 @@
 #pragma once
 #include <angelscript.h>
 #include <string>
+#include <unordered_map>
+#include "ECS/EntityECS/EntityECS.hpp"
 
 namespace Detail
 {
@@ -40,6 +42,6 @@ namespace Detail
 
         /// @brief コンボ関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine 
-        void RegisterComboAPI(asIScriptEngine* scriptEngine);
+        void RegisterComboAPI(asIScriptEngine* scriptEngine, std::unordered_map<Entity, std::string>& comboInputTriggers);
     }
 }

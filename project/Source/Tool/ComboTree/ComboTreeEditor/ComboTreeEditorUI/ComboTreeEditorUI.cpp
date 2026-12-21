@@ -461,45 +461,78 @@ void ComboTreeEditor::DrawPropertyPanel()
 
     auto* scriptSystem = Engine::GetInstance()->GetScriptSystem();
 
-    // --- スクリプトクラスの絞り込み設定 ---
-    std::vector<std::string> scriptClasses;
+    // --- 使用するコンボスクリプトファイルの選択 ---
     std::vector<std::string> comboActions;
     std::vector<std::string> conditionMethods;
 
     if (scriptSystem)
     {
-        scriptClasses = scriptSystem->GetLoadedScriptClassNames();
+        std::vector<std::string> scriptPaths = scriptSystem->GetRegisteredScriptPaths();
 
-        const char* classPreview = selectedScriptClass_.empty()
-            ? "(All Loaded Scripts)"
-            : selectedScriptClass_.c_str();
-
-        if (ImGui::BeginCombo("対象スクリプト", classPreview))
+        std::string previewLabel = "(スクリプト未選択)";
+        if (!selectedScriptPath_.empty())
         {
-            bool isAll = selectedScriptClass_.empty();
-            if (ImGui::Selectable("(All Loaded Scripts)", isAll))
-            {
-                selectedScriptClass_.clear();
-            }
-            if (isAll) ImGui::SetItemDefaultFocus();
+            previewLabel = std::filesystem::path(selectedScriptPath_).filename().string();
+        }
 
-            for (const auto& className : scriptClasses)
+        if (ImGui::BeginCombo("コンボスクリプト", previewLabel.c_str()))
+        {
+            bool isNone = selectedScriptPath_.empty();
+            if (ImGui::Selectable("(スクリプト未選択)", isNone))
             {
-                bool isSelected = (selectedScriptClass_ == className);
-                if (ImGui::Selectable(className.c_str(), isSelected))
+                selectedScriptPath_.clear();
+                isScriptLoadFailed_ = false;
+            }
+            if (isNone) ImGui::SetItemDefaultFocus();
+
+            for (const auto& path : scriptPaths)
+            {
+                std::string fileName = std::filesystem::path(path).filename().string();
+                std::string displayLabel = fileName + "  (" + path + ")";
+
+                bool isSelected = (selectedScriptPath_ == path);
+                if (ImGui::Selectable(displayLabel.c_str(), isSelected))
                 {
-                    selectedScriptClass_ = className;
+                    if (!isSelected)
+                    {
+                        selectedScriptPath_ = path;
+                        // 選択した瞬間に1回だけ遅延ロードを実行
+                        isScriptLoadFailed_ = !scriptSystem->EnsureScriptLoaded(selectedScriptPath_);
+                    }
                 }
                 if (isSelected) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();
         }
 
-        // 選択中スクリプトクラスからコンボ用関数・条件関数を取得
-        comboActions = scriptSystem->GetComboTreeMethods(
-            Detail::ScriptSystem::ComboMethodType::Combo, selectedScriptClass_);
-        conditionMethods = scriptSystem->GetComboTreeMethods(
-            Detail::ScriptSystem::ComboMethodType::NextInput, selectedScriptClass_);
+        // 選択中のファイルパスを表示（確認用）
+        if (!selectedScriptPath_.empty())
+        {
+            ImGui::TextDisabled("Path: %s", selectedScriptPath_.c_str());
+
+            if (isScriptLoadFailed_)
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f),
+                    "エラー: スクリプトの読み込み/ビルドに失敗しました");
+                if (ImGui::Button("再読み込み"))
+                {
+                    isScriptLoadFailed_ = !scriptSystem->EnsureScriptLoaded(selectedScriptPath_);
+                }
+            }
+            else
+            {
+                // 選択中のスクリプトファイル内の関数だけを取得
+                comboActions = scriptSystem->GetComboTreeMethodsByFile(
+                    Detail::ScriptSystem::ComboMethodType::Combo, selectedScriptPath_);
+                conditionMethods = scriptSystem->GetComboTreeMethodsByFile(
+                    Detail::ScriptSystem::ComboMethodType::NextInput, selectedScriptPath_);
+            }
+        }
+        else
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
+                "使用するコンボスクリプトファイルを選択してください");
+        }
     }
     else
     {
@@ -507,6 +540,9 @@ void ComboTreeEditor::DrawPropertyPanel()
     }
 
     ImGui::Separator();
+
+    // スクリプト未選択またはロード失敗時はメソッド編集を無効化
+    bool hasValidScript = !selectedScriptPath_.empty() && !isScriptLoadFailed_;
 
     // --- 選択ノードのプロパティ編集 ---
     int numSelected = ImNodes::NumSelectedNodes();
@@ -524,18 +560,20 @@ void ComboTreeEditor::DrawPropertyPanel()
             // ノード表示名
             InputTextString("表示名 (Node Name)", node->nodeName);
 
-            // アクション名（スクリプトの int <Name>_Combo() から選択）
+            // アクション名（スクリプト未選択時は操作無効）
+            ImGui::BeginDisabled(!hasValidScript);
             std::string nextAction = node->actionName;
             if (DrawMethodCombo("アクション名 (Action)", nextAction, comboActions, "(None / Relay)"))
             {
                 HandleChange();
                 node->actionName = nextAction;
             }
+            ImGui::EndDisabled();
 
-            if (!node->actionName.empty() && !ContainsString(comboActions, node->actionName))
+            if (hasValidScript && !node->actionName.empty() && !ContainsString(comboActions, node->actionName))
             {
                 ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f),
-                    "警告: %s_Combo() が対象スクリプト内に見つかりません", node->actionName.c_str());
+                    "警告: %s_Combo() が選択中のスクリプト内に見つかりません", node->actionName.c_str());
             }
 
             ImGui::TextDisabled("※空にするとEntry/条件分岐用の経由ノードになります");

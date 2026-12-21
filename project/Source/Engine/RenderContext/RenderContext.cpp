@@ -10,8 +10,9 @@
 /// @param winApp 
 /// @param dxDebug 
 /// @param registry 
+/// @param logger 
 /// @param config 
-void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, const EngineConfig& config)
+void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, Logger* logger, const EngineConfig& config)
 {
 	// nullptrチェック
 	assert(winApp);
@@ -130,6 +131,9 @@ void Detail::RenderContext::Initialize(WinApp* winApp, DXDebug* dxDebug, Registr
 
 	// ProfilerEditorを作成
 	profilerEditor_ = std::make_unique<ProfilerEditor>();
+
+    // LogEditorを作成
+    logEditor_ = std::make_unique<LogEditor>(logger);
 
 	// GPUタイムスタンプ用クエリリソースの初期化
 	gpuTimeStartQuery_ = std::make_unique<QueryResource<uint64_t>>(core_->GetDevice(), heap_.get(), kBufferCount);
@@ -266,6 +270,9 @@ void Detail::RenderContext::NewFrame()
 
 	// ProfilerEditorを更新する
 	profilerEditor_->DrawUI();
+
+    // LogEditorを更新する
+    logEditor_->DrawUI();
 
 	// psoEditorを更新する
 	psoEditor_->Update();

@@ -47,9 +47,6 @@
     <Filter Include="Source\Math\Vector\Vector4">
       <UniqueIdentifier>{845236ab-d7f3-4673-bb1a-e4915fcca19c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Engine\Logger">
-      <UniqueIdentifier>{57125a32-a15f-4814-80f3-2a658f909ab7}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source\Engine\Func\CrashHandler">
       <UniqueIdentifier>{4efaad5f-64d7-472d-a96d-c1663f83cbf0}</UniqueIdentifier>
     </Filter>
@@ -518,6 +515,15 @@
     <Filter Include="Source\Engine\RenderContext\Render\PrefabRenderSystem\DepthOnlyPrefabPSO">
       <UniqueIdentifier>{1db0989c-4371-435d-9bce-afaae4a4ab62}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Tool\Log">
+      <UniqueIdentifier>{6f214fa3-4985-428a-a431-3d0a0079df0e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\Log\Logger">
+      <UniqueIdentifier>{57125a32-a15f-4814-80f3-2a658f909ab7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\Log\LogEditor">
+      <UniqueIdentifier>{81407016-0765-4759-b571-1931b8fc9015}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -553,8 +559,8 @@
     <ClCompile Include="main.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\Logger\Logger.cpp">
-      <Filter>Source\Engine\Logger</Filter>
+    <ClCompile Include="Source\Tool\Log\Logger\Logger.cpp">
+      <Filter>Source\Tool\Log\Logger</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Func\CrashHandler\CrashHandler.cpp">
       <Filter>Source\Engine\Func\CrashHandler</Filter>
@@ -907,6 +913,9 @@
     <ClCompile Include="Source\Tool\ComboTree\ComboTreeSystem\ComboTreeSystem.cpp">
       <Filter>Source\Tool\ComboTree\ComboTreeSystem</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tool\Log\LogEditor\LogEditor.cpp">
+      <Filter>Source\Tool\Log\LogEditor</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Engine\Engine.hpp">
@@ -939,8 +948,8 @@
     <ClInclude Include="Source\Math\Vector\Vector4\Vector4.hpp">
       <Filter>Source\Math\Vector\Vector4</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\Logger\Logger.hpp">
-      <Filter>Source\Engine\Logger</Filter>
+    <ClInclude Include="Source\Tool\Log\Logger\Logger.hpp">
+      <Filter>Source\Tool\Log\Logger</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Func\CrashHandler\CrashHandler.hpp">
       <Filter>Source\Engine\Func\CrashHandler</Filter>
@@ -1337,6 +1346,9 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeSystem\ComboTreeSystem.hpp">
       <Filter>Source\Tool\ComboTree\ComboTreeSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\Log\LogEditor\LogEditor.hpp">
+      <Filter>Source\Tool\Log\LogEditor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

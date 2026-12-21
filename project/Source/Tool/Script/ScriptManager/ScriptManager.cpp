@@ -694,7 +694,7 @@ void Detail::ScriptManager::RegisterEngineAPI()
     ScriptRegisterAPI::RegisterAIAPI(scriptEngine_);
 
     // Combo API の登録
-    ScriptRegisterAPI::RegisterComboAPI(scriptEngine_);
+    ScriptRegisterAPI::RegisterComboAPI(scriptEngine_, comboInputTriggers_);
 }
 
 /// @brief 事前定義されたスクリプトファイルをエクスポートする
@@ -822,4 +822,37 @@ void Detail::ScriptManager::ScanScriptDirectory()
         // メタデータだけ登録（ファイルの中身はまだ開かない）
         RegisterScriptMetadata(fileName, fileName, scriptPath);
     }
+}
+
+/// @brief ファイルパスからスクリプトハンドルを検索する
+/// @param scriptPath 
+/// @return 
+Detail::ScriptHandle Detail::ScriptManager::FindHandleByPath(const std::string& scriptPath) const
+{
+    auto it = cache_.find(scriptPath);
+    if (it == cache_.end()) return ScriptHandle::Invalid();
+
+    // キャッシュからスロットインデックスを取得し、ハンドルを返す
+    return GetHandleByIndex(it->second.index);
+}
+
+/// @brief 登録済みの全スクリプトファイルパス一覧を取得する
+/// @return 
+std::vector<std::string> Detail::ScriptManager::GetRegisteredScriptPaths() const
+{
+    std::vector<std::string> paths;
+    paths.reserve(slots_.size());
+
+    // 登録済みのスクリプトスロットを走査して、ファイルパスを収集する
+    for (const auto& slot : slots_)
+    {
+        if (slot.inUse && !slot.filePath.empty())
+        {
+            paths.push_back(slot.filePath);
+        }
+    }
+
+    // ファイルパスをソートして返す
+    std::sort(paths.begin(), paths.end());
+    return paths;
 }

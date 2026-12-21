@@ -114,6 +114,22 @@ namespace Detail
 		ScriptManager* GetScriptManager() const { return scriptManager_.get(); }
 
 
+        /// @brief 登録済みのスクリプトファイルパス一覧を取得する
+        /// @return 
+        std::vector<std::string> GetRegisteredScriptPaths() const;
+
+        /// @brief 指定パスのスクリプトが未ロードならロードする
+        /// @param scriptPath 
+        /// @return 
+        bool EnsureScriptLoaded(const std::string& scriptPath);
+
+        /// @brief 指定したスクリプトファイル内からコンボツリー用のメソッド名一覧を取得する
+        /// @param type 
+        /// @param scriptPath 
+        /// @return 
+        std::vector<std::string> GetComboTreeMethodsByFile(ComboMethodType type, const std::string& scriptPath) const;
+
+
         /// @brief BehaviorTreeComponentに関連付けられたスクリプトオブジェクトを取得する
         /// @param entity 
         /// @return 

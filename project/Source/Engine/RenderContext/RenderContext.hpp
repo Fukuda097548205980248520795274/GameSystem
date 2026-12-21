@@ -26,6 +26,7 @@
 
 #include "Scene/SceneEditor/SceneEditor.hpp"
 #include "ProfilerEditor/ProfilerEditor.hpp"
+#include "Log/LogEditor/LogEditor.hpp"
 #include "ECS/ECSEditor/ECSEditor.hpp"
 #include "PSO/PSOEditor/PSOEditor.hpp"
 
@@ -47,6 +48,8 @@ namespace Detail
     /// @brief レジストリECS
     class RegistryECS;
 
+    class Logger;
+
 	/// @brief レンダーコンテキスト
 	class RenderContext
 	{
@@ -60,7 +63,7 @@ namespace Detail
 
 		/// @brief 初期化
 		/// @param winApp 
-		void Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, const EngineConfig& config);
+		void Initialize(WinApp* winApp, DXDebug* dxDebug, RegistryECS* registry, Logger* logger, const EngineConfig& config);
 
 		/// @brief 最大バッファ数を取得する
 		/// @return 
@@ -393,6 +396,9 @@ namespace Detail
 
 		/// @brief プロファイラエディタ
 		std::unique_ptr<ProfilerEditor> profilerEditor_ = nullptr;
+
+        // @brief ログエディタ
+        std::unique_ptr<LogEditor> logEditor_ = nullptr;
 
 		/// @brief ECSエディタ
 		std::unique_ptr<ECSEditor> ecsEditor_ = nullptr;

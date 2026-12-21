@@ -2,7 +2,7 @@
 #include <memory>
 #include <angelscript.h>
 
-#include "Logger/Logger.hpp"
+#include "Log/Logger/Logger.hpp"
 #include "WinApp/WinApp.hpp"
 #include "DXDebug/DXDebug.hpp"
 #include "Script/ScriptSystem/ScriptSystem.hpp"
@@ -117,6 +117,10 @@ public:
 	/// @brief level
 	/// @param log 
 	void Log(LogLevel level, const std::string& log) { logger_->Logging(level, log); }
+
+    /// @brief ロガーを取得する
+    /// @return 
+    Detail::Logger* GetLogger() { return logger_.get(); }
 
 	/// @brief ウィンドウを閉じる
 	void CloseWindow() { winApp_->Close(); }

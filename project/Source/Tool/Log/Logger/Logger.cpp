@@ -48,26 +48,48 @@ Detail::Logger::Logger()
 /// @param log ログメッセージ
 void Detail::Logger::Logging(LogLevel level, const std::string& log)
 {
-	// 現在時刻を取得
-	auto now = std::chrono::system_clock::now();
-	auto localTime = std::chrono::zoned_time{ std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(now) };
+    // 現在時刻を取得
+    auto now = std::chrono::system_clock::now();
+    auto localTime = std::chrono::zoned_time{ std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(now) };
 
-	// ログレベルに応じた文字列を決定
-	const char* levelStr = (level == LogLevel::Error) ? "[ERROR]" :
-		(level == LogLevel::Warning) ? "[WARN ]" : "[INFO ]";
+    // ログレベルに応じた文字列を決定
+    const char* levelStr = (level == LogLevel::Error) ? "[ERROR]" :
+        (level == LogLevel::Warning) ? "[WARN ]" : "[INFO ]";
 
-	// フォーマットされたログメッセージを作成
-	std::string formattedLog = std::format("[{:%Y-%m-%d %H:%M:%S}] {} {}\n", localTime, levelStr, log);
+    // タイムスタンプを整形してログメッセージを作成
+    std::string timestampStr = std::format("{:%Y-%m-%d %H:%M:%S}", localTime);
 
-	// 標準出力に出力
-	os << formattedLog;
-	if (level == LogLevel::Error || level == LogLevel::Warning)
-	{
-		// エラーや警告の場合は即座にフラッシュしてログを出力
-		os.flush();
-	}
+    // 改行なしの整形済みログメッセージを作成
+    std::string formattedNoNewline = std::format("[{}] {} {}", timestampStr, levelStr, log);
 
-	// デバッグ出力にも出力
+    // 改行を追加してログメッセージを完成
+    std::string formattedLog = formattedNoNewline + "\n";
+
+    {
+        // ログの書き込みと履歴保持をスレッドセーフにするためにロック
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        // ファイル出力
+        os << formattedLog;
+        if (level == LogLevel::Error || level == LogLevel::Warning)
+        {
+            os.flush();
+        }
+
+        // メモリ上のログ履歴を保持する（最大件数を超えたら古いものから削除）
+        if (logs_.size() >= kMaxLogCount)
+        {
+            logs_.pop_front();
+        }
+
+        // ログ履歴に追加
+        logs_.push_back(LogEntry{ level,std::move(timestampStr),log,std::move(formattedNoNewline) });
+
+        // ログバージョンを更新
+        ++logVersion_;
+    }
+
+    // デバッグ出力にも出力
     DebugOutputUTF8(formattedLog);
 }
 
@@ -89,4 +111,28 @@ void Detail::Logger::DebugOutputUTF8(const std::string& utf8Str)
 
     // デバッグ出力にワイド文字列を出力
     OutputDebugStringW(wstrTo.c_str());
+}
+
+/// @brief 保持しているログ履歴をクリアする
+void Detail::Logger::ClearLogs()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    logs_.clear();
+
+    // ログバージョンを更新
+    ++logVersion_;
+}
+
+/// @brief ログの更新バージョンを取得する
+uint64_t Detail::Logger::GetLogVersion() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return logVersion_;
+}
+
+/// @brief ログ履歴のスナップショットを取得する
+std::vector<Detail::LogEntry> Detail::Logger::GetLogsSnapshot() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::vector<LogEntry>(logs_.begin(), logs_.end());
 }

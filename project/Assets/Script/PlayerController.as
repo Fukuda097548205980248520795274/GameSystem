@@ -43,19 +43,28 @@ class PlayerController
 		// カメラ基準の移動方向を計算
 		Vector3 moveDir = CalculateMoveDirection(inputMove, playerCamera);
 
-		// 回避トリガーが押されたら回避を開始
+		// 回避トリガーが押されたら回避を開始（攻撃中ならコンボをキャンセル）
 		if (IsAvoidTriggered() && avoidTime > 0.0f)
 		{
-			StartAvoid(playerTransform, moveDir, avoidTime, avoidDistance);
+			if (ComboTree::IsAttacking())
+			{
+				ComboTree::Reset();
+			}
 
-			// 回避中の位置更新
+			StartAvoid(playerTransform, moveDir, avoidTime, avoidDistance);
 			UpdateAvoid(playerTransform, dt);
+			SetTransformComponent(playerTransform);
+			return;
 		}
-		else
+
+		// 攻撃（コンボ）実行中は通常移動を行わない
+		if (ComboTree::IsAttacking())
 		{
-			// 通常の移動・旋回を更新
-			UpdateMove(playerTransform, moveDir, moveSpeed, turnSpeed, dt);
+			return;
 		}
+
+		// 通常の移動・旋回を更新
+		UpdateMove(playerTransform, moveDir, moveSpeed, turnSpeed, dt);
 
 		// 更新したTransformComponentを反映
 		SetTransformComponent(playerTransform);

@@ -98,6 +98,16 @@ namespace Detail
         void ScanScriptDirectory();
 
 
+        /// @brief ファイルパスからスクリプトハンドルを検索する
+        /// @param scriptPath 
+        /// @return 
+        ScriptHandle FindHandleByPath(const std::string& scriptPath) const;
+
+        /// @brief 登録済みの全スクリプトファイルパス一覧を取得する
+        /// @return 
+        std::vector<std::string> GetRegisteredScriptPaths() const;
+
+
 	private:
 
 		/// @brief 初期化
@@ -182,6 +192,13 @@ namespace Detail
 
         // リロードのクールダウン時間（秒）
         const float reloadCooldown_ = 0.5f;
+
+
+
+    private:
+
+        // コンボツリーの入力トリガーを保持するマップ（Entity -> メソッド名）
+        std::unordered_map<Entity, std::string> comboInputTriggers_;
 	};
 
 
