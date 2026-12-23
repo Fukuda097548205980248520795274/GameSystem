@@ -41,6 +41,10 @@ namespace Detail
 		/// @brief 停止
 		void StopAudio(Entity entity);
 
+        /// @brief オーディオストアを取得する
+        /// @return 
+        AudioStore* GetAudioStore() { return audioStore_.get(); }
+
 
 	private:
 

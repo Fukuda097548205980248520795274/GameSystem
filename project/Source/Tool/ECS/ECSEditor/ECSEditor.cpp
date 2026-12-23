@@ -71,10 +71,11 @@ void Detail::ECSEditor::DrawAssetsWindow()
     auto renderContext = engine->GetRenderContext();
     auto textureStore = renderContext->GetTextureStore();
     auto modelStore = renderContext->GetModelStore();
+    auto  audioStore = engine->GetAudioSystem()->GetAudioStore();
 	auto scriptManager = engine->GetScriptSystem()->GetScriptManager();
 
     // 統合されたAssetsWindowを描画
-    assetsWindow_->DrawUI(renderContext, textureStore, modelStore, scriptManager);
+    assetsWindow_->DrawUI(renderContext, textureStore, modelStore, audioStore, scriptManager);
 }
 
 /// @brief プレイコントロールの描画

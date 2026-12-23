@@ -66,10 +66,13 @@ namespace Detail
 	// プレイデータ
 	struct PlayData
 	{
-		// ハンドル
-		PlayHandle handle = PlayHandle::Invalid();
+        // ハンドル
+        PlayHandle handle = PlayHandle::Invalid();
 
-		// ソースボイス
-		std::unique_ptr<IXAudio2SourceVoice, VoiceDelete> pSourceVoice;
+        // 再生元のオーディオハンドル
+        AudioHandle audioHandle = AudioHandle::Invalid();
+
+        // ソースボイス
+        std::unique_ptr<IXAudio2SourceVoice, VoiceDelete> pSourceVoice;
 	};
 }

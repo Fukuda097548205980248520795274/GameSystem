@@ -9,29 +9,29 @@
 /// @param renderContext 
 /// @param textureStore 
 /// @param modelStore 
+/// @param audioStore 
 /// @param scriptManager 
-void Detail::AssetsWindow::DrawUI(RenderContext* renderContext, TextureStore* textureStore, ModelStore* modelStore, ScriptManager* scriptManager)
+void Detail::AssetsWindow::DrawUI(RenderContext* renderContext, TextureStore* textureStore, ModelStore* modelStore, AudioStore* audioStore, ScriptManager* scriptManager)
 {
 #ifdef DEVELOPMENT
-	auto engine = Engine::GetInstance();
+    auto engine = Engine::GetInstance();
 
-	if (!ImGui::Begin("アセット", nullptr, ImGuiWindowFlags_MenuBar))
-	{
-		ImGui::End();
-		return;
-	}
+    if (!ImGui::Begin("アセット", nullptr, ImGuiWindowFlags_MenuBar))
+    {
+        ImGui::End();
+        return;
+    }
 
-	// ドロップされたファイルの処理（ウィンドウ上にドロップされた場合のみ）
-	if (ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows))
-	{
-		ProcessDroppedFiles(renderContext, scriptManager);
-	}
-	else
-	{
-		// 他の場所にドロップされた場合はクリア
-		std::lock_guard<std::mutex> lock(dropMutex_);
-		droppedFilesQueue_.clear();
-	}
+    // ドロップされたファイルの処理（ウィンドウ上にドロップされた場合のみ）
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows))
+    {
+        ProcessDroppedFiles(renderContext, scriptManager, audioStore);
+    }
+    else
+    {
+        std::lock_guard<std::mutex> lock(dropMutex_);
+        droppedFilesQueue_.clear();
+    }
 
 	// タブバーによるカテゴリの切り替え
 	if (ImGui::BeginTabBar("AssetsTabBar"))
@@ -49,6 +49,13 @@ void Detail::AssetsWindow::DrawUI(RenderContext* renderContext, TextureStore* te
 			DrawModelTab(renderContext, modelStore);
 			ImGui::EndTabItem();
 		}
+
+        if (audioStore && ImGui::BeginTabItem("サウンド"))
+        {
+            currentCategory_ = AssetCategory::Audio;
+            DrawAudioTab(audioStore);
+            ImGui::EndTabItem();
+        }
 
 		if (ImGui::BeginTabItem("スクリプト"))
 		{
@@ -89,7 +96,8 @@ void Detail::AssetsWindow::OnFileDropped(const std::string& filePath)
 /// @brief ドロップされたファイルの処理
 /// @param renderContext 
 /// @param scriptManager 
-void Detail::AssetsWindow::ProcessDroppedFiles(RenderContext* renderContext, ScriptManager* scriptManager)
+/// @param audioStore 
+void Detail::AssetsWindow::ProcessDroppedFiles(RenderContext* renderContext, ScriptManager* scriptManager, AudioStore* audioStore)
 {
 	std::lock_guard<std::mutex> lock(dropMutex_);
 	if (droppedFilesQueue_.empty()) return;
@@ -160,6 +168,22 @@ void Detail::AssetsWindow::ProcessDroppedFiles(RenderContext* renderContext, Scr
 					currentCategory_ = AssetCategory::Model;
 				}
 			}
+            else if (ext == ".wav" || ext == ".mp3" || ext == ".m4a" || ext == ".wma")
+            {
+                if (audioStore)
+                {
+                    if (!std::filesystem::exists(kAudioDir)) std::filesystem::create_directories(kAudioDir);
+                    std::filesystem::path destPath = kAudioDir + srcPath.filename().string();
+                    std::filesystem::copy_file(srcPath, destPath, std::filesystem::copy_options::overwrite_existing);
+
+                    AudioHandle handle = audioStore->Load(destPath.string());
+                    if (handle.IsValid())
+                    {
+                        selectedAudioHandle_ = handle;
+                        currentCategory_ = AssetCategory::Audio;
+                    }
+                }
+            }
 			else if (ext == ".as")
 			{
 				if (!std::filesystem::exists(kScriptDir)) std::filesystem::create_directories(kScriptDir);
@@ -379,6 +403,119 @@ void Detail::AssetsWindow::DrawModelTab(RenderContext* renderContext, ModelStore
 		// 未選択時のプレースホルダー
 		ImGui::TextDisabled("モデルを選択すると削除ボタンが表示されます");
 	}
+}
+
+/// @brief オーディオタブの描画
+/// @param audioStore 
+void Detail::AssetsWindow::DrawAudioTab(AudioStore* audioStore)
+{
+    if (!audioStore) return;
+
+    // 下部に試聴ボタンと削除ボタンの2行分を確保
+    const float footerHeight = (ImGui::GetFrameHeightWithSpacing() * 2.0f) + 5.0f;
+    ImGui::BeginChild("AudioList", ImVec2(0, -footerHeight), true);
+
+    size_t audioCount = audioStore->GetAudioCount();
+    for (uint32_t i = 0; i < audioCount; ++i)
+    {
+        AudioHandle handle = audioStore->GetHandleByIndex(i);
+        if (!handle.IsValid()) continue;
+
+        std::string filePath = audioStore->GetFilePath(handle);
+        if (filePath.empty()) continue;
+
+        size_t slashPos = filePath.find_last_of("/\\");
+        std::string fileName = (slashPos != std::string::npos) ? filePath.substr(slashPos + 1) : filePath;
+
+        bool isSelected = (selectedAudioHandle_ == handle);
+        if (ImGui::Selectable((fileName + "##" + std::to_string(i)).c_str(), isSelected))
+        {
+            selectedAudioHandle_ = handle;
+        }
+
+        // ドラッグアンドドロップのソースとして設定
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+        {
+            ImGui::SetDragDropPayload("AUDIO_HANDLE", &handle, sizeof(AudioHandle));
+            ImGui::Text("サウンド: %s", fileName.c_str());
+            ImGui::EndDragDropSource();
+        }
+
+        // ツールチップ表示
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("ファイルパス : %s", filePath.c_str());
+
+            if (const AudioData* data = audioStore->GetAudioData(handle))
+            {
+                if (data->waveFormat)
+                {
+                    ImGui::Text("チャンネル数 : %u", data->waveFormat->nChannels);
+                    ImGui::Text("サンプリングレート : %u Hz", data->waveFormat->nSamplesPerSec);
+                    if (data->waveFormat->nAvgBytesPerSec > 0)
+                    {
+                        float durationSec = static_cast<float>(data->mediaData.size()) / static_cast<float>(data->waveFormat->nAvgBytesPerSec);
+                        ImGui::Text("再生時間 : %.2f 秒", durationSec);
+                    }
+                }
+            }
+
+            ImGui::EndTooltip();
+        }
+    }
+    ImGui::EndChild();
+
+    // 選択されたサウンドが有効な場合に試聴・削除ボタンを表示
+    if (selectedAudioHandle_.IsValid())
+    {
+        bool isPlaying = previewPlayHandle_.IsValid() && audioStore->IsAudioPlay(previewPlayHandle_);
+        float halfWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+
+        if (ImGui::Button("再生", ImVec2(halfWidth, 0)))
+        {
+            if (isPlaying)
+            {
+                audioStore->StopAudio(previewPlayHandle_);
+            }
+            previewPlayHandle_ = audioStore->PlayAudio(selectedAudioHandle_, 0.5f, false);
+        }
+
+        ImGui::SameLine();
+
+        if (!isPlaying) ImGui::BeginDisabled();
+        if (ImGui::Button("停止", ImVec2(halfWidth, 0)))
+        {
+            audioStore->StopAudio(previewPlayHandle_);
+            previewPlayHandle_ = PlayHandle::Invalid();
+        }
+        if (!isPlaying) ImGui::EndDisabled();
+
+        if (ImGui::Button("選択したサウンドを削除", ImVec2(ImGui::GetContentRegionAvail().x, 0)))
+        {
+            auto engine = Engine::GetInstance();
+            try
+            {
+                std::string path = audioStore->GetFilePath(selectedAudioHandle_);
+                if (std::filesystem::exists(path))
+                {
+                    std::filesystem::remove(path);
+                }
+
+                audioStore->Remove(selectedAudioHandle_);
+                selectedAudioHandle_ = AudioHandle::Invalid();
+                previewPlayHandle_ = PlayHandle::Invalid();
+            }
+            catch (const std::filesystem::filesystem_error& e)
+            {
+                if (engine) engine->Log(LogLevel::Error, "サウンドファイルの削除に失敗しました : " + std::string(e.what()));
+            }
+        }
+    }
+    else
+    {
+        ImGui::TextDisabled("サウンドを選択すると再生・削除ボタンが表示されます");
+    }
 }
 
 /// @brief スクリプトタブの描画

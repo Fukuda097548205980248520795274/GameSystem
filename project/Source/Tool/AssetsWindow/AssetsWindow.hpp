@@ -6,6 +6,7 @@
 #include <filesystem>
 #include "Store/TextureStore/TextureData.hpp"
 #include "Store/ModelStore/ModelData.hpp"
+#include "Audio/AudioStore/AudioData.hpp"
 #include "Script/ScriptManager/ScriptManager.hpp"
 
 // ビヘイビアツリーエディタ
@@ -27,6 +28,9 @@ namespace Detail
 
 	// スクリプトマネージャ
 	class ScriptManager;
+
+    // オーディオストア
+    class AudioStore;
 
 	// 将来的なアセット追加を見据えたカテゴリ
 	enum class AssetCategory
@@ -70,8 +74,9 @@ namespace Detail
 		/// @param renderContext 
 		/// @param textureStore 
 		/// @param modelStore 
+		/// @param audioStore 
 		/// @param scriptManager 
-		void DrawUI(RenderContext* renderContext, TextureStore* textureStore, ModelStore* modelStore, ScriptManager* scriptManager);
+		void DrawUI(RenderContext* renderContext, TextureStore* textureStore, ModelStore* modelStore, AudioStore* audioStore, ScriptManager* scriptManager);
 
 		/// @brief ドロップされたファイルの処理
 		/// @param filePath 
@@ -101,7 +106,7 @@ namespace Detail
 		/// @brief ドロップされたファイルの処理
 		/// @param renderContext 
 		/// @param scriptManager 
-		void ProcessDroppedFiles(RenderContext* renderContext, ScriptManager* scriptManager);
+		void ProcessDroppedFiles(RenderContext* renderContext, ScriptManager* scriptManager, AudioStore* audioStore);
 
 		/// @brief テクスチャタブの描画
 		/// @param renderContext 
@@ -112,6 +117,10 @@ namespace Detail
 		/// @param renderContext 
 		/// @param modelStore 
 		void DrawModelTab(RenderContext* renderContext, ModelStore* modelStore);
+
+        /// @brief オーディオタブの描画
+        /// @param audioStore 
+        void DrawAudioTab(AudioStore* audioStore);
 
 		/// @brief スクリプトタブの描画
 		/// @param scriptManager 
@@ -138,11 +147,14 @@ namespace Detail
 		// 選択中のハンドル
 		TextureHandle selectedTextureHandle_ = TextureHandle::Invalid();
 		ModelHandle selectedModelHandle_ = ModelHandle::Invalid();
+        AudioHandle selectedAudioHandle_ = AudioHandle::Invalid();
+        PlayHandle previewPlayHandle_ = PlayHandle::Invalid();
 		ScriptHandle selectedScriptHandle_ = ScriptHandle::Invalid();
 
 		// 各アセットの保存ディレクトリ
 		const std::string kTextureDir = "./Cooked/Texture/";
 		const std::string kModelDir = "./Assets/Model/";
+        const std::string kAudioDir = "./Assets/Sound/";
 		const std::string kScriptDir = "./Assets/Script/";
 
 

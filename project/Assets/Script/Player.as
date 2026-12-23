@@ -273,11 +273,10 @@ class Player
         return Input::GetKeyTrigger(Key::E);
     }
 
-
-    // 所持ボックスの開閉：ゲームパッドは Back、キーボードは Tab
+    // 所持ボックスの開閉：ゲームパッドは LeftShoulder、キーボードは Tab
     private bool IsBoxToggleTriggered()
     {
-        if (Input::IsGamepadEnable()) { return Input::GetGamepadButtonTrigger(GamepadButton::Back); }
+        if (Input::IsGamepadEnable()) { return Input::GetGamepadButtonTrigger(GamepadButton::LeftShoulder); }
         return Input::GetKeyTrigger(Key::Tab);
     }
 

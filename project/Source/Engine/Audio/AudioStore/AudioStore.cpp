@@ -117,11 +117,12 @@ void Detail::AudioStore::Update()
 /// @return 
 Detail::AudioHandle Detail::AudioStore::Load(const std::string& filePath)
 {
-	for (std::unique_ptr<AudioData>& data : audioTable_)
-	{
-		if (filePath == data->filePath)
-			return data->handle;
-	}
+    // すでに読み込まれている場合はハンドルを返す
+    for (std::unique_ptr<AudioData>& data : audioTable_)
+    {
+        if (data && filePath == data->filePath)
+            return data->handle;
+    }
 
 	// エンジンのインスタンスを取得する
 	auto engine = Engine::GetInstance();
@@ -230,24 +231,31 @@ Detail::AudioHandle Detail::AudioStore::Load(const std::string& filePath)
 /// @return 
 Detail::PlayHandle Detail::AudioStore::PlayAudio(AudioHandle hAudio, float volume, bool isLoop)
 {
+    // 無効なハンドルやXAudio2が初期化されていない場合は無効なハンドルを返す
 	if (!xAudio2_ || !hAudio.IsValid()) return PlayHandle::Invalid();
 
+    // ハンドルに対応するオーディオデータを取得する
 	const AudioData* audioData = FindAudioData(hAudio);
 	if (!audioData || !audioData->waveFormat || audioData->mediaData.empty())
 		return PlayHandle::Invalid();
 
+    // プレイデータを作成する
 	std::unique_ptr<PlayData> playDatum = std::make_unique<PlayData>();
 	PlayHandle hPlay = GenerateUniquePlayHandle();
 	if (!hPlay.IsValid()) return PlayHandle::Invalid(); // 生成失敗時
 
 	playDatum->handle = hPlay;
+    playDatum->audioHandle = hAudio;
 
+    // ソースボイスを作成する
 	IXAudio2SourceVoice* rawVoice = nullptr;
 	HRESULT hr = xAudio2_->CreateSourceVoice(&rawVoice, audioData->waveFormat);
 	if (FAILED(hr) || !rawVoice) return PlayHandle::Invalid();
 
+    // プレイデータにソースボイスを設定する
 	playDatum->pSourceVoice.reset(rawVoice);
 
+    // バッファを設定する
 	XAUDIO2_BUFFER buffer{ 0 };
 	buffer.pAudioData = audioData->mediaData.data();
 	buffer.Flags = XAUDIO2_END_OF_STREAM;
@@ -335,6 +343,49 @@ void Detail::AudioStore::SetPitch(PlayHandle hPlay, float pitch)
 	assert(SUCCEEDED(hr));
 }
 
+
+
+/// @brief インデックスからハンドルを取得する
+/// @param index 
+/// @return 
+Detail::AudioHandle Detail::AudioStore::GetHandleByIndex(uint32_t index) const
+{
+    if (index >= audioTable_.size() || !audioTable_[index])
+    {
+        return AudioHandle::Invalid();
+    }
+    return audioTable_[index]->handle;
+}
+
+/// @brief ファイルパスを取得する
+/// @param hAudio 
+/// @return 
+std::string Detail::AudioStore::GetFilePath(AudioHandle hAudio) const
+{
+    const AudioData* data = FindAudioData(hAudio);
+    return data ? data->filePath : "";
+}
+
+/// @brief オーディオを削除する
+/// @param hAudio 
+void Detail::AudioStore::Remove(AudioHandle hAudio)
+{
+    if (!hAudio.IsValid() || hAudio.index >= audioTable_.size()) return;
+    if (!audioTable_[hAudio.index] || audioTable_[hAudio.index]->handle != hAudio) return;
+
+    // 該当オーディオを再生中のボイスをすべて停止・破棄（解放後参照によるクラッシュ防止）
+    playTable_.remove_if([hAudio](const std::unique_ptr<PlayData>& playDatum)
+        {
+            return playDatum && playDatum->audioHandle == hAudio;
+        }
+    );
+
+    // 既存ハンドルのインデックスずれを防ぐため erase せずスロットを空にする
+    audioTable_[hAudio.index].reset();
+}
+
+
+
 /// @brief ハンドルに対応するプレイデータを探す
 /// @param handle 
 /// @return 
@@ -353,8 +404,11 @@ Detail::PlayData* Detail::AudioStore::FindPlayData(PlayHandle hPlay)
 /// @return 
 const Detail::AudioData* Detail::AudioStore::FindAudioData(AudioHandle hAudio) const
 {
-	if (!hAudio.IsValid() || hAudio.index >= audioTable_.size()) return nullptr;
-	return audioTable_[hAudio.index].get();
+    if (!hAudio.IsValid() || hAudio.index >= audioTable_.size()) return nullptr;
+    const auto& data = audioTable_[hAudio.index];
+    if (!data || data->handle != hAudio) return nullptr;
+
+    return data.get();
 }
 
 /// @brief ユニークなプレイハンドルを生成する

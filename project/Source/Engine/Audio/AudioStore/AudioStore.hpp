@@ -30,11 +30,6 @@ namespace Detail
 		/// @return 
 		PlayHandle PlayAudio(AudioHandle hAudio, float volume, bool isLoop = false);
 
-		/// @brief ファイルパスを取得する
-		/// @param handle 
-		/// @return 
-		std::string GetFilePath(AudioHandle hAudio) const { return audioTable_[hAudio.index]->filePath; }
-
 		/// @brief 音声を停止する
 		/// @param handle 
 		void StopAudio(PlayHandle hPlay);
@@ -53,6 +48,32 @@ namespace Detail
 		/// @param handle 
 		/// @param pitch 
 		void SetPitch(PlayHandle hPlay, float pitch);
+
+
+        /// @brief 登録されているオーディオ数を取得する
+        /// @return 
+        size_t GetAudioCount() const { return audioTable_.size(); }
+
+        /// @brief インデックスからハンドルを取得する
+        /// @param index 
+        /// @return 
+        AudioHandle GetHandleByIndex(uint32_t index) const;
+
+        /// @brief ファイルパスを取得する（安全化）
+        /// @param hAudio 
+        /// @return 
+        std::string GetFilePath(AudioHandle hAudio) const;
+
+        /// @brief オーディオデータを取得する（ツールチップ表示用）
+        /// @param hAudio 
+        /// @return 
+        const AudioData* GetAudioData(AudioHandle hAudio) const { return FindAudioData(hAudio); }
+
+        /// @brief オーディオを削除する
+        /// @param hAudio 
+        void Remove(AudioHandle hAudio);
+
+
 
 		// Microsoft::WRL:: 省略
 		template<class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
