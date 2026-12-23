@@ -4,12 +4,12 @@
         {
             "components": {
                 "ComboTreeComponent": {
-                    "activeKey": "Sowrd",
+                    "activeKey": "Sword",
                     "entries": [
                         {
                             "className": "SwordCombo",
                             "filePath": "./Assets/Script/SwordCombo.as",
-                            "key": "Sowrd",
+                            "key": "Sword",
                             "moduleName": "SwordCombo",
                             "savedBoolProperties": {},
                             "savedEntityProperties": {},
@@ -34,7 +34,7 @@
                         {
                             "className": "UnarmedCombo",
                             "filePath": "./Assets/Script/UnarmedCombo.as",
-                            "key": "Nonw",
+                            "key": "None",
                             "moduleName": "UnarmedCombo",
                             "savedBoolProperties": {},
                             "savedEntityProperties": {},

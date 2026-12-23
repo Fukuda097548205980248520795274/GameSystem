@@ -187,12 +187,14 @@ namespace
         auto registry = engine ? engine->GetRegistryECS() : nullptr;
         if (!registry || entity == kNullEntity) return false;
 
+        // ビヘイビアツリーコンポーネントを持っていない場合はエラー
         if (!registry->HasComponent<BehaviorTreeComponent>(entity))
         {
             engine->Log(LogLevel::Warning, "BehaviorTree::Switch 失敗: エンティティが BehaviorTreeComponent を持っていません (ID: " + std::to_string(entity) + ")");
             return false;
         }
 
+        // ビヘイビアツリーコンポーネントを取得して切り替えをリクエスト
         auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
         if (!btComp || !btComp->FindEntry(key))
         {
@@ -214,20 +216,21 @@ namespace
         auto registry = engine ? engine->GetRegistryECS() : nullptr;
         if (!registry || entity == kNullEntity) return false;
 
+        // コンボツリーコンポーネントを持っていない場合はエラー
         if (!registry->HasComponent<ComboTreeComponent>(entity))
         {
             engine->Log(LogLevel::Warning, "ComboTree::Switch 失敗: エンティティが ComboTreeComponent を持っていません (ID: " + std::to_string(entity) + ")");
             return false;
         }
 
+        // コンボツリーコンポーネントを取得して切り替えをリクエスト
         auto* ctComp = registry->GetComponent<ComboTreeComponent>(entity);
-        if (!ctComp || !ctComp->FindEntry(key))
+        if (!ctComp || !ctComp->RequestSwitch(key, false))
         {
             engine->Log(LogLevel::Warning, "ComboTree::Switch 失敗: 指定されたキーが見つかりません: " + key + " (Entity ID: " + std::to_string(entity) + ")");
             return false;
         }
 
-        ctComp->pendingKey = key;
         return true;
     }
 }
@@ -501,6 +504,7 @@ void Detail::ScriptRegisterAPI::RegisterInputButtonAPI(asIScriptEngine* scriptEn
     scriptEngine->RegisterEnumValue("Key", "J", DIK_J);
     scriptEngine->RegisterEnumValue("Key", "K", DIK_K);
     scriptEngine->RegisterEnumValue("Key", "L", DIK_L);
+    scriptEngine->RegisterEnumValue("Key", "Tab", DIK_TAB);
     scriptEngine->RegisterEnumValue("Key", "Space", DIK_SPACE);
     scriptEngine->RegisterEnumValue("Key", "Enter", DIK_RETURN);
     scriptEngine->RegisterEnumValue("Key", "Escape", DIK_ESCAPE);
@@ -867,6 +871,51 @@ void Detail::ScriptRegisterAPI::RegisterComboAPI(asIScriptEngine* scriptEngine, 
             }
             return "";
             }, (), std::string), asCALL_CDECL);
+
+    // 指定エンティティの現在のアクティブキー取得
+    scriptEngine->RegisterGlobalFunction("string GetActiveKey(Entity target)",
+        asFUNCTIONPR([](Entity target) -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ComboTreeComponent>(target))
+            {
+                return registry->GetComponent<ComboTreeComponent>(target)->activeKey;
+            }
+            return "";
+            }, (Entity), std::string), asCALL_CDECL);
+
+    // 切替予約中キー取得
+    scriptEngine->RegisterGlobalFunction("string GetPendingKey()",
+        asFUNCTIONPR([]() -> std::string {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                return registry->GetComponent<ComboTreeComponent>(entity)->pendingKey;
+            }
+            return "";
+            }, (), std::string), asCALL_CDECL);
+
+    // 指定キーのエントリが存在するか確認
+    scriptEngine->RegisterGlobalFunction("bool HasKey(const string &in key)",
+        asFUNCTIONPR([](const std::string& key) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ComboTreeComponent>(entity))
+            {
+                return registry->GetComponent<ComboTreeComponent>(entity)->FindEntry(key) != nullptr;
+            }
+            return false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool HasKey(Entity target, const string &in key)",
+        asFUNCTIONPR([](Entity target, const std::string& key) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ComboTreeComponent>(target))
+            {
+                return registry->GetComponent<ComboTreeComponent>(target)->FindEntry(key) != nullptr;
+            }
+            return false;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
 
     // 切り替え予約のキャンセル
     scriptEngine->RegisterGlobalFunction("void CancelSwitch()",

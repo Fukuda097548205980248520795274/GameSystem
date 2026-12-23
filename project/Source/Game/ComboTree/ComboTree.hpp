@@ -42,6 +42,14 @@ public:
     /// @return 
     ComboNode* GetCurrentNode() const { return currentNode_; }
 
+    /// @brief ツリー名を設定する
+    /// @param name
+    void SetName(const std::string& name) { name_ = name; }
+
+    /// @brief ツリー名を取得する
+    /// @return
+    const std::string& GetName() const { return name_; }
+
 
 private:
 
@@ -84,5 +92,8 @@ private:
 
     // 予約されている遷移の条件が1つでも設定されているかどうか
     bool bufferedHasCondition_ = false;
+
+    // 名前
+    std::string name_ = "";
 };
 
