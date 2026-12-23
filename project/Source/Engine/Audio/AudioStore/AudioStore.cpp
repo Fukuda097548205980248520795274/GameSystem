@@ -26,6 +26,15 @@ namespace
 	{
 		return std::clamp(pitch, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO);
 	}
+
+    /// @brief 対応するサウンド拡張子か判定する関数
+    /// @param ext 
+    /// @return 
+    bool IsSupportedAudioExtension(std::string ext)
+    {
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return ext == ".wav" || ext == ".mp3" || ext == ".m4a" || ext == ".wma";
+    }
 }
 
 
@@ -80,6 +89,10 @@ void Detail::AudioStore::Initialize()
 		throw std::runtime_error("Error : CreateMasteringVoice");
 	}
 	if (engine)engine->Log(LogLevel::Info, "マスターボイス生成");
+
+
+    // 出力用ディレクトリを走査してメタデータを登録する
+    ScanAudioDirectory();
 }
 
 /// @brief 更新処理
@@ -117,110 +130,146 @@ void Detail::AudioStore::Update()
 /// @return 
 Detail::AudioHandle Detail::AudioStore::Load(const std::string& filePath)
 {
-    // すでに読み込まれている場合はハンドルを返す
-    for (std::unique_ptr<AudioData>& data : audioTable_)
+    // パスを正規化（スキャン時と一致させるため）
+    std::string normalizedPath = std::filesystem::path(filePath).generic_string();
+
+    // キャッシュチェック
+    auto it = cache_.find(normalizedPath);
+    if (it != cache_.end())
     {
-        if (data && filePath == data->filePath)
-            return data->handle;
+        AudioHandle cachedHandle = GetHandleByIndex(it->second.index);
+        if (cachedHandle.IsValid() && cachedHandle == it->second)
+        {
+            // すでに実データがロード済みならそのまま返す
+            if (slots_[cachedHandle.index].isLoaded && slots_[cachedHandle.index].data != nullptr)
+            {
+                return cachedHandle;
+            }
+        }
     }
 
-	// エンジンのインスタンスを取得する
-	auto engine = Engine::GetInstance();
+    auto engine = Engine::GetInstance();
 
-	if (!std::filesystem::exists(filePath))
-	{
-		if (engine) engine->Log(LogLevel::Error, "サウンドファイルが存在しません : " + filePath);
-		return AudioHandle::Invalid(); // 無効なハンドルを返す
-	}
+    if (!std::filesystem::exists(normalizedPath))
+    {
+        if (engine) engine->Log(LogLevel::Error, "サウンドファイルが存在しません : " + normalizedPath);
+        return AudioHandle::Invalid();
+    }
 
-	// ファイルのハッシュ値を計算する
-	uint64_t fileHash = ComputeFileHash(filePath);
-	std::filesystem::path srcPath(filePath);
-	std::string extension = srcPath.extension().string();
-	std::string stem = srcPath.stem().string();
+    // 読み込み対象のパスを決定
+    std::string cookedFilePath;
+    if (IsInCookedDir(normalizedPath))
+    {
+        // すでに ./Cooked/Sound/ 内のファイルであればそのまま読み込む（遅延ロード時など）
+        cookedFilePath = normalizedPath;
+    }
+    else
+    {
+        // 外部ファイルの場合はハッシュ付きで ./Cooked/Sound/ にコピーを作成
+        uint64_t fileHash = ComputeFileHash(normalizedPath);
+        std::filesystem::path srcPath(normalizedPath);
+        std::string extension = srcPath.extension().string();
+        std::string stem = srcPath.stem().string();
 
-	// 中間データのファイル名を作成する
-	std::string cookedFileName = stem + "_" + std::to_string(fileHash) + extension;
-	std::string cookedFilePath = kCookedDir + cookedFileName;
+        std::string cookedFileName = stem + "_" + std::to_string(fileHash) + extension;
+        cookedFilePath = kCookedDir + cookedFileName;
 
-	// キャッシュが存在しない場合はコピーを実行
-	if (!std::filesystem::exists(cookedFilePath))
-	{
-		if (!std::filesystem::exists(kCookedDir))
-		{
-			std::filesystem::create_directories(kCookedDir);
-		}
-		std::filesystem::copy_file(filePath, cookedFilePath, std::filesystem::copy_options::overwrite_existing);
-		if (engine) engine->Log(LogLevel::Info, "サウンドの中間データを作成しました : " + cookedFilePath);
-	}
+        if (!std::filesystem::exists(cookedFilePath))
+        {
+            if (!std::filesystem::exists(kCookedDir))
+            {
+                std::filesystem::create_directories(kCookedDir);
+            }
+            std::filesystem::copy_file(normalizedPath, cookedFilePath, std::filesystem::copy_options::overwrite_existing);
+            if (engine) engine->Log(LogLevel::Info, "サウンドの中間データを作成しました : " + cookedFilePath);
+        }
+    }
 
-	// MFソースリーダーを作成する
-	const std::wstring kFilePathW = ConvertString(cookedFilePath);
-	ComPtr<IMFSourceReader> pMFSourceReader{ nullptr };
-	HRESULT hr = MFCreateSourceReaderFromURL(kFilePathW.c_str(), NULL, &pMFSourceReader);
+    // MFソースリーダーを作成する
+    const std::wstring kFilePathW = ConvertString(cookedFilePath);
+    ComPtr<IMFSourceReader> pMFSourceReader{ nullptr };
+    HRESULT hr = MFCreateSourceReaderFromURL(kFilePathW.c_str(), NULL, &pMFSourceReader);
+    if (FAILED(hr))
+    {
+        if (engine) engine->Log(LogLevel::Error, "ソースリーダーの作成に失敗しました : " + cookedFilePath);
+        return AudioHandle::Invalid();
+    }
 
-	// アサーションを削除し、エラー時は早期リターン
-	if (FAILED(hr))
-	{
-		if (engine) engine->Log(LogLevel::Error, "ソースリーダーの作成に失敗しました : " + filePath);
-		return AudioHandle::Invalid();
-	}
+    ComPtr<IMFMediaType> pReader{ nullptr };
+    hr = MFCreateMediaType(&pReader);
+    if (FAILED(hr)) return AudioHandle::Invalid();
 
-	ComPtr<IMFMediaType> pReader{ nullptr };
-	hr = MFCreateMediaType(&pReader);
-	if (FAILED(hr)) return AudioHandle::Invalid();
+    pReader->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+    pReader->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+    hr = pMFSourceReader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pReader.Get());
+    if (FAILED(hr)) return AudioHandle::Invalid();
 
-	pReader->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-	pReader->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
-	hr = pMFSourceReader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pReader.Get());
-	if (FAILED(hr)) return AudioHandle::Invalid();
+    ComPtr<IMFMediaType> pOutType;
+    hr = pMFSourceReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pOutType);
+    if (FAILED(hr)) return AudioHandle::Invalid();
 
-	ComPtr<IMFMediaType> pOutType;
-	hr = pMFSourceReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pOutType);
-	if (FAILED(hr)) return AudioHandle::Invalid();
+    std::unique_ptr<AudioData> audioDatum = std::make_unique<AudioData>();
+    audioDatum->filePath = normalizedPath;
 
-	std::unique_ptr<AudioData> audioDatum = std::make_unique<AudioData>();
-	audioDatum->filePath = filePath;
+    MFCreateWaveFormatExFromMFMediaType(pOutType.Get(), &audioDatum->waveFormat, nullptr);
+    if (audioDatum->waveFormat && audioDatum->waveFormat->wFormatTag == WAVE_FORMAT_PCM)
+        audioDatum->waveFormat->cbSize = 0;
 
-	// 構造体ハンドルを生成 (generation に 1 を設定して有効化)
-	AudioHandle hAudio;
-	hAudio.index = static_cast<uint32_t>(audioTable_.size());
-	hAudio.generation = 1;
-	audioDatum->handle = hAudio;
+    while (true)
+    {
+        ComPtr<IMFSample> pMFSample{ nullptr };
+        DWORD streamIndex = 0, flags = 0;
+        LONGLONG llTimeStamp = 0;
 
-	MFCreateWaveFormatExFromMFMediaType(pOutType.Get(), &audioDatum->waveFormat, nullptr);
-	if (audioDatum->waveFormat && audioDatum->waveFormat->wFormatTag == WAVE_FORMAT_PCM)
-		audioDatum->waveFormat->cbSize = 0;
+        hr = pMFSourceReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &streamIndex, &flags, &llTimeStamp, &pMFSample);
+        if (FAILED(hr)) break;
+        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
 
-	while (true)
-	{
-		ComPtr<IMFSample> pMFSample{ nullptr };
-		DWORD streamIndex = 0, flags = 0;
-		LONGLONG llTimeStamp = 0;
+        if (pMFSample)
+        {
+            ComPtr<IMFMediaBuffer> pBuffer{ nullptr };
+            hr = pMFSample->ConvertToContiguousBuffer(&pBuffer);
+            if (FAILED(hr)) continue;
 
-		hr = pMFSourceReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &streamIndex, &flags, &llTimeStamp, &pMFSample);
-		if (FAILED(hr)) break; // エラー時はそこまでのデータを残すか抜ける
-		if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
+            BYTE* pData{ nullptr };
+            DWORD currentLength = 0;
+            hr = pBuffer->Lock(&pData, nullptr, &currentLength);
+            if (FAILED(hr)) continue;
 
-		if (pMFSample)
-		{
-			ComPtr<IMFMediaBuffer> pBuffer{ nullptr };
-			hr = pMFSample->ConvertToContiguousBuffer(&pBuffer);
-			if (FAILED(hr)) continue;
+            audioDatum->mediaData.resize(audioDatum->mediaData.size() + currentLength);
+            memcpy(audioDatum->mediaData.data() + audioDatum->mediaData.size() - currentLength, pData, currentLength);
+            pBuffer->Unlock();
+        }
+    }
 
-			BYTE* pData{ nullptr };
-			DWORD currentLength = 0;
-			hr = pBuffer->Lock(&pData, nullptr, &currentLength);
-			if (FAILED(hr)) continue;
+    // スロットの割り当て（メタデータ登録済みのスロットがあれば再利用する）
+    uint32_t slotIndex = 0;
+    if (it != cache_.end() && GetHandleByIndex(it->second.index) == it->second)
+    {
+        slotIndex = it->second.index;
+    }
+    else if (!freeSlots_.empty())
+    {
+        slotIndex = freeSlots_.front();
+        freeSlots_.pop();
+    }
+    else
+    {
+        slotIndex = static_cast<uint32_t>(slots_.size());
+        slots_.emplace_back();
+    }
 
-			audioDatum->mediaData.resize(audioDatum->mediaData.size() + currentLength);
-			memcpy(audioDatum->mediaData.data() + audioDatum->mediaData.size() - currentLength, pData, currentLength);
-			pBuffer->Unlock();
-		}
-	}
+    Slot& slot = slots_[slotIndex];
+    AudioHandle hAudio{ slotIndex, slot.generation };
+    audioDatum->handle = hAudio;
 
-	audioTable_.push_back(std::move(audioDatum));
-	return hAudio;
+    slot.data = std::move(audioDatum);
+    slot.inUse = true;
+    slot.isLoaded = true;
+    slot.filePath = normalizedPath;
+
+    cache_[normalizedPath] = hAudio;
+    return hAudio;
 }
 
 
@@ -232,12 +281,15 @@ Detail::AudioHandle Detail::AudioStore::Load(const std::string& filePath)
 Detail::PlayHandle Detail::AudioStore::PlayAudio(AudioHandle hAudio, float volume, bool isLoop)
 {
     // 無効なハンドルやXAudio2が初期化されていない場合は無効なハンドルを返す
-	if (!xAudio2_ || !hAudio.IsValid()) return PlayHandle::Invalid();
+    if (!xAudio2_ || !hAudio.IsValid()) return PlayHandle::Invalid();
+
+    // 未ロードの場合はここで遅延ロードを実行する
+    if (!EnsureLoaded(hAudio)) return PlayHandle::Invalid();
 
     // ハンドルに対応するオーディオデータを取得する
-	const AudioData* audioData = FindAudioData(hAudio);
-	if (!audioData || !audioData->waveFormat || audioData->mediaData.empty())
-		return PlayHandle::Invalid();
+    const AudioData* audioData = FindAudioData(hAudio);
+    if (!audioData || !audioData->waveFormat || audioData->mediaData.empty())
+        return PlayHandle::Invalid();
 
     // プレイデータを作成する
 	std::unique_ptr<PlayData> playDatum = std::make_unique<PlayData>();
@@ -350,11 +402,11 @@ void Detail::AudioStore::SetPitch(PlayHandle hPlay, float pitch)
 /// @return 
 Detail::AudioHandle Detail::AudioStore::GetHandleByIndex(uint32_t index) const
 {
-    if (index >= audioTable_.size() || !audioTable_[index])
-    {
+    // インデックスが範囲外またはスロットが使用中でない場合は無効なハンドルを返す
+    if (index >= slots_.size() || !slots_[index].inUse)
         return AudioHandle::Invalid();
-    }
-    return audioTable_[index]->handle;
+
+    return AudioHandle{ index, slots_[index].generation };
 }
 
 /// @brief ファイルパスを取得する
@@ -362,28 +414,164 @@ Detail::AudioHandle Detail::AudioStore::GetHandleByIndex(uint32_t index) const
 /// @return 
 std::string Detail::AudioStore::GetFilePath(AudioHandle hAudio) const
 {
-    const AudioData* data = FindAudioData(hAudio);
-    return data ? data->filePath : "";
+    // ハンドルが無効またはインデックスが範囲外の場合は空文字を返す
+    if (!hAudio.IsValid() || hAudio.index >= slots_.size()) return "";
+
+    // スロットが使用中でない場合や世代が一致しない場合は空文字を返す
+    const Slot& slot = slots_[hAudio.index];
+    if (!slot.inUse || slot.generation != hAudio.generation) return "";
+
+    return slot.filePath;
 }
 
 /// @brief オーディオを削除する
 /// @param hAudio 
 void Detail::AudioStore::Remove(AudioHandle hAudio)
 {
-    if (!hAudio.IsValid() || hAudio.index >= audioTable_.size()) return;
-    if (!audioTable_[hAudio.index] || audioTable_[hAudio.index]->handle != hAudio) return;
+    if (!hAudio.IsValid() || hAudio.index >= slots_.size()) return;
 
-    // 該当オーディオを再生中のボイスをすべて停止・破棄（解放後参照によるクラッシュ防止）
+    // スロットが使用中でない場合や世代が一致しない場合は何もしない
+    Slot& slot = slots_[hAudio.index];
+    if (!slot.inUse || slot.generation != hAudio.generation) return;
+
+    // 該当オーディオを再生中のボイスをすべて停止・破棄
     playTable_.remove_if([hAudio](const std::unique_ptr<PlayData>& playDatum)
         {
             return playDatum && playDatum->audioHandle == hAudio;
         }
     );
 
-    // 既存ハンドルのインデックスずれを防ぐため erase せずスロットを空にする
-    audioTable_[hAudio.index].reset();
+    // キャッシュから削除
+    cache_.erase(slot.filePath);
+    slot.data.reset();
+    slot.inUse = false;
+    slot.isLoaded = false;
+    slot.filePath.clear();
+    slot.generation++;
+    freeSlots_.push(hAudio.index);
 }
 
+
+/// @brief 出力用ディレクトリを走査してメタデータを登録する
+void Detail::AudioStore::ScanAudioDirectory()
+{
+    // ./Assets/Sound/ 側と重複する出力用ファイルをスキップするためのセット
+    std::unordered_set<std::string> registeredCookedPaths;
+
+    // ./Assets/Sound/ を走査してメタデータを登録する
+    if (std::filesystem::exists(kAudioDir))
+    {
+        for (const auto& entry : std::filesystem::directory_iterator(kAudioDir))
+        {
+            if (!entry.is_regular_file()) continue;
+            if (!IsSupportedAudioExtension(entry.path().extension().string())) continue;
+
+            std::string assetPath = entry.path().generic_string();
+            RegisterAudioMetadata(assetPath);
+
+            // 対応する出力用ファイルパスを算出し、重複登録防止セットに記録
+            uint64_t fileHash = ComputeFileHash(assetPath);
+            std::string stem = entry.path().stem().string();
+            std::string ext = entry.path().extension().string();
+            std::string cookedPath = kCookedDir + stem + "_" + std::to_string(fileHash) + ext;
+            registeredCookedPaths.insert(NormalizePath(cookedPath));
+        }
+    }
+
+    // ./Cooked/Sound/ を走査して、未登録の出力用ファイルのみメタデータを登録する
+    if (std::filesystem::exists(kCookedDir))
+    {
+        for (const auto& entry : std::filesystem::directory_iterator(kCookedDir))
+        {
+            if (!entry.is_regular_file()) continue;
+            if (!IsSupportedAudioExtension(entry.path().extension().string())) continue;
+
+            std::string cookedPath = entry.path().generic_string();
+
+            // すでに ./Assets/Sound/ 側から登録されているファイルのキャッシュならスキップ
+            if (registeredCookedPaths.contains(NormalizePath(cookedPath)))
+            {
+                continue;
+            }
+
+            RegisterAudioMetadata(cookedPath);
+        }
+    }
+}
+
+
+/// @brief オーディオのメタデータのみを登録する（実データはロードしない）
+/// @param filePath 
+/// @return 
+Detail::AudioHandle Detail::AudioStore::RegisterAudioMetadata(const std::string& filePath)
+{
+    std::string normalizedPath = std::filesystem::path(filePath).generic_string();
+
+    // データをすでに登録済みか確認する
+    auto it = cache_.find(normalizedPath);
+    if (it != cache_.end())
+    {
+        AudioHandle cachedHandle = GetHandleByIndex(it->second.index);
+        if (cachedHandle.IsValid() && cachedHandle == it->second)
+        {
+            return cachedHandle;
+        }
+    }
+
+    // 新しいスロットを割り当てる
+    uint32_t slotIndex = 0;
+    if (!freeSlots_.empty())
+    {
+        slotIndex = freeSlots_.front();
+        freeSlots_.pop();
+    }
+    else
+    {
+        slotIndex = static_cast<uint32_t>(slots_.size());
+        slots_.emplace_back();
+    }
+
+    Slot& slot = slots_[slotIndex];
+    slot.inUse = true;
+    slot.isLoaded = false; // 未ロード状態
+    slot.filePath = normalizedPath;
+    slot.data = nullptr;
+
+    AudioHandle handle{ slotIndex, slot.generation };
+    cache_[normalizedPath] = handle;
+
+    return handle;
+}
+
+
+/// @brief 指定ハンドルのオーディオが未ロードであればロードする（遅延ロード）
+/// @param hAudio 
+/// @return 
+bool Detail::AudioStore::EnsureLoaded(AudioHandle hAudio)
+{
+    if (!hAudio.IsValid() || hAudio.index >= slots_.size()) return false;
+
+    Slot& slot = slots_[hAudio.index];
+    if (!slot.inUse || slot.generation != hAudio.generation) return false;
+
+    // すでにロード済みなら何もしない
+    if (slot.isLoaded && slot.data != nullptr) return true;
+
+    // 実データをロード（既存スロットに格納される）
+    AudioHandle loadedHandle = Load(slot.filePath);
+    return loadedHandle.IsValid();
+}
+
+/// @brief オーディオがロード済みか確認する
+/// @param hAudio 
+/// @return 
+bool Detail::AudioStore::IsLoaded(AudioHandle hAudio) const
+{
+    if (!hAudio.IsValid() || hAudio.index >= slots_.size()) return false;
+
+    const Slot& slot = slots_[hAudio.index];
+    return slot.inUse && slot.generation == hAudio.generation && slot.isLoaded;
+}
 
 
 /// @brief ハンドルに対応するプレイデータを探す
@@ -404,11 +592,13 @@ Detail::PlayData* Detail::AudioStore::FindPlayData(PlayHandle hPlay)
 /// @return 
 const Detail::AudioData* Detail::AudioStore::FindAudioData(AudioHandle hAudio) const
 {
-    if (!hAudio.IsValid() || hAudio.index >= audioTable_.size()) return nullptr;
-    const auto& data = audioTable_[hAudio.index];
-    if (!data || data->handle != hAudio) return nullptr;
+    if (!hAudio.IsValid() || hAudio.index >= slots_.size()) return nullptr;
 
-    return data.get();
+    const Slot& slot = slots_[hAudio.index];
+    if (!slot.inUse || slot.generation != hAudio.generation || !slot.isLoaded)
+        return nullptr;
+
+    return slot.data.get();
 }
 
 /// @brief ユニークなプレイハンドルを生成する
@@ -447,6 +637,16 @@ std::string Detail::AudioStore::NormalizePath(const std::string& path) const
 	std::string normalized = p.lexically_normal().string();
 	std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	return normalized;
+}
+
+/// @brief 指定パスが出力用ディレクトリ内にあるか判定する
+/// @param filePath 
+/// @return 
+bool Detail::AudioStore::IsInCookedDir(const std::string& filePath) const
+{
+    std::string normalizedFile = NormalizePath(filePath);
+    std::string normalizedCooked = NormalizePath(kCookedDir);
+    return normalizedFile.rfind(normalizedCooked, 0) == 0;
 }
 
 /// @brief ファイルのハッシュ値を計算する

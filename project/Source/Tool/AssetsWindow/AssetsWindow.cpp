@@ -441,7 +441,7 @@ void Detail::AssetsWindow::DrawAudioTab(AudioStore* audioStore)
             ImGui::EndDragDropSource();
         }
 
-        // ツールチップ表示
+        // DrawAudioTab 内のツールチップ表示部分
         if (ImGui::IsItemHovered())
         {
             ImGui::BeginTooltip();
@@ -459,6 +459,10 @@ void Detail::AssetsWindow::DrawAudioTab(AudioStore* audioStore)
                         ImGui::Text("再生時間 : %.2f 秒", durationSec);
                     }
                 }
+            }
+            else
+            {
+                ImGui::TextDisabled("状態 : 未ロード（再生時に自動読み込み）");
             }
 
             ImGui::EndTooltip();
