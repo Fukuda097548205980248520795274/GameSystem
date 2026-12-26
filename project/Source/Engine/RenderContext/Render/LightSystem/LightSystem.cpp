@@ -68,6 +68,12 @@ void Detail::LightSystem::Initialize(ID3D12Device* device,ID3D12GraphicsCommandL
 /// @param height 
 void Detail::LightSystem::Resize(ID3D12Device* device, ID3D12GraphicsCommandList* commandList, int32_t width, int32_t height)
 {
+    // ウィンドウ最小化などでサイズが0以下の場合はリサイズをスキップ
+    if (width <= 0 || height <= 0)
+    {
+        return;
+    }
+
 	// ライトカリング用の深度リソースをリサイズ
 	lightCullingDepthResource_->Resize(device, width, height);
 
@@ -197,8 +203,20 @@ Entity Detail::LightSystem::CreateSpotLightEntity(const Vector3& position, const
 /// @param prefabRenderSystem 
 void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex, RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem)
 {
+    auto engine = Engine::GetInstance();
+    if (!engine) return;
+
+    // ウィンドウ最小化などでクライアントサイズが0以下の場合はカリングをスキップ
+    const int32_t clientWidth = engine->GetClientWidth();
+    const int32_t clientHeight = engine->GetClientHeight();
+    if (clientWidth <= 0 || clientHeight <= 0)
+    {
+        return;
+    }
+
+
 	// ECSレジストリを取得する
-	auto registry = Engine::GetInstance()->GetRegistryECS();
+	auto registry = engine->GetRegistryECS();
 	if (!registry) return;
 
 
@@ -271,7 +289,7 @@ void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, u
 	numLightData.numSpotLights = numSpotLights;
 
 	// カメラデータをGPUに転送する
-	auto cameraSystem = Engine::GetInstance()->GetRenderContext()->GetCameraSystem();
+	auto cameraSystem = engine->GetRenderContext()->GetCameraSystem();
 	if (cameraSystem)
 	{
 		auto cameraData = cameraDataBuffer_->GetData(frameIndex);
@@ -279,7 +297,7 @@ void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, u
 
 		cameraData->nearZ = cameraSystem->GetNearZ();
 		cameraData->farZ = cameraSystem->GetFarZ();
-		cameraData->screenDimensions = Vector2(static_cast<float>(Engine::GetInstance()->GetClientWidth()), static_cast<float>(Engine::GetInstance()->GetClientHeight()));
+		cameraData->screenDimensions = Vector2(static_cast<float>(clientWidth), static_cast<float>(clientHeight));
 		cameraData->worldPosition = Vector3(cameraMatrix.m[3][0], cameraMatrix.m[3][1], cameraMatrix.m[3][2]);
 		cameraData->view = cameraSystem->GetViewMatrix();
 		cameraData->projection = cameraSystem->GetProjectionMatrix();
@@ -331,7 +349,7 @@ void Detail::LightSystem::LightCulling(ID3D12GraphicsCommandList* commandList, u
 	tileLightIndexBuffer_->RegisterComputeUAV(commandList, 5, frameIndex);
 
 	// ライトカリングを実行する
-	commandList->Dispatch((Engine::GetInstance()->GetClientWidth() + kTileSize - 1) / kTileSize, (Engine::GetInstance()->GetClientHeight() + kTileSize - 1) / kTileSize, 1);
+	commandList->Dispatch((clientWidth + kTileSize - 1) / kTileSize, (clientHeight + kTileSize - 1) / kTileSize, 1);
 
 
 	// ライトカリング用の深度リソースにバリアを張る
