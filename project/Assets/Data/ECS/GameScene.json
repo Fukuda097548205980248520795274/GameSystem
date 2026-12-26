@@ -14,19 +14,42 @@
                             "savedBoolProperties": {},
                             "savedEntityProperties": {},
                             "savedFloatProperties": {
+                                "hitForwardOffset_": 1.399999976158142,
+                                "hitHeightOffset_": 1.0,
+                                "hitSeVolume_": 0.699999988079071,
                                 "oneComboDuration_": 0.44999998807907104,
+                                "oneHitEnd_": 0.25,
+                                "oneHitRadius_": 1.100000023841858,
+                                "oneHitStart_": 0.07999999821186066,
                                 "oneStepDistance_": 1.2000000476837158,
                                 "oneStepDuration_": 0.18000000715255737,
+                                "oneSwingPitch_": 1.0,
+                                "swingSeVolume_": 0.5,
                                 "threeComboDuration_": 0.6499999761581421,
+                                "threeHitEnd_": 0.3799999952316284,
+                                "threeHitRadius_": 1.600000023841858,
+                                "threeHitStart_": 0.11999999731779099,
                                 "threeStepDistance_": 2.200000047683716,
                                 "threeStepDuration_": 0.25,
+                                "threeSwingPitch_": 0.8500000238418579,
                                 "timer_": 0.0,
                                 "twoComboDuration_": 0.44999998807907104,
+                                "twoHitEnd_": 0.25,
+                                "twoHitRadius_": 1.2000000476837158,
+                                "twoHitStart_": 0.07999999821186066,
                                 "twoStepDistance_": 1.5,
-                                "twoStepDuration_": 0.18000000715255737
+                                "twoStepDuration_": 0.18000000715255737,
+                                "twoSwingPitch_": 1.100000023841858
                             },
-                            "savedIntProperties": {},
-                            "savedStringProperties": {},
+                            "savedIntProperties": {
+                                "oneDamage_": 15,
+                                "threeDamage_": 35,
+                                "twoDamage_": 20
+                            },
+                            "savedStringProperties": {
+                                "hitSePath_": "Assets/Sound/Sword_Hit.mp3",
+                                "swingSePath_": "Assets/Sound/Sword_Combo.mp3"
+                            },
                             "savedVector2Properties": {},
                             "savedVector3Properties": {},
                             "treeFileName": "SowrdCombo"
@@ -68,19 +91,9 @@
                     "savedEntityProperties": {
                         "playerCamera_": 2
                     },
-                    "savedFloatProperties": {
-                        "avoidDistance_": 4.0,
-                        "avoidTime_": 0.3499999940395355,
-                        "moveSpeed_": 5.0,
-                        "turnSpeed_": 10.0
-                    },
-                    "savedIntProperties": {
-                        "currentHp_": 1,
-                        "maxHp_": 1
-                    },
-                    "savedStringProperties": {
-                        "equippedWeapon_": "Sowrd"
-                    },
+                    "savedFloatProperties": {},
+                    "savedIntProperties": {},
+                    "savedStringProperties": {},
                     "savedVector2Properties": {},
                     "savedVector3Properties": {}
                 },
@@ -148,21 +161,11 @@
                         "plaeyerEntity": 0,
                         "playerEntity": 0
                     },
-                    "savedFloatProperties": {
-                        "followSmoothness": 10.0,
-                        "maxPhi": 1.2000000476837158,
-                        "minPhi": -0.4000000059604645
-                    },
+                    "savedFloatProperties": {},
                     "savedIntProperties": {},
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
-                    "savedVector3Properties": {
-                        "targetOffset": [
-                            0.0,
-                            0.5,
-                            0.0
-                        ]
-                    }
+                    "savedVector3Properties": {}
                 },
                 "TransformComponent": {
                     "position": [
@@ -241,17 +244,11 @@
                     "className": "Sun",
                     "filePath": "./Assets/Script/Sun.as",
                     "moduleName": "Sun",
-                    "savedBoolProperties": {
-                        "hasWorldTime": false
-                    },
+                    "savedBoolProperties": {},
                     "savedEntityProperties": {
                         "worldTimeEntity": 4
                     },
-                    "savedFloatProperties": {
-                        "latitudeTiltRad": 0.0,
-                        "maxMoonIntensity": 0.0,
-                        "maxSunIntensity": 0.0
-                    },
+                    "savedFloatProperties": {},
                     "savedIntProperties": {},
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
@@ -438,9 +435,7 @@
                     "savedBoolProperties": {},
                     "savedEntityProperties": {},
                     "savedFloatProperties": {},
-                    "savedIntProperties": {
-                        "hp_": 100
-                    },
+                    "savedIntProperties": {},
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
                     "savedVector3Properties": {}
@@ -565,9 +560,7 @@
                     "savedEntityProperties": {
                         "player_": 0
                     },
-                    "savedFloatProperties": {
-                        "bgmFadeDuration_": 1.5
-                    },
+                    "savedFloatProperties": {},
                     "savedIntProperties": {},
                     "savedStringProperties": {},
                     "savedVector2Properties": {},
@@ -592,7 +585,7 @@
                     "position": [
                         0.0,
                         0.0,
-                        0.0
+                        30.0
                     ],
                     "rotation": [
                         0.0,
@@ -600,13 +593,45 @@
                         0.0
                     ],
                     "scale": [
-                        30.0,
+                        60.0,
                         1.0,
-                        30.0
+                        60.0
                     ]
                 }
             },
             "id": 12
+        },
+        {
+            "components": {
+                "AudioComponent": {
+                    "allowOverlap": false,
+                    "filePath": "./Assets/Sound/Ituwari_No_O.mp3",
+                    "isLoop": true,
+                    "pitch": 1.0,
+                    "volume": 1.0
+                },
+                "TagComponent": {
+                    "tag": "Area"
+                },
+                "TransformComponent": {
+                    "position": [
+                        0.0,
+                        0.0,
+                        90.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "scale": [
+                        60.0,
+                        1.0,
+                        60.0
+                    ]
+                }
+            },
+            "id": 13
         }
     ]
 }

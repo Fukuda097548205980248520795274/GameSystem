@@ -850,6 +850,15 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             return scriptSystem->CallIntArgVoidMethod(target, "TakeDamage", damage);
             }, (Entity, int), bool), asCALL_CDECL);
 
+    // 指定エンティティの OnKnockback(const Vector3 &in) を呼び出す
+    scriptEngine->RegisterGlobalFunction("bool ApplyKnockback(Entity target, const Vector3 &in impulse)",
+        asFUNCTIONPR([](Entity target, const Vector3& impulse) -> bool {
+            auto* engine = Engine::GetInstance();
+            auto* scriptSystem = engine ? engine->GetScriptSystem() : nullptr;
+            if (!scriptSystem) return false;
+            return scriptSystem->CallVector3ArgVoidMethod(target, "OnKnockback", impulse);
+            }, (Entity, const Vector3&), bool), asCALL_CDECL);
+
     scriptEngine->SetDefaultNamespace("");
 }
 

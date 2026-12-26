@@ -5,7 +5,60 @@
 
 namespace
 {
+    /// @brief 浮動小数点数をAngelScriptのリテラル形式に変換する
+    /// @param v 
+    /// @return 
+    std::string FormatFloatLiteral(float v)
+    {
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%.6g", v);
+        std::string s(buf);
+        if (s.find('.') == std::string::npos && s.find('e') == std::string::npos && s.find('E') == std::string::npos)
+        {
+            s += ".0";
+        }
+        return s + "f";
+    }
+
+    /// @brief Vector2をAngelScriptのリテラル形式に変換する
+    /// @param v 
+    /// @return 
+    std::string FormatVector2Literal(const Vector2& v)
+    {
+        return "Vector2(" + FormatFloatLiteral(v.x) + ", " + FormatFloatLiteral(v.y) + ")";
+    }
+
+    /// @brief Vector3をAngelScriptのリテラル形式に変換する
+    /// @param v 
+    /// @return 
+    std::string FormatVector3Literal(const Vector3& v)
+    {
+        return "Vector3(" + FormatFloatLiteral(v.x) + ", " + FormatFloatLiteral(v.y) + ", " + FormatFloatLiteral(v.z) + ")";
+    }
+
+    /// @brief 文字列をAngelScriptのリテラル形式に変換する（エスケープ処理を行う）
+    /// @param s 
+    /// @return 
+    std::string FormatStringLiteral(const std::string& s)
+    {
+        std::string out = "\"";
+        for (char c : s)
+        {
+            if (c == '\\') out += "\\\\";
+            else if (c == '\"') out += "\\\"";
+            else out += c;
+        }
+        out += "\"";
+        return out;
+    }
+
     /// @brief スクリプトのpublic変数をインスペクターへ露出する共通ヘルパー
+    /// @tparam TComp 
+    /// @param engine 
+    /// @param handle 
+    /// @param liveObj 
+    /// @param storage 
+    /// @param idScope 
     template<typename TComp>
     void DrawScriptPropertiesUI(Engine* engine, Detail::ScriptHandle handle, asIScriptObject* liveObj, TComp* storage, const char* idScope)
     {
@@ -27,6 +80,21 @@ namespace
 
         asITypeInfo* typeInfo = module->GetTypeInfoByName(className.c_str());
         if (!typeInfo) return;
+
+        const bool isPlaying = engine->IsPlaying();
+
+        // ソース書き換えと再ビルドはループ終了後に行う（typeInfo / defaultObj の無効化を防ぐ）
+        bool hasPendingUpdate = false;
+        std::string pendingPropName;
+        std::string pendingValueLiteral;
+
+        // エディタ停止中のドラッグ・入力中の一時バッファ（確定するまで値を保持する）
+        static ImGuiID s_editingId = 0;
+        static int s_editInt = 0;
+        static float s_editFloat = 0.0f;
+        static Vector2 s_editVec2{};
+        static Vector3 s_editVec3{};
+        static std::string s_editStr;
 
         ImGui::PushID(idScope);
 
@@ -53,6 +121,11 @@ namespace
                 return defaultObj;
             };
 
+        const int vec2TypeId = scriptEngine->GetTypeIdByDecl("Vector2");
+        const int vec3TypeId = scriptEngine->GetTypeIdByDecl("Vector3");
+        const int strTypeId = scriptEngine->GetTypeIdByDecl("string");
+        const int entityTypeId = scriptEngine->GetTypeIdByDecl("Entity");
+
         // スクリプトのpublic変数を列挙してUIを描画
         for (asUINT i = 0; i < typeInfo->GetPropertyCount(); i++)
         {
@@ -71,23 +144,33 @@ namespace
             ImGui::SameLine(100.0f);
             ImGui::PushID(i);
 
+            const ImGuiID itemId = ImGui::GetID("##val");
+            const bool isEditingThis = (!livePropAddr && s_editingId == itemId);
+
             // --- int ---
             if (typeId == asTYPEID_INT32)
             {
                 int val = 0;
                 if (livePropAddr) val = *(int*)livePropAddr;
-                else if (auto it = storage->savedIntProperties.find(propName); it != storage->savedIntProperties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(int*)obj->GetAddressOfProperty(i);
-                    storage->savedIntProperties[propName] = val;
-                }
+                else if (isEditingThis) val = s_editInt;
+                else if (auto obj = getDefaultObj()) val = *(int*)obj->GetAddressOfProperty(i);
 
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::DragInt("##val", &val))
                 {
-                    storage->savedIntProperties[propName] = val;
                     if (livePropAddr) *(int*)livePropAddr = val;
+                    else { s_editingId = itemId; s_editInt = val; }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = std::to_string(val);
+                    if (s_editingId == itemId) s_editingId = 0;
+                }
+                else if (ImGui::IsItemDeactivated() && s_editingId == itemId)
+                {
+                    s_editingId = 0;
                 }
             }
             // --- float ---
@@ -95,18 +178,25 @@ namespace
             {
                 float val = 0.0f;
                 if (livePropAddr) val = *(float*)livePropAddr;
-                else if (auto it = storage->savedFloatProperties.find(propName); it != storage->savedFloatProperties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(float*)obj->GetAddressOfProperty(i);
-                    storage->savedFloatProperties[propName] = val;
-                }
+                else if (isEditingThis) val = s_editFloat;
+                else if (auto obj = getDefaultObj()) val = *(float*)obj->GetAddressOfProperty(i);
 
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::DragFloat("##val", &val, 0.1f))
                 {
-                    storage->savedFloatProperties[propName] = val;
                     if (livePropAddr) *(float*)livePropAddr = val;
+                    else { s_editingId = itemId; s_editFloat = val; }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = FormatFloatLiteral(val);
+                    if (s_editingId == itemId) s_editingId = 0;
+                }
+                else if (ImGui::IsItemDeactivated() && s_editingId == itemId)
+                {
+                    s_editingId = 0;
                 }
             }
             // --- bool ---
@@ -114,68 +204,75 @@ namespace
             {
                 bool val = false;
                 if (livePropAddr) val = *(bool*)livePropAddr;
-                else if (auto it = storage->savedBoolProperties.find(propName); it != storage->savedBoolProperties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(bool*)obj->GetAddressOfProperty(i);
-                    storage->savedBoolProperties[propName] = val;
-                }
+                else if (auto obj = getDefaultObj()) val = *(bool*)obj->GetAddressOfProperty(i);
 
                 if (ImGui::Checkbox("##val", &val))
                 {
-                    storage->savedBoolProperties[propName] = val;
                     if (livePropAddr) *(bool*)livePropAddr = val;
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = val ? "true" : "false";
                 }
             }
             // --- Vector2 ---
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector2"))
+            else if (typeId == vec2TypeId)
             {
                 Vector2 val{};
                 if (livePropAddr) val = *(Vector2*)livePropAddr;
-                else if (auto it = storage->savedVector2Properties.find(propName); it != storage->savedVector2Properties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(Vector2*)obj->GetAddressOfProperty(i);
-                    storage->savedVector2Properties[propName] = val;
-                }
+                else if (isEditingThis) val = s_editVec2;
+                else if (auto obj = getDefaultObj()) val = *(Vector2*)obj->GetAddressOfProperty(i);
 
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::DragFloat2("##val", &val.x, 0.1f))
                 {
-                    storage->savedVector2Properties[propName] = val;
                     if (livePropAddr) *(Vector2*)livePropAddr = val;
+                    else { s_editingId = itemId; s_editVec2 = val; }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = FormatVector2Literal(val);
+                    if (s_editingId == itemId) s_editingId = 0;
+                }
+                else if (ImGui::IsItemDeactivated() && s_editingId == itemId)
+                {
+                    s_editingId = 0;
                 }
             }
             // --- Vector3 ---
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector3"))
+            else if (typeId == vec3TypeId)
             {
                 Vector3 val{};
                 if (livePropAddr) val = *(Vector3*)livePropAddr;
-                else if (auto it = storage->savedVector3Properties.find(propName); it != storage->savedVector3Properties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(Vector3*)obj->GetAddressOfProperty(i);
-                    storage->savedVector3Properties[propName] = val;
-                }
+                else if (isEditingThis) val = s_editVec3;
+                else if (auto obj = getDefaultObj()) val = *(Vector3*)obj->GetAddressOfProperty(i);
 
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::DragFloat3("##val", &val.x, 0.1f))
                 {
-                    storage->savedVector3Properties[propName] = val;
                     if (livePropAddr) *(Vector3*)livePropAddr = val;
+                    else { s_editingId = itemId; s_editVec3 = val; }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = FormatVector3Literal(val);
+                    if (s_editingId == itemId) s_editingId = 0;
+                }
+                else if (ImGui::IsItemDeactivated() && s_editingId == itemId)
+                {
+                    s_editingId = 0;
                 }
             }
             // --- string ---
-            else if (typeId == scriptEngine->GetTypeIdByDecl("string"))
+            else if (typeId == strTypeId)
             {
                 std::string val = "";
                 if (livePropAddr) val = *(std::string*)livePropAddr;
-                else if (auto it = storage->savedStringProperties.find(propName); it != storage->savedStringProperties.end()) val = it->second;
-                else if (auto obj = getDefaultObj())
-                {
-                    val = *(std::string*)obj->GetAddressOfProperty(i);
-                    storage->savedStringProperties[propName] = val;
-                }
+                else if (isEditingThis) val = s_editStr;
+                else if (auto obj = getDefaultObj()) val = *(std::string*)obj->GetAddressOfProperty(i);
 
                 char buffer[256];
                 strncpy_s(buffer, val.c_str(), sizeof(buffer) - 1);
@@ -185,12 +282,24 @@ namespace
                 if (ImGui::InputText("##val", buffer, sizeof(buffer)))
                 {
                     std::string newVal(buffer);
-                    storage->savedStringProperties[propName] = newVal;
                     if (livePropAddr) *(std::string*)livePropAddr = newVal;
+                    else { s_editingId = itemId; s_editStr = newVal; }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit())
+                {
+                    std::string finalVal = livePropAddr ? *(std::string*)livePropAddr : (isEditingThis ? s_editStr : val);
+                    hasPendingUpdate = true;
+                    pendingPropName = propName;
+                    pendingValueLiteral = FormatStringLiteral(finalVal);
+                    if (s_editingId == itemId) s_editingId = 0;
+                }
+                else if (ImGui::IsItemDeactivated() && s_editingId == itemId)
+                {
+                    s_editingId = 0;
                 }
             }
-            // --- Entity ---
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Entity"))
+            // --- Entity（シーン依存のため従来通り savedEntityProperties で管理）---
+            else if (typeId == entityTypeId)
             {
                 Entity currentEntity = kNullEntity;
                 if (livePropAddr) currentEntity = *(Entity*)livePropAddr;
@@ -247,10 +356,16 @@ namespace
             ImGui::PopID();
         }
 
+        // 先に古いモジュールの defaultObj を解放してからソース更新・再ビルドを行う
         if (defaultObj)
         {
             defaultObj->Release();
             defaultObj = nullptr;
+        }
+
+        if (hasPendingUpdate)
+        {
+            scriptManager->UpdateScriptPropertyInSource(handle, pendingPropName, pendingValueLiteral, !isPlaying && !liveObj);
         }
 
         ImGui::PopID();

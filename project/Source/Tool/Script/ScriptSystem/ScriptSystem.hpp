@@ -173,6 +173,13 @@ namespace Detail
         /// @return 
         bool CallIntArgVoidMethod(Entity target, const std::string& methodName, int arg);
 
+        /// @brief 指定エンティティのスクリプトのメソッドを呼び出す（引数なし、戻り値なし）
+        /// @param target 
+        /// @param methodName 
+        /// @param arg 
+        /// @return 
+        bool CallVector3ArgVoidMethod(Entity target, const std::string& methodName, const Vector3& arg);
+
 
 	private:
 

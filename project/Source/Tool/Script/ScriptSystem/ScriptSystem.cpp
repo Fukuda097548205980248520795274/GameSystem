@@ -15,7 +15,11 @@ namespace
     {
         if (!scriptEngine || !scriptObj || !comp) return;
 
+        // Entity 型の TypeId を取得
+        const int entityTypeId = scriptEngine->GetTypeIdByDecl("Entity");
         asITypeInfo* objType = scriptObj->GetObjectType();
+
+        // スクリプトオブジェクトの全プロパティを走査
         for (asUINT i = 0; i < objType->GetPropertyCount(); i++)
         {
             const char* propName = nullptr;
@@ -24,25 +28,18 @@ namespace
             bool isProtected = false;
             objType->GetProperty(i, &propName, &typeId, &isPrivate, &isProtected, nullptr, nullptr, nullptr);
 
+            // private/protected プロパティはスクリプト側で管理されるため、保存データから復元しない
             if (isPrivate || isProtected) continue;
 
-            void* propAddr = scriptObj->GetAddressOfProperty(i);
-            if (!propAddr) continue;
-
-            if (typeId == asTYPEID_INT32 && comp->savedIntProperties.count(propName))
-                *(int*)propAddr = comp->savedIntProperties.at(propName);
-            else if (typeId == asTYPEID_FLOAT && comp->savedFloatProperties.count(propName))
-                *(float*)propAddr = comp->savedFloatProperties.at(propName);
-            else if (typeId == asTYPEID_BOOL && comp->savedBoolProperties.count(propName))
-                *(bool*)propAddr = comp->savedBoolProperties.at(propName);
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector2") && comp->savedVector2Properties.count(propName))
-                *(Vector2*)propAddr = comp->savedVector2Properties.at(propName);
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Vector3") && comp->savedVector3Properties.count(propName))
-                *(Vector3*)propAddr = comp->savedVector3Properties.at(propName);
-            else if (typeId == scriptEngine->GetTypeIdByDecl("string") && comp->savedStringProperties.count(propName))
-                *(std::string*)propAddr = comp->savedStringProperties.at(propName);
-            else if (typeId == scriptEngine->GetTypeIdByDecl("Entity") && comp->savedEntityProperties.count(propName))
-                *(Entity*)propAddr = comp->savedEntityProperties.at(propName);
+            // 数値・文字列・ベクトル等は .as ファイル側の初期値をそのまま使用する
+            // シーン依存の Entity 参照のみ保存データから復元する
+            if (typeId == entityTypeId && comp->savedEntityProperties.count(propName))
+            {
+                if (void* propAddr = scriptObj->GetAddressOfProperty(i))
+                {
+                    *(Entity*)propAddr = comp->savedEntityProperties.at(propName);
+                }
+            }
         }
     }
 }
@@ -877,6 +874,59 @@ bool Detail::ScriptSystem::CallIntArgVoidMethod(Entity target, const std::string
     ctx->Prepare(func);
     ctx->SetObject(scriptObj);
     ctx->SetArgDWord(0, static_cast<asDWORD>(arg));
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(target)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int r = ctx->Execute();
+    bool succeeded = (r == asEXECUTION_FINISHED);
+    if (!succeeded)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "メソッド呼び出し時にエラーが発生しました: " + decl);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    scriptObj->Release();
+    return succeeded;
+}
+
+/// @brief 指定エンティティのスクリプトのメソッドを呼び出す（引数なし、戻り値なし）
+/// @param target 
+/// @param methodName 
+/// @param arg 
+/// @return 
+bool Detail::ScriptSystem::CallVector3ArgVoidMethod(Entity target, const std::string& methodName, const Vector3& arg)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry || target == kNullEntity || IsPrefabEntity(registry, target)) return false;
+
+    auto* scriptComp = registry->GetComponent<ScriptComponent>(target);
+    if (!scriptComp || !scriptComp->scriptObject) return false;
+
+    asIScriptObject* scriptObj = scriptComp->scriptObject;
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return false;
+
+    std::string decl = "void " + methodName + "(const Vector3 &in)";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func) return false;
+
+    scriptObj->AddRef();
+
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetArgObject(0, const_cast<Vector3*>(&arg));
     ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(target)));
     ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
 

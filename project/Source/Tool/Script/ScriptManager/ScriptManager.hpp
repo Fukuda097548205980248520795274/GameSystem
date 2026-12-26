@@ -108,6 +108,15 @@ namespace Detail
         std::vector<std::string> GetRegisteredScriptPaths() const;
 
 
+        /// @brief スクリプトファイル内の指定プロパティを更新する（ソースコード上の値を変更する）
+        /// @param handle 
+        /// @param propName 
+        /// @param valueLiteral 
+        /// @param rebuildModule 
+        /// @return 
+        bool UpdateScriptPropertyInSource(ScriptHandle handle, const std::string& propName, const std::string& valueLiteral, bool rebuildModule = false);
+
+
 	private:
 
 		/// @brief 初期化

@@ -34,7 +34,7 @@ struct ScriptComponent
         : handle(handle), filePath(filePath), moduleName(moduleName), className(className) {
     }
 
-    // コピーコンストラクタ
+    /// @brief コピーコンストラクタ
     ScriptComponent(const ScriptComponent& other) :
         filePath(other.filePath),
         moduleName(other.moduleName),
@@ -110,6 +110,88 @@ struct ScriptComponent
         }
 
         return *this;
+    }
+
+    // ムーブコンストラクタ
+    ScriptComponent(ScriptComponent&& other) noexcept :
+        filePath(std::move(other.filePath)),
+        moduleName(std::move(other.moduleName)),
+        className(std::move(other.className)),
+        handle(other.handle),
+        scriptObject(other.scriptObject),
+        updateFunc(other.updateFunc),
+        initFunc(other.initFunc),
+        savedEntityProperties(std::move(other.savedEntityProperties)),
+        onCollisionEnterFunc(other.onCollisionEnterFunc),
+        onCollisionStayFunc(other.onCollisionStayFunc),
+        onCollisionExitFunc(other.onCollisionExitFunc),
+        onTriggerEnterFunc(other.onTriggerEnterFunc),
+        onTriggerStayFunc(other.onTriggerStayFunc),
+        onTriggerExitFunc(other.onTriggerExitFunc)
+    {
+        other.scriptObject = nullptr;
+        other.initFunc = nullptr;
+        other.updateFunc = nullptr;
+        other.onCollisionEnterFunc = nullptr;
+        other.onCollisionStayFunc = nullptr;
+        other.onCollisionExitFunc = nullptr;
+        other.onTriggerEnterFunc = nullptr;
+        other.onTriggerStayFunc = nullptr;
+        other.onTriggerExitFunc = nullptr;
+    }
+
+    // ムーブ代入演算子
+    ScriptComponent& operator=(ScriptComponent&& other) noexcept
+    {
+        if (this == &other) return *this;
+
+        ReleaseScriptRuntime();
+
+        filePath = std::move(other.filePath);
+        moduleName = std::move(other.moduleName);
+        className = std::move(other.className);
+        handle = other.handle;
+        scriptObject = other.scriptObject;
+        updateFunc = other.updateFunc;
+        initFunc = other.initFunc;
+        savedEntityProperties = std::move(other.savedEntityProperties);
+        onCollisionEnterFunc = other.onCollisionEnterFunc;
+        onCollisionStayFunc = other.onCollisionStayFunc;
+        onCollisionExitFunc = other.onCollisionExitFunc;
+        onTriggerEnterFunc = other.onTriggerEnterFunc;
+        onTriggerStayFunc = other.onTriggerStayFunc;
+        onTriggerExitFunc = other.onTriggerExitFunc;
+
+        other.scriptObject = nullptr;
+        other.initFunc = nullptr;
+        other.updateFunc = nullptr;
+        other.onCollisionEnterFunc = nullptr;
+        other.onCollisionStayFunc = nullptr;
+        other.onCollisionExitFunc = nullptr;
+        other.onTriggerEnterFunc = nullptr;
+        other.onTriggerStayFunc = nullptr;
+        other.onTriggerExitFunc = nullptr;
+
+        return *this;
+    }
+
+
+    /// @brief スクリプトランタイムを解放する
+    void ReleaseScriptRuntime()
+    {
+        if (scriptObject)
+        {
+            scriptObject->Release();
+            scriptObject = nullptr;
+        }
+        initFunc = nullptr;
+        updateFunc = nullptr;
+        onCollisionEnterFunc = nullptr;
+        onCollisionStayFunc = nullptr;
+        onCollisionExitFunc = nullptr;
+        onTriggerEnterFunc = nullptr;
+        onTriggerStayFunc = nullptr;
+        onTriggerExitFunc = nullptr;
     }
 
 
@@ -194,13 +276,7 @@ inline void ComponentArray<ScriptComponent>::PostCopyProcess()
 {
     for (auto& scriptComp : dense_)
     {
-        if (scriptComp.scriptObject)
-        {
-            scriptComp.scriptObject->Release();
-            scriptComp.scriptObject = nullptr;
-        }
-        scriptComp.initFunc = nullptr;
-        scriptComp.updateFunc = nullptr;
+        scriptComp.ReleaseScriptRuntime();
     }
 }
 
@@ -1041,6 +1117,65 @@ struct BehaviorTreeEntry
         return *this;
     }
 
+    // @brief ムーブコンストラクタ
+    BehaviorTreeEntry(BehaviorTreeEntry&& other) noexcept
+        : key(std::move(other.key)),
+        behaviorTree(std::move(other.behaviorTree)),
+        aiScriptHandle(std::move(other.aiScriptHandle)),
+        aiScriptObject(other.aiScriptObject),
+        treeFileName(std::move(other.treeFileName)),
+        filePath(std::move(other.filePath)),
+        moduleName(std::move(other.moduleName)),
+        className(std::move(other.className)),
+        isLoadFailed(other.isLoadFailed),
+        savedEntityProperties(std::move(other.savedEntityProperties)),
+        savedIntProperties(std::move(other.savedIntProperties)),
+        savedFloatProperties(std::move(other.savedFloatProperties)),
+        savedBoolProperties(std::move(other.savedBoolProperties)),
+        savedVector2Properties(std::move(other.savedVector2Properties)),
+        savedVector3Properties(std::move(other.savedVector3Properties)),
+        savedStringProperties(std::move(other.savedStringProperties))
+    {
+        other.aiScriptObject = nullptr;
+    }
+
+    // @brief ムーブ代入演算子
+    BehaviorTreeEntry& operator=(BehaviorTreeEntry&& other) noexcept
+    {
+        if (this == &other) return *this;
+        if (aiScriptObject) aiScriptObject->Release();
+        key = std::move(other.key);
+        behaviorTree = std::move(other.behaviorTree);
+        aiScriptHandle = std::move(other.aiScriptHandle);
+        aiScriptObject = other.aiScriptObject;
+        treeFileName = std::move(other.treeFileName);
+        filePath = std::move(other.filePath);
+        moduleName = std::move(other.moduleName);
+        className = std::move(other.className);
+        isLoadFailed = other.isLoadFailed;
+        savedEntityProperties = std::move(other.savedEntityProperties);
+        savedIntProperties = std::move(other.savedIntProperties);
+        savedFloatProperties = std::move(other.savedFloatProperties);
+        savedBoolProperties = std::move(other.savedBoolProperties);
+        savedVector2Properties = std::move(other.savedVector2Properties);
+        savedVector3Properties = std::move(other.savedVector3Properties);
+        savedStringProperties = std::move(other.savedStringProperties);
+        other.aiScriptObject = nullptr;
+        return *this;
+    }
+
+
+    /// @brief スクリプトランタイムを解放する
+    void ReleaseScriptRuntime()
+    {
+        if (aiScriptObject)
+        {
+            aiScriptObject->Release();
+            aiScriptObject = nullptr;
+        }
+    }
+
+
     /// @brief 切り替え用の識別キー
     std::string key = "Default";
 
@@ -1304,12 +1439,8 @@ inline void ComponentArray<BehaviorTreeComponent>::PostCopyProcess()
     {
         for (auto& entry : btComp.entries)
         {
-            // 複製時にスクリプトインスタンスを解放しておく
-            if (entry.aiScriptObject)
-            {
-                entry.aiScriptObject->Release();
-                entry.aiScriptObject = nullptr;
-            }
+            // スクリプトランタイムを解放しておく
+            entry.ReleaseScriptRuntime();
 
             // 複製時にビヘイビアツリーをリセットしておく
             entry.behaviorTree.reset();
@@ -1383,6 +1514,67 @@ struct ComboTreeEntry
         if (comboScriptObject) comboScriptObject->AddRef();
         return *this;
     }
+
+    /// @brief ムーブコンストラクタ
+    ComboTreeEntry(ComboTreeEntry&& other) noexcept
+        : key(std::move(other.key)),
+        comboTree(std::move(other.comboTree)),
+        comboScriptHandle(std::move(other.comboScriptHandle)),
+        comboScriptObject(other.comboScriptObject),
+        treeFileName(std::move(other.treeFileName)),
+        filePath(std::move(other.filePath)),
+        moduleName(std::move(other.moduleName)),
+        className(std::move(other.className)),
+        isLoadFailed(other.isLoadFailed),
+        savedEntityProperties(std::move(other.savedEntityProperties)),
+        savedIntProperties(std::move(other.savedIntProperties)),
+        savedFloatProperties(std::move(other.savedFloatProperties)),
+        savedBoolProperties(std::move(other.savedBoolProperties)),
+        savedVector2Properties(std::move(other.savedVector2Properties)),
+        savedVector3Properties(std::move(other.savedVector3Properties)),
+        savedStringProperties(std::move(other.savedStringProperties))
+    {
+        other.comboScriptObject = nullptr;
+    }
+
+    /// @brief ムーブ代入演算子
+    ComboTreeEntry& operator=(ComboTreeEntry&& other) noexcept
+    {
+        if (this == &other) return *this;
+        if (comboScriptObject) comboScriptObject->Release();
+
+        key = std::move(other.key);
+        comboTree = std::move(other.comboTree);
+        comboScriptHandle = std::move(other.comboScriptHandle);
+        comboScriptObject = other.comboScriptObject;
+        treeFileName = std::move(other.treeFileName);
+        filePath = std::move(other.filePath);
+        moduleName = std::move(other.moduleName);
+        className = std::move(other.className);
+        isLoadFailed = other.isLoadFailed;
+        savedEntityProperties = std::move(other.savedEntityProperties);
+        savedIntProperties = std::move(other.savedIntProperties);
+        savedFloatProperties = std::move(other.savedFloatProperties);
+        savedBoolProperties = std::move(other.savedBoolProperties);
+        savedVector2Properties = std::move(other.savedVector2Properties);
+        savedVector3Properties = std::move(other.savedVector3Properties);
+        savedStringProperties = std::move(other.savedStringProperties);
+
+        other.comboScriptObject = nullptr;
+        return *this;
+    }
+
+
+    /// @brief スクリプトランタイムを解放する
+    void ReleaseScriptRuntime()
+    {
+        if (comboScriptObject)
+        {
+            comboScriptObject->Release();
+            comboScriptObject = nullptr;
+        }
+    }
+
 
     /// @brief 切り替え用の識別キー
     std::string key = "Default";
@@ -1636,12 +1828,8 @@ inline void ComponentArray<ComboTreeComponent>::PostCopyProcess()
     {
         for (auto& entry : comboComp.entries)
         {
-            // 複製時にスクリプトインスタンスを解放しておく
-            if (entry.comboScriptObject)
-            {
-                entry.comboScriptObject->Release();
-                entry.comboScriptObject = nullptr;
-            }
+            // スクリプトランタイムを解放しておく
+            entry.ReleaseScriptRuntime();
 
             // 複製時にコンボツリーをリセットしておく
             entry.comboTree.reset();

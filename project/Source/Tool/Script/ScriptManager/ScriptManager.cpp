@@ -82,31 +82,27 @@ void Detail::ScriptManager::Shutdown()
 
             for (Entity entity : activeEntities)
             {
-                // ScriptComponentを持っている場合は、スクリプトオブジェクトを解放
-                if (registry->HasComponent<ScriptComponent>(entity))
+                // スクリプトコンポーネントのスクリプトオブジェクトを解放
+                if (auto* scriptComp = registry->GetComponent<ScriptComponent>(entity))
                 {
-                    auto scriptComp = registry->GetComponent<ScriptComponent>(entity);
-                    if (scriptComp->scriptObject)
-                    {
-                        scriptComp->scriptObject->Release();
-                        scriptComp->scriptObject = nullptr;
-                    }
-
-                    scriptComp->initFunc = nullptr;
-                    scriptComp->updateFunc = nullptr;
+                    scriptComp->ReleaseScriptRuntime();
                 }
 
-                // BehaviorTreeComponentを持っている場合は、全エントリのAIスクリプトオブジェクトを解放
-                if (registry->HasComponent<BehaviorTreeComponent>(entity))
+                // ビヘイビアツリーのスクリプトも解放
+                if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity))
                 {
-                    auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
                     for (auto& entry : btComp->entries)
                     {
-                        if (entry.aiScriptObject)
-                        {
-                            entry.aiScriptObject->Release();
-                            entry.aiScriptObject = nullptr;
-                        }
+                        entry.ReleaseScriptRuntime();
+                    }
+                }
+
+                // コンボツリーのスクリプトも解放
+                if (auto* comboComp = registry->GetComponent<ComboTreeComponent>(entity))
+                {
+                    for (auto& entry : comboComp->entries)
+                    {
+                        entry.ReleaseScriptRuntime();
                     }
                 }
             }
@@ -415,37 +411,34 @@ void Detail::ScriptManager::Remove(ScriptHandle handle)
         for (Entity entity : registry->GetActiveEntities())
         {
             // ScriptComponentを持っている場合は、スクリプトオブジェクトを解放
-            if (registry->HasComponent<ScriptComponent>(entity))
+            if (auto* scriptComp = registry->GetComponent<ScriptComponent>(entity))
             {
-                auto scriptComp = registry->GetComponent<ScriptComponent>(entity);
-                if (scriptComp->handle == handle)
+                if (scriptComp->handle.index == handle.index)
                 {
-                    if (scriptComp->scriptObject)
-                    {
-                        scriptComp->scriptObject->Release();
-                        scriptComp->scriptObject = nullptr;
-                    }
-
-                    scriptComp->initFunc = nullptr;
-                    scriptComp->updateFunc = nullptr;
-                    scriptComp->handle = ScriptHandle::Invalid();
+                    scriptComp->ReleaseScriptRuntime();
                 }
             }
 
-            // BehaviorTreeComponentを持っている場合は、該当する全エントリのAIスクリプトのインスタンスを破棄する
-            if (registry->HasComponent<BehaviorTreeComponent>(entity))
+            // BehaviorTreeComponentを持っている場合は、該当する全エントリのAIスクリプトオブジェクトを解放
+            if (auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity))
             {
-                auto btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
                 for (auto& entry : btComp->entries)
                 {
-                    if (entry.aiScriptHandle == handle)
+                    if (entry.aiScriptHandle.index == handle.index)
                     {
-                        if (entry.aiScriptObject)
-                        {
-                            entry.aiScriptObject->Release();
-                            entry.aiScriptObject = nullptr;
-                        }
-                        entry.aiScriptHandle = ScriptHandle::Invalid();
+                        entry.ReleaseScriptRuntime();
+                    }
+                }
+            }
+
+            // ComboTreeComponent の場合も同様に解放
+            if (auto* comboComp = registry->GetComponent<ComboTreeComponent>(entity))
+            {
+                for (auto& entry : comboComp->entries)
+                {
+                    if (entry.comboScriptHandle.index == handle.index)
+                    {
+                        entry.ReleaseScriptRuntime();
                     }
                 }
             }
@@ -861,4 +854,114 @@ std::vector<std::string> Detail::ScriptManager::GetRegisteredScriptPaths() const
     // ファイルパスをソートして返す
     std::sort(paths.begin(), paths.end());
     return paths;
+}
+
+/// @brief スクリプトファイル内の指定プロパティを更新する（ソースコード上の値を変更する）
+/// @param handle 
+/// @param propName 
+/// @param valueLiteral 
+/// @param rebuildModule 
+/// @return 
+bool Detail::ScriptManager::UpdateScriptPropertyInSource(ScriptHandle handle, const std::string& propName, const std::string& valueLiteral, bool rebuildModule)
+{
+    if (!handle.IsValid() || handle.index >= slots_.size()) return false;
+
+    Slot& slot = slots_[handle.index];
+    if (!slot.inUse || slot.generation != handle.generation || slot.filePath.empty()) return false;
+
+    // ファイルを全行読み込み
+    std::ifstream ifs(slot.filePath);
+    if (!ifs.is_open()) return false;
+
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(ifs, line))
+    {
+        // CRLF対策（末尾の \r を除去）
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        lines.push_back(line);
+    }
+    ifs.close();
+
+    // 対象クラスのメンバ宣言行（波括弧の深さ == 1）だけを探して書き換え
+    std::regex classRegex(R"(\bclass\s+)" + slot.scriptClass + R"(\b)");
+    std::regex propRegex(
+        R"(^(\s*(?:(?:public|private|protected)\s+)?[A-Za-z_][A-Za-z0-9_:<>\s@]*\b)" +
+        propName +
+        R"(\b)\s*(?:=\s*[^;]*)?;(.*)$)");
+
+    bool foundClassHeader = false;
+    bool inTargetClass = false;
+    int braceDepth = 0;
+    bool replaced = false;
+
+    for (auto& l : lines)
+    {
+        if (!foundClassHeader && std::regex_search(l, classRegex))
+        {
+            foundClassHeader = true;
+        }
+
+        // クラス直下のメンバ変数のみ対象にする（メソッド内のローカル変数は触らない）
+        if (inTargetClass && braceDepth == 1 && !replaced)
+        {
+            std::smatch match;
+            if (std::regex_match(l, match, propRegex))
+            {
+                l = match[1].str() + " = " + valueLiteral + ";" + match[2].str();
+                replaced = true;
+            }
+        }
+
+        if (foundClassHeader)
+        {
+            for (char c : l)
+            {
+                if (c == '{')
+                {
+                    braceDepth++;
+                    if (braceDepth == 1) inTargetClass = true;
+                }
+                else if (c == '}')
+                {
+                    braceDepth--;
+                    if (braceDepth == 0 && inTargetClass)
+                    {
+                        inTargetClass = false;
+                        foundClassHeader = false;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!replaced) return false;
+
+    // ファイルへ書き戻し
+    std::ofstream ofs(slot.filePath, std::ios::binary | std::ios::trunc);
+    if (!ofs.is_open()) return false;
+
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        ofs << lines[i];
+        if (i + 1 < lines.size()) ofs << "\n";
+    }
+    ofs.close();
+
+    // 再ビルドするか、更新日時を更新するか
+    if (rebuildModule)
+    {
+        BuildScriptModule(slot.moduleName, slot.scriptClass, slot.filePath);
+    }
+    else
+    {
+        // ファイルの更新日時を取得してキャッシュを更新
+        std::filesystem::file_time_type latestTime;
+        if (TryGetLatestWriteTime(slot.filePath, slot.includedFiles, latestTime))
+        {
+            slot.lastWriteTime = latestTime;
+        }
+    }
+
+    return true;
 }

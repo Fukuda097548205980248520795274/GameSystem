@@ -39,12 +39,18 @@ class SwordCombo
     float twoHitRadius_     = 1.2f;
     float threeHitRadius_   = 1.6f; // 3段目は広め
 
+    // 各段のノックバック距離（3段目を強めに設定）
+    float oneKnockbackDistance_   = 0.8f;
+    float twoKnockbackDistance_   = 1.0f;
+    float threeKnockbackDistance_ = 2.5f;
+
+
     // ==========================================
     // サウンド関連
     // ==========================================
 
     string swingSePath_     = "Assets/Sound/Sword_Combo.mp3";
-    string hitSePath_       = ""; // ヒット音があれば設定
+    string hitSePath_       = "Assets/Sound/Sword_Hit.mp3"; // ヒット音があれば設定
     float swingSeVolume_    = 0.5f;
     float hitSeVolume_      = 0.7f;
     float oneSwingPitch_    = 1.0f;
@@ -67,6 +73,9 @@ class SwordCombo
     private float currentHitStart_ = 0.0f;
     private float currentHitEnd_   = 0.0f;
     private float currentHitRadius_ = 1.0f;
+
+    // 現在の振りで適用するノックバック距離
+    private float currentKnockbackDistance_ = 0.0f;
 
     // この1振りで既にヒットした敵の一覧（多段ヒット防止）
     private array<Entity> hitEntities_;
@@ -100,7 +109,7 @@ class SwordCombo
     {
         StartSwing(
             oneComboDuration_, oneStepDuration_, oneStepDistance_, oneSwingPitch_,
-            oneDamage_, oneHitStart_, oneHitEnd_, oneHitRadius_
+            oneDamage_, oneHitStart_, oneHitEnd_, oneHitRadius_, oneKnockbackDistance_
         );
     }
 
@@ -115,7 +124,7 @@ class SwordCombo
     {
         StartSwing(
             twoComboDuration_, twoStepDuration_, twoStepDistance_, twoSwingPitch_,
-            twoDamage_, twoHitStart_, twoHitEnd_, twoHitRadius_
+            twoDamage_, twoHitStart_, twoHitEnd_, twoHitRadius_, twoKnockbackDistance_
         );
     }
 
@@ -130,7 +139,7 @@ class SwordCombo
     {
         StartSwing(
             threeComboDuration_, threeStepDuration_, threeStepDistance_, threeSwingPitch_,
-            threeDamage_, threeHitStart_, threeHitEnd_, threeHitRadius_
+            threeDamage_, threeHitStart_, threeHitEnd_, threeHitRadius_, threeKnockbackDistance_
         );
     }
 
@@ -146,7 +155,8 @@ class SwordCombo
         return ComboTree::ConsumeInput("Sword");
     }
 
-    private void StartSwing(float duration, float stepDuration, float stepDistance, float sePitch,int damage, float hitStart, float hitEnd, float hitRadius)
+    // コンボ開始時に振りの状態を初期化して、踏み込み移動と攻撃判定のパラメータを設定する
+    private void StartSwing(float duration, float stepDuration, float stepDistance, float sePitch,int damage, float hitStart, float hitEnd, float hitRadius, float knockbackDistance)
     {
         comboDuration_   = duration;
         comboTimer_      = duration;
@@ -156,6 +166,7 @@ class SwordCombo
         currentHitStart_ = hitStart;
         currentHitEnd_   = hitEnd;
         currentHitRadius_ = hitRadius;
+        currentKnockbackDistance_ = knockbackDistance;
         hitEntities_.resize(0);
 
         if (swingSePath_ != "")
@@ -231,6 +242,18 @@ class SwordCombo
             // ダメージを通知（敵側の TakeDamage(int) が呼ばれる）
             Collider::ApplyDamage(target, currentDamage_);
 
+            // プレイヤーから敵への水平方向を計算してノックバックを適用
+            TransformComponent targetTf = GetTransformComponent(target);
+            Vector3 diff = targetTf.position - tf.position;
+            diff.y = 0.0f;
+
+            // ノックバック方向を計算（プレイヤーから敵への方向、距離がほぼゼロの場合は前方方向を使用）
+            Vector3 knockbackDir = (diff.x * diff.x + diff.z * diff.z > 0.0001f) ? diff.Normalize() : forward;
+
+            // ノックバックを適用（敵側の OnKnockback(Vector3) が呼ばれる）
+            Collider::ApplyKnockback(target, knockbackDir * currentKnockbackDistance_);
+
+            
             if (hitSePath_ != "")
             {
                 Audio::PlayOneShot(hitSePath_, hitSeVolume_, 1.0f);
