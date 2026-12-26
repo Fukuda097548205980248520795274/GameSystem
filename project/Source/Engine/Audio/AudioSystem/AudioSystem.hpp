@@ -45,6 +45,34 @@ namespace Detail
         /// @return 
         AudioStore* GetAudioStore() { return audioStore_.get(); }
 
+        /// @brief 再生中かどうかを取得する
+        /// @param entity 
+        /// @return 
+        bool IsPlaying(Entity entity);
+
+        /// @brief 音量を設定する（再生中の音声にも即時反映）
+        /// @param entity 
+        /// @param volume 
+        void SetVolume(Entity entity, float volume);
+
+        /// @brief ピッチを設定する（再生中の音声にも即時反映）
+        /// @param entity 
+        /// @param pitch 
+        void SetPitch(Entity entity, float pitch);
+
+        /// @brief オーディオファイルを差し替える
+        /// @param entity 
+        /// @param filePath 
+        /// @return 
+        bool SetAudioFile(Entity entity, const std::string& filePath);
+
+        /// @brief コンポーネントを使わずに1回だけ再生する（SE向け）
+        /// @param filePath 
+        /// @param volume 
+        /// @param pitch 
+        /// @return 
+        PlayHandle PlayOneShot(const std::string& filePath, float volume = 1.0f, float pitch = 1.0f);
+
 
 	private:
 

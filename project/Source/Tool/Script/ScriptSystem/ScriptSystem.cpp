@@ -849,6 +849,59 @@ bool Detail::ScriptSystem::InitializeEntityTree(RegistryECS* registry, Entity ro
     return true;
 }
 
+/// @brief 指定エンティティのスクリプトのメソッドを呼び出す（引数なし、戻り値なし）
+/// @param target 
+/// @param methodName 
+/// @param arg 
+/// @return 
+bool Detail::ScriptSystem::CallIntArgVoidMethod(Entity target, const std::string& methodName, int arg)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry || target == kNullEntity || IsPrefabEntity(registry, target)) return false;
+
+    auto* scriptComp = registry->GetComponent<ScriptComponent>(target);
+    if (!scriptComp || !scriptComp->scriptObject) return false;
+
+    asIScriptObject* scriptObj = scriptComp->scriptObject;
+    asITypeInfo* type = scriptObj->GetObjectType();
+    if (!type) return false;
+
+    std::string decl = "void " + methodName + "(int)";
+    asIScriptFunction* func = type->GetMethodByDecl(decl.c_str());
+    if (!func) return false;
+
+    scriptObj->AddRef();
+
+    auto* scriptEngine = scriptManager_->GetScriptEngine();
+    asIScriptContext* ctx = scriptEngine->RequestContext();
+    ctx->Prepare(func);
+    ctx->SetObject(scriptObj);
+    ctx->SetArgDWord(0, static_cast<asDWORD>(arg));
+    ctx->SetUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(target)));
+    ctx->SetExceptionCallback(asFUNCTION(Detail::ScriptSystem::ExceptionCallback), nullptr, asCALL_CDECL);
+
+#ifdef DEVELOPMENT
+    auto startTime = std::chrono::steady_clock::now();
+    ctx->SetLineCallback(asFUNCTION(Detail::ScriptSystem::LineCallback), &startTime, asCALL_CDECL);
+#endif
+
+    int r = ctx->Execute();
+    bool succeeded = (r == asEXECUTION_FINISHED);
+    if (!succeeded)
+    {
+        Engine::GetInstance()->Log(LogLevel::Error, "メソッド呼び出し時にエラーが発生しました: " + decl);
+        Engine::GetInstance()->StopExecution();
+    }
+
+#ifdef DEVELOPMENT
+    ctx->ClearLineCallback();
+#endif
+
+    scriptEngine->ReturnContext(ctx);
+    scriptObj->Release();
+    return succeeded;
+}
+
 /// @brief 衝突判定イベントに関連するスクリプトメソッドを呼び出す
 /// @param self 
 /// @param other 

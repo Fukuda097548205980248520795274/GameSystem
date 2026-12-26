@@ -49,6 +49,11 @@ public:
     /// @param owner 
     void SetOwner(Entity owner) { if (root_) root_->SetOwner(owner); }
 
+    /// @brief ツリーの名前を設定する
+    /// @param name 
+    void SetName(const std::string& name) { name_ = name; }
+
+
 protected:
 
     /// @brief ルートノード

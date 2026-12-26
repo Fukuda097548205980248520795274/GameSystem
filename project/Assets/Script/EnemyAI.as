@@ -190,7 +190,6 @@ class EnemyAI
             {
                 actionTimer_ = 0.0f;
                 attackPhase_ = 1;
-                Collider::SetEnabled(true); // 攻撃用コライダーを有効化（または前方に踏み込む）
             }
             return kRunning;
         }
@@ -206,7 +205,6 @@ class EnemyAI
             {
                 actionTimer_ = 0.0f;
                 attackPhase_ = 2;
-                Collider::SetEnabled(false); // 判定を戻す
             }
             return kRunning;
         }
@@ -225,8 +223,7 @@ class EnemyAI
     // 攻撃終了時に呼ばれる
     void MeleeAttack_Exit()
     {
-        // 途中で中断（Abort）された場合でも安全に判定をリセットする
-        Collider::SetEnabled(false);
+        
     }
 
     // ========================================================

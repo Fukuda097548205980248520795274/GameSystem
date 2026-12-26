@@ -19,44 +19,74 @@ class SwordCombo
     float twoStepDuration_   = 0.18f;
     float threeStepDuration_ = 0.25f;
 
+    // 各段のダメージ量
+    int oneDamage_   = 15;
+    int twoDamage_   = 20;
+    int threeDamage_ = 35;
+
+    // 攻撃判定の有効時間（振り始めからの経過秒数）
+    float oneHitStart_   = 0.08f;
+    float oneHitEnd_     = 0.25f;
+    float twoHitStart_   = 0.08f;
+    float twoHitEnd_     = 0.25f;
+    float threeHitStart_ = 0.12f;
+    float threeHitEnd_   = 0.38f;
+
+    // 攻撃判定の位置・サイズ（プレイヤー前方距離・高さオフセット・球の半径）
+    float hitForwardOffset_ = 1.4f;
+    float hitHeightOffset_  = 1.0f;
+    float oneHitRadius_     = 1.1f;
+    float twoHitRadius_     = 1.2f;
+    float threeHitRadius_   = 1.6f; // 3段目は広め
+
+    // ==========================================
+    // サウンド関連
+    // ==========================================
+
+    string swingSePath_     = "Assets/Sound/Sword_Combo.mp3";
+    string hitSePath_       = ""; // ヒット音があれば設定
+    float swingSeVolume_    = 0.5f;
+    float hitSeVolume_      = 0.7f;
+    float oneSwingPitch_    = 1.0f;
+    float twoSwingPitch_    = 1.1f;
+    float threeSwingPitch_  = 0.85f;
+
     // ==========================================
     // 内部状態
     // ==========================================
 
-    private float comboTimer_   = 0.0f;
-    private float stepTimer_    = 0.0f;
-    private float stepDuration_ = 0.0f;
+    private float comboDuration_ = 0.0f;
+    private float comboTimer_    = 0.0f;
+    private float stepTimer_     = 0.0f;
+    private float stepDuration_  = 0.0f;
     private Vector3 stepStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
     private Vector3 stepEndPos_   = Vector3(0.0f, 0.0f, 0.0f);
 
+    // 現在の振りの攻撃判定パラメータ
+    private int currentDamage_     = 0;
+    private float currentHitStart_ = 0.0f;
+    private float currentHitEnd_   = 0.0f;
+    private float currentHitRadius_ = 1.0f;
 
+    // この1振りで既にヒットした敵の一覧（多段ヒット防止）
+    private array<Entity> hitEntities_;
 
-    SwordCombo()
-    {
-    }
+    SwordCombo() {}
 
-    // 初期化
     void Initialize()
     {
-        // 内部状態のリセット
         ResetState();
     }
 
     // ==========================================
-    // コンボ開始判定用 (戻り値: bool)
+    // コンボ開始・遷移判定
     // ==========================================
 
-    // コンボ開始可能かどうかを判定する
     bool CanStartCombo()
     {
         return IsAttackTriggered();
     }
 
-    // ==========================================
-    // NextInput ノード用 (戻り値: bool)
-    // ==========================================
-
-    // 次の入力がトリガーされたかどうかを判定する
     bool IsNextInputTriggered()
     {
         return IsAttackTriggered();
@@ -66,147 +96,168 @@ class SwordCombo
     // 1段目：素振り1
     // ==========================================
 
-    // 1段目の素振り開始時に呼ばれる
     void OneCombo_Enter()
     {
-        // 素振り開始時のセットアップ
-        StartSwing(oneComboDuration_, oneStepDuration_, oneStepDistance_);
+        StartSwing(
+            oneComboDuration_, oneStepDuration_, oneStepDistance_, oneSwingPitch_,
+            oneDamage_, oneHitStart_, oneHitEnd_, oneHitRadius_
+        );
     }
 
-    // 素振り中の毎フレーム更新
-    int OneCombo_Combo()
-    {
-        // 素振り中の毎フレーム更新
-        return UpdateSwing();
-    }
-
-    // 1段目の素振り終了時に呼ばれる
-    void OneCombo_Exit()
-    {
-        // 内部状態のリセット
-        ResetState();
-    }
+    int OneCombo_Combo() { return UpdateSwing(); }
+    void OneCombo_Exit() { ResetState(); }
 
     // ==========================================
     // 2段目：素振り2
     // ==========================================
 
-    // 2段目の素振り開始時に呼ばれる
     void TwoCombo_Enter()
     {
-        // 素振り開始時のセットアップ
-        StartSwing(twoComboDuration_, twoStepDuration_, twoStepDistance_);
+        StartSwing(
+            twoComboDuration_, twoStepDuration_, twoStepDistance_, twoSwingPitch_,
+            twoDamage_, twoHitStart_, twoHitEnd_, twoHitRadius_
+        );
     }
 
-    // 素振り中の毎フレーム更新
-    int TwoCombo_Combo()
-    {
-        // 素振り中の毎フレーム更新
-        return UpdateSwing();
-    }
-
-    // 2段目の素振り終了時に呼ばれる
-    void TwoCombo_Exit()
-    {
-        // 内部状態のリセット
-        ResetState();
-    }
+    int TwoCombo_Combo() { return UpdateSwing(); }
+    void TwoCombo_Exit() { ResetState(); }
 
     // ==========================================
     // 3段目：素振り3（フィニッシュ）
     // ==========================================
 
-    // 3段目の素振り開始時に呼ばれる（フィニッシュ）
     void ThreeCombo_Enter()
     {
-        // 素振り開始時のセットアップ
-        StartSwing(threeComboDuration_, threeStepDuration_, threeStepDistance_);
+        StartSwing(
+            threeComboDuration_, threeStepDuration_, threeStepDistance_, threeSwingPitch_,
+            threeDamage_, threeHitStart_, threeHitEnd_, threeHitRadius_
+        );
     }
 
-    // 素振り中の毎フレーム更新
-    int ThreeCombo_Combo()
-    {
-        // 素振り中の毎フレーム更新
-        return UpdateSwing();
-    }
-
-    // 3段目の素振り終了時に呼ばれる（フィニッシュ）
-    void ThreeCombo_Exit()
-    {
-        // 内部状態のリセット
-        ResetState();
-    }
-
-
+    int ThreeCombo_Combo() { return UpdateSwing(); }
+    void ThreeCombo_Exit() { ResetState(); }
 
     // ==========================================
     // 内部ヘルパー
     // ==========================================
 
-    // 攻撃入力の判定
     private bool IsAttackTriggered()
     {
-        // 剣が装備されている場合のみ攻撃入力を受け付ける
         return ComboTree::ConsumeInput("Sword");
     }
 
-    // 素振り開始時のセットアップ（タイマーと踏み込み座標の計算）
-    private void StartSwing(float duration, float stepDuration, float stepDistance)
+    private void StartSwing(float duration, float stepDuration, float stepDistance, float sePitch,int damage, float hitStart, float hitEnd, float hitRadius)
     {
-        comboTimer_ = duration;
-        stepDuration_ = stepDuration;
-        stepTimer_ = stepDuration;
+        comboDuration_   = duration;
+        comboTimer_      = duration;
+        stepDuration_    = stepDuration;
+        stepTimer_       = stepDuration;
+        currentDamage_   = damage;
+        currentHitStart_ = hitStart;
+        currentHitEnd_   = hitEnd;
+        currentHitRadius_ = hitRadius;
+        hitEntities_.resize(0);
 
-        // 踏み込みの開始位置と終了位置を計算
+        if (swingSePath_ != "")
+        {
+            Audio::PlayOneShot(swingSePath_, swingSeVolume_, sePitch);
+        }
+
         TransformComponent transform = GetTransformComponent();
         stepStartPos_ = transform.position;
 
-        // プレイヤーの向いている正面方向を計算
         float yaw = transform.rotation.y;
         Vector3 forward = Vector3(sin(yaw), 0.0f, cos(yaw));
-
-        // 踏み込みの終了位置を計算
         stepEndPos_ = stepStartPos_ + forward * stepDistance;
     }
 
-    // 素振り中の毎フレーム更新
     private int UpdateSwing()
     {
         float dt = GetDeltaTime();
 
-        // 踏み込み移動の更新
+        // 1. 踏み込み移動の更新
         if (stepTimer_ > 0.0f)
         {
             stepTimer_ -= dt;
             if (stepTimer_ < 0.0f) { stepTimer_ = 0.0f; }
 
             float t = (stepDuration_ > 0.0f) ? (1.0f - (stepTimer_ / stepDuration_)) : 1.0f;
-
-            // Ease-Out（初速が速く、終盤で減速する）
             float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
-            // 踏み込み移動の適用
             TransformComponent transform = GetTransformComponent();
             transform.position = (1.0f - easing) * stepStartPos_ + easing * stepEndPos_;
             SetTransformComponent(transform);
         }
 
-        // コンボタイマーの更新
+        // 2. 攻撃判定（発生〜持続の間だけ実行）
+        float elapsed = comboDuration_ - comboTimer_;
+        if (elapsed >= currentHitStart_ && elapsed <= currentHitEnd_)
+        {
+            CheckSwordHit();
+        }
+
+        // 3. コンボタイマーの更新
         comboTimer_ -= dt;
         if (comboTimer_ <= 0.0f)
         {
             return ComboState::Success;
         }
 
-        // コンボ継続中
         return ComboState::Running;
     }
 
-    // 内部状態のリセット
+    // 剣の当たり判定を実行し、未ヒットの敵にダメージを与える
+    private void CheckSwordHit()
+    {
+        TransformComponent tf = GetTransformComponent();
+        float yaw = tf.rotation.y;
+        Vector3 forward = Vector3(sin(yaw), 0.0f, cos(yaw));
+
+        // プレイヤー前方＋高さオフセットに判定球を配置
+        Vector3 hitCenter = tf.position + forward * hitForwardOffset_ + Vector3(0.0f, hitHeightOffset_, 0.0f);
+
+        // Enemy レイヤーのコライダーのみを検索
+        array<Entity>@ hits = Collider::OverlapSphere(hitCenter, currentHitRadius_, CollisionLayer::Enemy);
+        if (hits is null) { return; }
+
+        for (uint i = 0; i < hits.length(); i++)
+        {
+            Entity target = hits[i];
+            if (HasAlreadyHit(target)) { continue; }
+
+            // ヒット済みとして登録
+            hitEntities_.insertLast(target);
+
+            // ダメージを通知（敵側の TakeDamage(int) が呼ばれる）
+            Collider::ApplyDamage(target, currentDamage_);
+
+            if (hitSePath_ != "")
+            {
+                Audio::PlayOneShot(hitSePath_, hitSeVolume_, 1.0f);
+            }
+
+            Log("剣がヒット: " + GetTag(target) + " (" + currentDamage_ + " ダメージ)");
+        }
+    }
+
+    private bool HasAlreadyHit(Entity target) const
+    {
+        for (uint i = 0; i < hitEntities_.length(); i++)
+        {
+            if (hitEntities_[i] == target) { return true; }
+        }
+        return false;
+    }
+
     private void ResetState()
     {
-        comboTimer_ = 0.0f;
-        stepTimer_ = 0.0f;
-        stepDuration_ = 0.0f;
+        comboDuration_   = 0.0f;
+        comboTimer_      = 0.0f;
+        stepTimer_       = 0.0f;
+        stepDuration_    = 0.0f;
+        currentDamage_   = 0;
+        currentHitStart_ = 0.0f;
+        currentHitEnd_   = 0.0f;
+        hitEntities_.resize(0);
     }
 }

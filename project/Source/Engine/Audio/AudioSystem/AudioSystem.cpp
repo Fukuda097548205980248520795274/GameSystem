@@ -49,46 +49,53 @@ Entity Detail::AudioSystem::CreateAudioEntity(AudioHandle audioHandle, float vol
 /// @return 
 Detail::PlayHandle Detail::AudioSystem::PlayAudio(Entity entity)
 {
-	// ECSレジストリを取得する
-	auto registry = Engine::GetInstance()->GetRegistryECS();
-	if (!registry) return PlayHandle();
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return PlayHandle();
 
-	auto audioComponent = registry->GetComponent<AudioComponent>(entity);
-	if (!audioComponent) return PlayHandle();
+    auto audioComponent = registry->GetComponent<AudioComponent>(entity);
+    if (!audioComponent) return PlayHandle();
 
-	// 重複再生を許可しない場合は、現在鳴っている音をすべて停止する
-	if (!audioComponent->allowOverlap)
-	{
-		for (auto handle : audioComponent->playHandles)
-		{
-			audioStore_->StopAudio(handle);
-		}
-		audioComponent->playHandles.clear();
-	}
-	else
-	{
-		// 重複再生する場合、すでに再生が終了した古いハンドルをリストから除外しておく（メモリ肥大化防止）
-		audioComponent->playHandles.erase(
-			std::remove_if(audioComponent->playHandles.begin(), audioComponent->playHandles.end(),
-				[this](Detail::PlayHandle h) { return !audioStore_->IsAudioPlay(h); }),
-			audioComponent->playHandles.end()
-		);
-	}
+    // ハンドルが無効でもファイルパスが指定されていれば自動ロード
+    if (!audioComponent->audioHandle.IsValid() && !audioComponent->filePath.empty())
+    {
+        audioComponent->audioHandle = audioStore_->Load(audioComponent->filePath);
+    }
 
-	// オーディオを再生
-	Detail::PlayHandle newHandle = audioStore_->PlayAudio(audioComponent->audioHandle, audioComponent->volume, audioComponent->isLoop);
+    // ハンドルが無効な場合は再生できない
+    if (!audioComponent->audioHandle.IsValid()) return PlayHandle();
 
-	// 新たな再生ハンドルが有効であれば、ピッチを設定してリストに追加
-	if (newHandle.IsValid())
-	{
-		audioStore_->SetVolume(newHandle, audioComponent->volume);
-		audioStore_->SetPitch(newHandle, audioComponent->pitch);
+    // オーバーラップ再生が許可されていない場合は、既存の再生を停止する
+    if (!audioComponent->allowOverlap)
+    {
+        for (auto handle : audioComponent->playHandles)
+        {
+            audioStore_->StopAudio(handle);
+        }
 
-		// リストに追加
-		audioComponent->playHandles.push_back(newHandle);
-	}
+        audioComponent->playHandles.clear();
+    }
+    else
+    {
+        // 再生中のハンドルを削除する
+        audioComponent->playHandles.erase(
+            std::remove_if(audioComponent->playHandles.begin(), audioComponent->playHandles.end(),
+                [this](Detail::PlayHandle h) { return !audioStore_->IsAudioPlay(h); }),
+            audioComponent->playHandles.end()
+        );
+    }
 
-	return newHandle;
+    // オーディオを再生する
+    Detail::PlayHandle newHandle = audioStore_->PlayAudio(audioComponent->audioHandle, audioComponent->volume, audioComponent->isLoop);
+
+    // 有効なハンドルが返ってきた場合のみ、ボリュームとピッチを設定してプレイハンドルを保持する
+    if (newHandle.IsValid())
+    {
+        audioStore_->SetVolume(newHandle, audioComponent->volume);
+        audioStore_->SetPitch(newHandle, audioComponent->pitch);
+        audioComponent->playHandles.push_back(newHandle);
+    }
+
+    return newHandle;
 }
 
 /// @brief 停止
@@ -109,4 +116,111 @@ void Detail::AudioSystem::StopAudio(Entity entity)
 
 	// プレイハンドルをリセット
 	audioComponent->playHandles.clear();
+}
+
+
+/// @brief 再生中かどうかを取得する
+/// @param entity 
+/// @return 
+bool Detail::AudioSystem::IsPlaying(Entity entity)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return false;
+
+    auto audioComponent = registry->GetComponent<AudioComponent>(entity);
+    if (!audioComponent) return false;
+
+    // 保持しているプレイハンドルの中で、再生中のものがあれば true を返す
+    for (Detail::PlayHandle handle : audioComponent->playHandles)
+    {
+        if (audioStore_->IsAudioPlay(handle)) return true;
+    }
+
+    return false;
+}
+
+/// @brief 音量を設定する（再生中の音声にも即時反映）
+/// @param entity 
+/// @param volume 
+void Detail::AudioSystem::SetVolume(Entity entity, float volume)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return;
+
+    auto audioComponent = registry->GetComponent<AudioComponent>(entity);
+    if (!audioComponent) return;
+
+    // 規格外の音にならぬようにする
+    audioComponent->volume = volume;
+    for (Detail::PlayHandle handle : audioComponent->playHandles)
+    {
+        if (audioStore_->IsAudioPlay(handle))
+        {
+            audioStore_->SetVolume(handle, volume);
+        }
+    }
+}
+
+/// @brief ピッチを設定する（再生中の音声にも即時反映）
+/// @param entity 
+/// @param pitch 
+void Detail::AudioSystem::SetPitch(Entity entity, float pitch)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return;
+
+    auto audioComponent = registry->GetComponent<AudioComponent>(entity);
+    if (!audioComponent) return;
+
+    // ピッチを設定する
+    audioComponent->pitch = pitch;
+    for (Detail::PlayHandle handle : audioComponent->playHandles)
+    {
+        if (audioStore_->IsAudioPlay(handle))
+        {
+            audioStore_->SetPitch(handle, pitch);
+        }
+    }
+}
+
+/// @brief オーディオファイルを差し替える
+/// @param entity 
+/// @param filePath 
+/// @return 
+bool Detail::AudioSystem::SetAudioFile(Entity entity, const std::string& filePath)
+{
+    auto registry = Engine::GetInstance()->GetRegistryECS();
+    if (!registry) return false;
+
+    auto audioComponent = registry->GetComponent<AudioComponent>(entity);
+    if (!audioComponent) return false;
+
+    AudioHandle handle = audioStore_->Load(filePath);
+    if (!handle.IsValid()) return false;
+
+    audioComponent->filePath = filePath;
+    audioComponent->audioHandle = handle;
+    return true;
+}
+
+/// @brief コンポーネントを使わずに1回だけ再生する（SE向け）
+/// @param filePath 
+/// @param volume 
+/// @param pitch 
+/// @return 
+Detail::PlayHandle Detail::AudioSystem::PlayOneShot(const std::string& filePath, float volume, float pitch)
+{
+    AudioHandle hAudio = audioStore_->Load(filePath);
+
+    // ハンドルが無効な場合は再生できない
+    if (!hAudio.IsValid()) return PlayHandle::Invalid();
+
+    // 再生
+    PlayHandle hPlay = audioStore_->PlayAudio(hAudio, volume, false);
+    if (hPlay.IsValid())
+    {
+        audioStore_->SetPitch(hPlay, pitch);
+    }
+
+    return hPlay;
 }

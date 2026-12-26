@@ -36,6 +36,14 @@ namespace Detail
         /// @param scriptEngine 
         void RegisterPrefabAPI(asIScriptEngine* scriptEngine);
 
+        /// @brief オーディオ関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterAudioAPI(asIScriptEngine* scriptEngine);
+
+        /// @brief シーン関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterSceneAPI(asIScriptEngine* scriptEngine);
+
         /// @brief AI関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine
         void RegisterAIAPI(asIScriptEngine* scriptEngine);

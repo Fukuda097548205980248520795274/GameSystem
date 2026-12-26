@@ -259,6 +259,14 @@ namespace Detail
         /// @return 
         ECSEditor* GetECSEditor() const { return ecsEditor_.get(); }
 
+        /// @brief シーンエディタを取得する
+        /// @return 
+        SceneEditor* GetSceneEditor() const { return sceneEditor_.get(); }
+
+        /// @brief シーンマネージャを取得する
+        /// @return 
+        SceneManager* GetSceneManager() const { return sceneEditor_ ? sceneEditor_->GetSceneManager() : nullptr; }
+
 		/// @brief テクスチャファイルがドロップされたときの処理
 		/// @param filePath 
 		void OnTextureDropped(const std::string& filePath);

@@ -139,6 +139,10 @@ public:
 	/// @return 
 	Detail::RegistryECS* GetRegistryECS() { return registry_.get(); }
 
+    /// @brief コリジョンシステムを取得する
+    /// @return 
+    Detail::CollisionSystem* GetCollisionSystem() { return collisionSystem_.get(); }
+
 	/// @brief Entity
 	/// @return 
 	Entity CreateEntity() { return registry_->CreateEntity(); }

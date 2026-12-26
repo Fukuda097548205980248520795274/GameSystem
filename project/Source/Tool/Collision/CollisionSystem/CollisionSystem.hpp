@@ -1,6 +1,7 @@
 #pragma once
 #include "ECS/EntityECS/EntityECS.hpp"
 #include "ECS/RegistryECS/RegistryECS.hpp"
+#include "../CollisionShape/CollisionShape.hpp"
 
 #include <set>
 
@@ -63,6 +64,14 @@ namespace Detail
 
         /// @brief 衝突履歴をリセットする（シーン切り替え時など）
         void Clear();
+
+        /// @brief 指定したワールド形状と重なっているエンティティ一覧を取得する
+        /// @param registry 
+        /// @param worldShape 
+        /// @param layerMask 
+        /// @param ignoreEntity 
+        /// @return 
+        std::vector<Entity> OverlapShape(RegistryECS* registry, const ColliderShape& worldShape, uint32_t layerMask = 0xFFFFFFFFu, Entity ignoreEntity = kNullEntity) const;
 
     private:
 

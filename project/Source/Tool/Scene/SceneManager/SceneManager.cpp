@@ -109,3 +109,24 @@ bool Detail::SceneManager::LoadSceneInternal(const std::string& name)
 
     return isLoaded;
 }
+
+/// @brief 現在のシーンを再読み込みする
+void Detail::SceneManager::ReloadCurrentScene()
+{
+    if (!currentSceneName_.empty())
+    {
+        nextSceneName_ = currentSceneName_;
+    }
+}
+
+/// @brief 指定した名前のシーンが登録されているか確認する
+/// @param name 
+/// @return 
+bool Detail::SceneManager::HasScene(const std::string& name) const
+{
+    for (const auto& scene : scenes_)
+    {
+        if (scene.name == name) return true;
+    }
+    return false;
+}

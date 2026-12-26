@@ -43,7 +43,11 @@ void Detail::BehaviorTreeSystem::Update(RegistryECS* registry)
         if (!activeEntry->behaviorTree && !activeEntry->isLoadFailed && !activeEntry->treeFileName.empty() && btEditor)
         {
             activeEntry->behaviorTree = btEditor->CreateTree(activeEntry->treeFileName, entity);
-            if (!activeEntry->behaviorTree)
+            if (activeEntry->behaviorTree)
+            {
+                activeEntry->behaviorTree->SetName(activeEntry->key);
+            }
+            else
             {
                 activeEntry->isLoadFailed = true;
             }

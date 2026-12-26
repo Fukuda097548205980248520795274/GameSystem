@@ -1322,6 +1322,32 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
                 }
             }
 
+            // entriesのキーが空または重複していないかチェック
+            for (size_t i = 0; i < comp.entries.size(); ++i)
+            {
+                const std::string& k = comp.entries[i].key;
+                if (k.empty() || comp.HasKey(k, static_cast<int>(i)))
+                {
+                    if (engine)
+                    {
+                        engine->Log(LogLevel::Warning, "BehaviorTreeComponent のツリー名が空または重複しています: \"" + k + "\" (Entity ID: " + std::to_string(newId) + ")");
+                    }
+                }
+            }
+
+            // activeKey が entries に存在しない場合、最初のエントリのキーを activeKey に設定
+            if (!comp.activeKey.empty() && !comp.FindEntry(comp.activeKey))
+            {
+                if (engine)
+                {
+                    engine->Log(LogLevel::Warning, "BehaviorTreeComponent の activeKey が entries に見つかりません: \"" + comp.activeKey + "\"");
+                }
+                if (!comp.entries.empty())
+                {
+                    comp.activeKey = comp.entries.front().key;
+                }
+            }
+
             registry->AddComponent<BehaviorTreeComponent>(newId, comp);
         }
 

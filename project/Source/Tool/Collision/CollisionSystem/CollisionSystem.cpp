@@ -150,6 +150,173 @@ namespace
                 }
             }, localShape);
     }
+
+
+    /// @brief 自身からルートまでの TransformComponent チェーンを収集する
+    /// @param registry 
+    /// @param entity 
+    /// @return 
+    std::vector<const TransformComponent*> CollectTransformChain(Detail::RegistryECS* registry, Entity entity)
+    {
+        std::vector<const TransformComponent*> chain;
+        Entity current = entity;
+
+        // 循環参照ガード
+        constexpr int kMaxDepth = 32;
+
+        // 自身から親をたどって TransformComponent を収集
+        for (int depth = 0; depth < kMaxDepth && current != kNullEntity; ++depth)
+        {
+            // TransformComponent が存在すればチェーンに追加
+            if (auto* tf = registry->GetComponent<TransformComponent>(current))
+            {
+                chain.push_back(tf);
+            }
+
+            // 親をたどる
+            if (auto* hierarchy = registry->GetComponent<HierarchyComponent>(current))
+            {
+                current = hierarchy->parent;
+            }
+            else
+            {
+                // 親がいない場合は終了
+                break;
+            }
+        }
+
+        return chain;
+    }
+
+    /// @brief 階層を考慮してローカル形状をワールド空間へ変換する
+    /// @param localShape 
+    /// @param chain 
+    /// @param offset 
+    /// @return 
+    ColliderShape TransformToWorldHierarchy(const ColliderShape& localShape,const std::vector<const TransformComponent*>& chain,const Vector3& offset)
+    {
+        // 各階層の回転軸を事前計算
+        std::vector<std::array<Vector3, 3>> axesList(chain.size());
+        Vector3 totalAbsScale = { 1.0f, 1.0f, 1.0f };
+
+        // 各階層の回転軸を計算し、スケールを累積
+        for (size_t i = 0; i < chain.size(); ++i)
+        {
+            ComputeRotationAxes(chain[i]->rotation, axesList[i].data());
+            totalAbsScale.x *= std::fabs(chain[i]->scale.x);
+            totalAbsScale.y *= std::fabs(chain[i]->scale.y);
+            totalAbsScale.z *= std::fabs(chain[i]->scale.z);
+        }
+
+        // ローカル座標をワールド座標に変換するヘルパー
+        auto toWorldPoint = [&](const Vector3& localPt) -> Vector3
+            {
+                Vector3 pt = localPt + offset;
+                for (size_t i = 0; i < chain.size(); ++i)
+                {
+                    const auto* tf = chain[i];
+                    Vector3 scaled = { pt.x * tf->scale.x, pt.y * tf->scale.y, pt.z * tf->scale.z };
+                    pt = tf->position + RotateVector(scaled, axesList[i].data());
+                }
+                return pt;
+            };
+
+        // ローカルベクトルをワールドベクトルに変換するヘルパー
+        auto toWorldVector = [&](const Vector3& localVec) -> Vector3
+            {
+                Vector3 v = localVec;
+                for (size_t i = 0; i < chain.size(); ++i)
+                {
+                    const auto* tf = chain[i];
+                    Vector3 scaled = { v.x * tf->scale.x, v.y * tf->scale.y, v.z * tf->scale.z };
+                    v = RotateVector(scaled, axesList[i].data());
+                }
+                return v;
+            };
+
+        // ローカル方向ベクトルをワールド方向ベクトルに変換するヘルパー
+        auto toWorldDirection = [&](const Vector3& localDir) -> Vector3
+            {
+                Vector3 d = localDir;
+                for (size_t i = 0; i < chain.size(); ++i)
+                {
+                    d = RotateVector(d, axesList[i].data());
+                }
+                return d.Normalize();
+            };
+
+        // 最大スケールを取得（球やカプセルの半径に使用）
+        float maxScale = (std::max)({ totalAbsScale.x, totalAbsScale.y, totalAbsScale.z });
+
+        // std::visit で ColliderShape の型ごとに処理を分岐
+        return std::visit([&](const auto& shape) -> ColliderShape
+            {
+                using T = std::decay_t<decltype(shape)>;
+
+                // 型ごとにワールド変換を行う
+                if constexpr (std::is_same_v<T, SphereShape>)
+                {
+                    SphereShape world;
+                    world.center = toWorldPoint(shape.center);
+                    world.radius = shape.radius * maxScale;
+                    return world;
+                }
+                else if constexpr (std::is_same_v<T, AABBShape>)
+                {
+                    AABBShape world;
+                    world.center = toWorldPoint(shape.center);
+                    world.radius = {
+                        shape.radius.x * totalAbsScale.x,
+                        shape.radius.y * totalAbsScale.y,
+                        shape.radius.z * totalAbsScale.z
+                    };
+                    return world;
+                }
+                else if constexpr (std::is_same_v<T, OBBShape>)
+                {
+                    OBBShape world;
+                    world.center = toWorldPoint(shape.center);
+                    world.radius = {
+                        shape.radius.x * totalAbsScale.x,
+                        shape.radius.y * totalAbsScale.y,
+                        shape.radius.z * totalAbsScale.z
+                    };
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        world.oriented[i] = toWorldDirection(shape.oriented[i]);
+                    }
+                    return world;
+                }
+                else if constexpr (std::is_same_v<T, PlaneShape>)
+                {
+                    PlaneShape world;
+                    world.normal = toWorldDirection(shape.normal);
+                    Vector3 pointOnPlane = toWorldPoint(shape.normal * shape.distance);
+                    world.distance = Dot(world.normal, pointOnPlane);
+                    return world;
+                }
+                else if constexpr (std::is_same_v<T, LineShape>)
+                {
+                    return LineShape{ toWorldPoint(shape.start), toWorldVector(shape.diff) };
+                }
+                else if constexpr (std::is_same_v<T, RayShape>)
+                {
+                    return RayShape{ toWorldPoint(shape.start), toWorldVector(shape.diff) };
+                }
+                else if constexpr (std::is_same_v<T, SegmentShape>)
+                {
+                    return SegmentShape{ toWorldPoint(shape.start), toWorldVector(shape.diff) };
+                }
+                else if constexpr (std::is_same_v<T, CapsuleShape>)
+                {
+                    CapsuleShape world;
+                    world.start = toWorldPoint(shape.start);
+                    world.diff = toWorldVector(shape.diff);
+                    world.radius = shape.radius * maxScale;
+                    return world;
+                }
+            }, localShape);
+    }
 }
 
 /// @brief 更新処理
@@ -267,6 +434,49 @@ void Detail::CollisionSystem::Clear()
     events_.clear();
 }
 
+/// @brief 指定したワールド形状と重なっているエンティティ一覧を取得する
+/// @param registry 
+/// @param worldShape 
+/// @param layerMask 
+/// @param ignoreEntity 
+/// @return 
+std::vector<Entity> Detail::CollisionSystem::OverlapShape(RegistryECS* registry, const ColliderShape& worldShape, uint32_t layerMask, Entity ignoreEntity) const
+{
+    std::vector<Entity> hits;
+    if (!registry) return hits;
+
+    auto* colliderArray = registry->GetComponentArray<ColliderComponent>();
+    const auto& entities = colliderArray->GetEntities();
+    const auto& colliders = colliderArray->GetData();
+
+    // 総当たりで衝突判定
+    for (size_t i = 0; i < entities.size(); ++i)
+    {
+        Entity target = entities[i];
+        if (target == ignoreEntity) continue;
+
+        const ColliderComponent& col = colliders[i];
+        if (!col.isEnabled) continue;
+        if ((col.layer & layerMask) == 0) continue;
+        if (registry->HasComponent<PrefabRenderComponent>(target)) continue;
+
+        CollisionResult result = std::visit([](const auto& shapeA, const auto& shapeB) -> CollisionResult
+            {
+                return DispatchCollision(shapeA, shapeB);
+            },
+            worldShape,
+            col.worldShape
+        );
+
+        if (result.isHit)
+        {
+            hits.push_back(target);
+        }
+    }
+
+    return hits;
+}
+
 /// @brief 全コライダーの worldShape を TransformComponent から更新する
 /// @param registry 
 void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
@@ -275,23 +485,21 @@ void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
     const auto& entities = colliderArray->GetEntities();
     auto& colliders = colliderArray->GetData();
 
-    // 各コライダーの worldShape を更新
+    // 各コライダーのワールド形状を更新
     for (size_t i = 0; i < entities.size(); ++i)
     {
-        // 無効なコライダーはスキップ
         if (!colliders[i].isEnabled) continue;
 
-        Entity entity = entities[i];
-
         // プレハブ（雛形）はスキップ
+        Entity entity = entities[i];
         if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
-        // TransformComponent を取得
-        auto* transform = registry->GetComponent<TransformComponent>(entity);
-        if (!transform) continue;
+        // TransformComponent チェーンを取得
+        auto chain = CollectTransformChain(registry, entity);
+        if (chain.empty()) continue;
 
-        // ローカル形状をワールド空間へ変換
-        colliders[i].worldShape = TransformToWorld(colliders[i].localShape, *transform, colliders[i].offset);
+        // 階層を考慮してローカル形状をワールド空間へ変換
+        colliders[i].worldShape = TransformToWorldHierarchy(colliders[i].localShape, chain, colliders[i].offset);
     }
 }
 
@@ -311,11 +519,6 @@ Detail::CollisionSystem::EntityPair Detail::CollisionSystem::MakePair(Entity a, 
 /// @param isTrigger 
 void Detail::CollisionSystem::EmitEvent(Entity a, Entity b, CollisionEventType type, bool isTrigger)
 {
-    CollisionEvent ev{ a, b, type, isTrigger };
-    events_.push_back(ev);
-
-    if (onCollisionCallback_)
-    {
-        onCollisionCallback_(ev);
-    }
+    // イベントを記録
+    events_.push_back(CollisionEvent{ a, b, type, isTrigger });
 }

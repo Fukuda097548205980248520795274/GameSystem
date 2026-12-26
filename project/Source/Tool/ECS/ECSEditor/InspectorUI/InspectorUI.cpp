@@ -397,18 +397,92 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             {
                 bool changed = false;
 
-                // 有効化・トリガー化のチェックボックス
-                ImGui::Checkbox("Is Active", &collider->isEnabled);
-                ImGui::Checkbox("Is Trigger", &collider->isTrigger);
+                // --- クイックプリセット ---
+                ImGui::Text("プリセット:");
+                if (ImGui::SmallButton("Player")) { collider->ApplyPreset(ColliderPreset::PlayerBody);   changed = true; }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("PlayerAtk")) { collider->ApplyPreset(ColliderPreset::PlayerAttack); changed = true; }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Enemy")) { collider->ApplyPreset(ColliderPreset::EnemyBody);    changed = true; }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("EnemyAtk")) { collider->ApplyPreset(ColliderPreset::EnemyAttack);  changed = true; }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Env")) { collider->ApplyPreset(ColliderPreset::Environment);  changed = true; }
 
-                // 形状タイプ（ShapeType）の切り替え
-                const char* shapeNames[] = {
-                    "Sphere", "AABB", "OBB", "Capsule", "Segment", "Ray", "Line"
+                ImGui::Separator();
+
+                // 基本フラグとオフセット
+                changed |= ImGui::Checkbox("有効 (Is Enabled)", &collider->isEnabled);
+                ImGui::SameLine();
+                changed |= ImGui::Checkbox("トリガー (Is Trigger)", &collider->isTrigger);
+                changed |= ImGui::DragFloat3("オフセット (Offset)", &collider->offset.x, 0.05f);
+
+                // --- レイヤー / マスク設定 ---
+                struct LayerEntry { const char* name; uint32_t bit; };
+                constexpr LayerEntry kLayers[] = {
+                    { "Default",      CollisionLayer::Default },
+                    { "Player",       CollisionLayer::Player },
+                    { "Enemy",        CollisionLayer::Enemy },
+                    { "PlayerAttack", CollisionLayer::PlayerAttack },
+                    { "EnemyAttack",  CollisionLayer::EnemyAttack },
+                    { "Environment",  CollisionLayer::Environment },
+                    { "Interactable", CollisionLayer::Interactable },
                 };
 
-                int currentShapeIndex = 0;
+                // 自身のレイヤー（単一選択コンボ）
+                std::string currentLayerName = "Custom";
+                for (const auto& entry : kLayers)
+                {
+                    if (collider->layer == entry.bit)
+                    {
+                        currentLayerName = entry.name;
+                        break;
+                    }
+                }
+                if (ImGui::BeginCombo("レイヤー (Layer)", currentLayerName.c_str()))
+                {
+                    for (const auto& entry : kLayers)
+                    {
+                        bool isSelected = (collider->layer == entry.bit);
+                        if (ImGui::Selectable(entry.name, isSelected))
+                        {
+                            collider->layer = entry.bit;
+                            changed = true;
+                        }
+                        if (isSelected) ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
 
-                // 現在の形状タイプを判定して currentShapeIndex を設定
+                // 衝突対象マスク（チェックボックス）
+                if (ImGui::TreeNode("衝突マスク (Mask)"))
+                {
+                    if (ImGui::SmallButton("全て選択")) { collider->mask = CollisionLayer::All;  changed = true; }
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("全て解除")) { collider->mask = CollisionLayer::None; changed = true; }
+
+                    for (int i = 0; i < IM_ARRAYSIZE(kLayers); ++i)
+                    {
+                        bool hit = (collider->mask & kLayers[i].bit) != 0;
+                        if (ImGui::Checkbox(kLayers[i].name, &hit))
+                        {
+                            if (hit) collider->mask |= kLayers[i].bit;
+                            else     collider->mask &= ~kLayers[i].bit;
+                            changed = true;
+                        }
+                        if (i % 2 == 0 && i + 1 < IM_ARRAYSIZE(kLayers))
+                        {
+                            ImGui::SameLine(180.0f);
+                        }
+                    }
+                    ImGui::TreePop();
+                }
+
+                ImGui::Separator();
+
+                // --- 形状タイプ ---
+                const char* shapeNames[] = { "Sphere", "AABB", "OBB", "Capsule", "Segment", "Ray", "Line" };
+                int currentShapeIndex = 0;
                 std::visit([&](const auto& shape)
                     {
                         using T = std::decay_t<decltype(shape)>;
@@ -422,7 +496,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     }, collider->localShape);
 
                 // 形状タイプのコンボボックス
-                if (ImGui::Combo("Shape Type", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
+                if (ImGui::Combo("形状 (Shape Type)", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
                 {
                     switch (currentShapeIndex)
                     {
@@ -437,9 +511,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     changed = true;
                 }
 
-                ImGui::Separator();
-
-                // 選択中の形状ごとのパラメータ編集
+                // 形状ごとのパラメータ編集
                 std::visit([&](auto& shape)
                     {
                         using T = std::decay_t<decltype(shape)>;
@@ -452,11 +524,12 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         else if constexpr (std::is_same_v<T, AABBShape>)
                         {
                             changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
-                            changed |= ImGui::DragFloat3("Radius", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
+                            changed |= ImGui::DragFloat3("Half Size", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
                         }
                         else if constexpr (std::is_same_v<T, OBBShape>)
                         {
                             changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
+                            changed |= ImGui::DragFloat3("Half Size", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
                         }
                         else if constexpr (std::is_same_v<T, CapsuleShape>)
                         {
@@ -471,16 +544,10 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         }
                     }, collider->localShape);
 
-                // 変更があった場合は worldShape にも即時反映（毎フレーム更新システムがない場合用）
+                // --- 形状のワールド変換 ---
                 if (changed)
                 {
                     collider->worldShape = collider->localShape;
-                }
-
-                // コンポーネント削除ボタン（既存の削除UIに合わせて調整）
-                if (ImGui::Button("Remove Collider"))
-                {
-                    registry_->RemoveComponent<ColliderComponent>(entity);
                 }
             }
         );
@@ -1057,13 +1124,107 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     return;
                 }
 
+                const bool isPlaying = engine && engine->IsPlaying();
+
+                // 編集中バッファ＆リネームエラー状態（確定前に入力途中値で key を壊さないため）
+                static Entity s_editingEntity = kNullEntity;
+                static size_t s_editingIndex = 0;
+                static char s_editingBuf[128] = {};
+                static Entity s_errorEntity = kNullEntity;
+                static size_t s_errorIndex = 0;
+                static std::string s_renameError = "";
+
+                if (s_errorEntity != entity)
+                {
+                    s_errorEntity = kNullEntity;
+                    s_renameError.clear();
+                }
+
+                auto formatEntryLabel = [](const BehaviorTreeEntry& e) -> std::string
+                    {
+                        if (e.treeFileName.empty()) return e.key;
+                        return e.key + " (" + e.treeFileName + ")";
+                    };
+
+                // アクティブツリーの表示と切替UI
+                if (!bt->entries.empty())
+                {
+                    std::string activePreview = "なし (None)";
+                    if (const auto* activeEntry = bt->GetActiveEntry())
+                    {
+                        activePreview = formatEntryLabel(*activeEntry);
+                    }
+                    else if (!bt->activeKey.empty())
+                    {
+                        activePreview = bt->activeKey + " [未登録]";
+                    }
+
+                    ImGui::Text(isPlaying ? "アクティブ" : "初期アクティブ");
+                    ImGui::SameLine(100.0f);
+                    ImGui::SetNextItemWidth(-1);
+                    if (ImGui::BeginCombo("##ActiveBehaviorTree", activePreview.c_str()))
+                    {
+                        for (const auto& entry : bt->entries)
+                        {
+                            bool isSelected = (bt->activeKey == entry.key && !entry.key.empty());
+                            std::string label = formatEntryLabel(entry) + "##Sel_" + entry.key;
+                            if (ImGui::Selectable(label.c_str(), isSelected))
+                            {
+                                bt->RequestSwitch(entry.key, !isPlaying);
+                            }
+                            if (isSelected)
+                            {
+                                ImGui::SetItemDefaultFocus();
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+
+                    if (!bt->pendingKey.empty())
+                    {
+                        ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "切替待ち: %s", bt->pendingKey.c_str());
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("キャンセル##CancelBTSwitch"))
+                        {
+                            bt->pendingKey.clear();
+                        }
+                    }
+
+                    ImGui::Separator();
+                }
+
+                // ツリー追加ボタン（欠番を再利用して重複しない名前を生成）
                 if (ImGui::Button("+ ツリーを追加", ImVec2(-1, 0)))
                 {
                     BehaviorTreeEntry newEntry;
-                    newEntry.key = "State_" + std::to_string(bt->entries.size());
+                    newEntry.key = bt->GenerateUniqueKey("State_");
                     if (bt->activeKey.empty()) bt->activeKey = newEntry.key;
                     bt->entries.push_back(std::move(newEntry));
                 }
+
+                // ツリーファイル割り当て＆必要に応じたツリー名自動反映ヘルパー
+                auto applyTreeFile = [&](size_t idx, BehaviorTreeEntry& target, const std::string& fileName)
+                    {
+                        target.treeFileName = fileName;
+                        target.behaviorTree.reset(); // プレイ中なら次フレームのUpdateで自動再生成される
+                        target.isLoadFailed = false;
+
+                        if (IsAutoGeneratedKey(target.key))
+                        {
+                            std::string stem = std::filesystem::path(fileName).stem().string();
+                            if (!stem.empty())
+                            {
+                                std::string uniqueName = bt->GenerateUniqueKey(stem, static_cast<int>(idx));
+                                bt->RenameEntry(idx, uniqueName);
+                                if (s_editingEntity == entity && s_editingIndex == idx) s_editingEntity = kNullEntity;
+                                if (s_errorEntity == entity && s_errorIndex == idx)
+                                {
+                                    s_errorEntity = kNullEntity;
+                                    s_renameError.clear();
+                                }
+                            }
+                        }
+                    };
 
                 int removeIndex = -1;
                 for (size_t i = 0; i < bt->entries.size(); ++i)
@@ -1072,14 +1233,19 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     ImGui::PushID(static_cast<int>(i));
 
                     bool isActive = (bt->activeKey == entry.key && !entry.key.empty());
-                    std::string headerLabel = entry.key + (isActive ? " [Active]" : "") + "###EntryHeader";
+                    bool isPending = (bt->pendingKey == entry.key && !entry.key.empty());
+
+                    std::string headerLabel = formatEntryLabel(entry);
+                    if (isActive) headerLabel += " [Active]";
+                    else if (isPending) headerLabel += " [切替待ち]";
+                    headerLabel += "###BTEntryHeader";
 
                     if (ImGui::CollapsingHeader(headerLabel.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
                     {
-                        // 初期アクティブ設定 & 削除ボタン
-                        if (ImGui::RadioButton("初期アクティブ", isActive))
+                        // アクティブ設定 & 削除ボタン
+                        if (ImGui::RadioButton(isPlaying ? "アクティブ切替" : "初期アクティブ", isActive))
                         {
-                            bt->activeKey = entry.key;
+                            bt->RequestSwitch(entry.key, !isPlaying);
                         }
                         ImGui::SameLine();
                         if (ImGui::SmallButton("削除"))
@@ -1087,21 +1253,83 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             removeIndex = static_cast<int>(i);
                         }
 
-                        // キー名の編集
-                        char keyBuf[128];
-                        strncpy_s(keyBuf, entry.key.c_str(), sizeof(keyBuf) - 1);
-                        keyBuf[sizeof(keyBuf) - 1] = '\0';
-                        if (ImGui::InputText("キー名", keyBuf, sizeof(keyBuf)))
-                        {
-                            if (isActive) bt->activeKey = keyBuf;
-                            entry.key = keyBuf;
-                        }
-
-
-
                         const float labelWidth = 100.0f;
                         const float clearBtnWidth = 28.0f;
+                        const float reflectBtnWidth = 110.0f;
                         const float spacing = ImGui::GetStyle().ItemSpacing.x;
+
+                        // ツリー名（切替キー）の安全なリネームUI（Enter またはフォーカスアウトで確定）
+                        ImGui::Text("ツリー名");
+                        ImGui::SameLine(labelWidth);
+
+                        bool isEditingThis = (s_editingEntity == entity && s_editingIndex == i);
+                        char localBuf[128];
+                        if (!isEditingThis)
+                        {
+                            strncpy_s(localBuf, entry.key.c_str(), sizeof(localBuf) - 1);
+                            localBuf[sizeof(localBuf) - 1] = '\0';
+                        }
+                        char* activeBuf = isEditingThis ? s_editingBuf : localBuf;
+                        size_t activeBufSize = isEditingThis ? sizeof(s_editingBuf) : sizeof(localBuf);
+
+                        ImGui::SetNextItemWidth(std::max(60.0f, ImGui::GetContentRegionAvail().x - reflectBtnWidth - spacing));
+                        bool enterPressed = ImGui::InputText("##BTTreeName", activeBuf, activeBufSize, ImGuiInputTextFlags_EnterReturnsTrue);
+
+                        if (ImGui::IsItemActivated())
+                        {
+                            s_editingEntity = entity;
+                            s_editingIndex = i;
+                            strncpy_s(s_editingBuf, activeBuf, sizeof(s_editingBuf) - 1);
+                            s_editingBuf[sizeof(s_editingBuf) - 1] = '\0';
+                            if (s_errorEntity == entity && s_errorIndex == i)
+                            {
+                                s_errorEntity = kNullEntity;
+                                s_renameError.clear();
+                            }
+                        }
+
+                        if (enterPressed || ImGui::IsItemDeactivatedAfterEdit())
+                        {
+                            std::string errMsg;
+                            if (!bt->RenameEntry(i, activeBuf, &errMsg))
+                            {
+                                s_errorEntity = entity;
+                                s_errorIndex = i;
+                                s_renameError = errMsg;
+                            }
+                            else if (s_errorEntity == entity && s_errorIndex == i)
+                            {
+                                s_errorEntity = kNullEntity;
+                                s_renameError.clear();
+                            }
+                            s_editingEntity = kNullEntity;
+                        }
+                        else if (ImGui::IsItemDeactivated())
+                        {
+                            s_editingEntity = kNullEntity;
+                        }
+
+                        // ワンクリックでファイル名（拡張子なし）をツリー名へ反映
+                        ImGui::SameLine();
+                        ImGui::BeginDisabled(entry.treeFileName.empty());
+                        if (ImGui::Button("ファイル名を反映", ImVec2(reflectBtnWidth, 0)))
+                        {
+                            std::string stem = std::filesystem::path(entry.treeFileName).stem().string();
+                            if (!stem.empty())
+                            {
+                                std::string uniqueName = bt->GenerateUniqueKey(stem, static_cast<int>(i));
+                                bt->RenameEntry(i, uniqueName);
+                                s_editingEntity = kNullEntity;
+                                s_errorEntity = kNullEntity;
+                                s_renameError.clear();
+                            }
+                        }
+                        ImGui::EndDisabled();
+
+                        if (s_errorEntity == entity && s_errorIndex == i && !s_renameError.empty())
+                        {
+                            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", s_renameError.c_str());
+                        }
 
                         // ビヘイビアツリーファイル割り当てスロット（コンボ選択 + D&D）
                         ImGui::Text("ツリーファイル");
@@ -1109,29 +1337,20 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                         const char* treeLabel = entry.treeFileName.empty() ? "None (Behavior Tree)" : entry.treeFileName.c_str();
 
-                        // クリアボタン分の幅を残してコンボボックスを描画
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing);
+                        ImGui::SetNextItemWidth(std::max(60.0f, ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing));
                         if (ImGui::BeginCombo("##BTTreeSlot", treeLabel))
                         {
-                            if (btEditor)
+                            auto fileList = btEditor->GetBehaviorTreeFileList();
+                            for (const auto& fileName : fileList)
                             {
-                                auto fileList = btEditor->GetBehaviorTreeFileList();
-                                for (const auto& fileName : fileList)
+                                bool isSelected = (entry.treeFileName == fileName);
+                                if (ImGui::Selectable(fileName.c_str(), isSelected))
                                 {
-                                    bool isSelected = (entry.treeFileName == fileName);
-
-                                    // コンボボックス選択時
-                                    if (ImGui::Selectable(fileName.c_str(), isSelected))
-                                    {
-                                        entry.treeFileName = fileName;
-                                        entry.behaviorTree.reset(); // プレイ中なら次フレームのUpdateで自動再生成される
-                                        entry.isLoadFailed = false;
-                                    }
-
-                                    if (isSelected)
-                                    {
-                                        ImGui::SetItemDefaultFocus();
-                                    }
+                                    applyTreeFile(i, entry, fileName);
+                                }
+                                if (isSelected)
+                                {
+                                    ImGui::SetItemDefaultFocus();
                                 }
                             }
                             ImGui::EndCombo();
@@ -1143,11 +1362,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("BEHAVIOR_TREE_FILE"))
                             {
                                 std::string droppedFile(static_cast<const char*>(payload->Data));
-                                entry.treeFileName = droppedFile;
-                                entry.behaviorTree.reset();
-                                entry.isLoadFailed = false;
+                                applyTreeFile(i, entry, droppedFile);
                             }
-
                             ImGui::EndDragDropTarget();
                         }
 
@@ -1188,7 +1404,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         ImGui::Text("AIスクリプト");
                         ImGui::SameLine(labelWidth);
 
-                        ImGui::Button((scriptName + "##AIScriptSlot").c_str(), ImVec2(ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing, 0));
+                        ImGui::Button((scriptName + "##AIScriptSlot").c_str(), ImVec2(std::max(60.0f, ImGui::GetContentRegionAvail().x - clearBtnWidth - spacing), 0));
 
                         if (ImGui::BeginDragDropTarget())
                         {
@@ -1199,14 +1415,11 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                                 if (scriptManager)
                                 {
-                                    // 既存のスクリプトオブジェクトがある場合は解放
                                     if (entry.aiScriptObject)
                                     {
                                         entry.aiScriptObject->Release();
                                         entry.aiScriptObject = nullptr;
                                     }
-
-                                    entry.aiScriptHandle = droppedHandle;
 
                                     entry.aiScriptHandle = droppedHandle;
                                     entry.filePath = scriptManager->GetFilePath(droppedHandle);
@@ -1238,9 +1451,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         }
 
                         ImGui::Separator();
-                        
 
-                        // パラメータ露出（&entry をそのまま渡せる）
+                        // パラメータ露出
                         std::string scope = "AIScriptProps_" + std::to_string(entity) + "_" + std::to_string(i);
                         DrawScriptPropertiesUI(engine, entry.aiScriptHandle, entry.aiScriptObject, &entry, scope.c_str());
                     }
@@ -1248,13 +1460,15 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     ImGui::PopID();
                 }
 
+                // ツリー削除処理
                 if (removeIndex >= 0)
                 {
-                    bool wasActive = (bt->activeKey == bt->entries[removeIndex].key);
-                    bt->entries.erase(bt->entries.begin() + removeIndex);
-                    if (wasActive)
+                    bt->RemoveEntry(static_cast<size_t>(removeIndex));
+                    if (s_editingEntity == entity) s_editingEntity = kNullEntity;
+                    if (s_errorEntity == entity)
                     {
-                        bt->activeKey = bt->entries.empty() ? "" : bt->entries.front().key;
+                        s_errorEntity = kNullEntity;
+                        s_renameError.clear();
                     }
                 }
             });

@@ -79,6 +79,19 @@ namespace Detail
         void ClearDirty() { isDirty_ = false; }
 
 
+        /// @brief 現在のシーンを再読み込みする
+        void ReloadCurrentScene();
+
+        /// @brief 指定した名前のシーンが登録されているか確認する
+        /// @param name 
+        /// @return 
+        bool HasScene(const std::string& name) const;
+
+        /// @brief シーン遷移が予約されているか取得する
+        /// @return 
+        bool IsTransitionPending() const { return !nextSceneName_.empty(); }
+
+
     private:
 
         /// @brief ファイルパスを取得する

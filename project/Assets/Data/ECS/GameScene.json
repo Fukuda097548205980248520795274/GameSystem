@@ -392,6 +392,26 @@
                         }
                     ]
                 },
+                "ColliderComponent": {
+                    "isEnabled": true,
+                    "isTrigger": false,
+                    "layer": 4,
+                    "mask": 43,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "shape": {
+                        "center": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "radius": 1.0
+                    },
+                    "shapeType": "Sphere"
+                },
                 "HierarchyComponent": {
                     "children": [
                         9
@@ -410,6 +430,20 @@
                 },
                 "PrefabRenderComponent": {
                     "priority": 0
+                },
+                "ScriptComponent": {
+                    "className": "Enemy",
+                    "filePath": "./Assets/Script/Enemy.as",
+                    "moduleName": "Enemy",
+                    "savedBoolProperties": {},
+                    "savedEntityProperties": {},
+                    "savedFloatProperties": {},
+                    "savedIntProperties": {
+                        "hp_": 100
+                    },
+                    "savedStringProperties": {},
+                    "savedVector2Properties": {},
+                    "savedVector3Properties": {}
                 },
                 "TransformComponent": {
                     "position": [

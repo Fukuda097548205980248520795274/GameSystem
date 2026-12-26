@@ -788,6 +788,15 @@ struct AudioComponent
 	bool allowOverlap;
 };
 
+/// @brief AudioComponent用の特殊化（複製時に再生中ハンドルを引き継がない）
+template<>
+inline void ComponentArray<AudioComponent>::PostCopyProcess()
+{
+    for (auto& audioComp : dense_)
+    {
+        audioComp.playHandles.clear();
+    }
+}
 
 
 /// @brief 入力デバイスの種類
@@ -838,10 +847,86 @@ struct InputComponent
 	bool isActionTriggered;
 };
 
+/// @brief 衝突レイヤーのビットフラグ定義
+namespace CollisionLayer
+{
+    constexpr uint32_t None = 0;
+    constexpr uint32_t Default = 1u << 0;
+    constexpr uint32_t Player = 1u << 1;
+    constexpr uint32_t Enemy = 1u << 2;
+    constexpr uint32_t PlayerAttack = 1u << 3;
+    constexpr uint32_t EnemyAttack = 1u << 4;
+    constexpr uint32_t Environment = 1u << 5;
+    constexpr uint32_t Interactable = 1u << 6;
+    constexpr uint32_t All = 0xFFFFFFFFu;
+}
+
+/// @brief 用途別コライダープリセット
+enum class ColliderPreset
+{
+    // プレイヤー本体（被弾・地形判定用）
+    PlayerBody,
+
+    // プレイヤーの攻撃範囲（敵のみにヒットするトリガー）
+    PlayerAttack,
+
+    // 敵本体
+    EnemyBody,
+
+    // 敵の攻撃範囲（プレイヤーのみにヒットするトリガー）
+    EnemyAttack,
+
+    // 壁・床などの地形
+    Environment
+};
+
 /// @brief 衝突判定コンポーネント
 struct ColliderComponent
 {
     ColliderComponent() = default;
+
+    /// @brief 用途に応じたプリセットを適用する
+    /// @param preset 
+    void ApplyPreset(ColliderPreset preset)
+    {
+        switch (preset)
+        {
+            // プレイヤー本体（被弾・地形判定用）
+        case ColliderPreset::PlayerBody:
+            isTrigger = false;
+            layer = CollisionLayer::Player;
+            mask = CollisionLayer::Default | CollisionLayer::Enemy | CollisionLayer::EnemyAttack | CollisionLayer::Environment | CollisionLayer::Interactable;
+            break;
+
+            // プレイヤーの攻撃範囲（敵のみにヒットするトリガー）
+        case ColliderPreset::PlayerAttack:
+            isTrigger = true;
+            layer = CollisionLayer::PlayerAttack;
+            mask = CollisionLayer::Enemy;
+            break;
+
+            // 敵本体
+        case ColliderPreset::EnemyBody:
+            isTrigger = false;
+            layer = CollisionLayer::Enemy;
+            mask = CollisionLayer::Default | CollisionLayer::Player | CollisionLayer::PlayerAttack | CollisionLayer::Environment;
+            break;
+
+            // 敵の攻撃範囲（プレイヤーのみにヒットするトリガー）
+        case ColliderPreset::EnemyAttack:
+            isTrigger = true;
+            layer = CollisionLayer::EnemyAttack;
+            mask = CollisionLayer::Player;
+            break;
+
+            // 壁・床などの地形
+        case ColliderPreset::Environment:
+            isTrigger = false;
+            layer = CollisionLayer::Environment;
+            mask = CollisionLayer::Default | CollisionLayer::Player | CollisionLayer::Enemy;
+            break;
+        }
+    }
 
     /// @brief 有効/無効フラグ
     bool isEnabled = true;
@@ -1021,9 +1106,23 @@ struct BehaviorTreeComponent
     std::string pendingKey = "";
 
     /// @brief キーでエントリを検索
+    /// @param key 
+    /// @return 
     BehaviorTreeEntry* FindEntry(const std::string& key)
     {
         for (auto& entry : entries)
+        {
+            if (entry.key == key) return &entry;
+        }
+        return nullptr;
+    }
+
+    /// @brief キーでエントリを検索（const版）
+    /// @param key 
+    /// @return 
+    const BehaviorTreeEntry* FindEntry(const std::string& key) const
+    {
+        for (const auto& entry : entries)
         {
             if (entry.key == key) return &entry;
         }
@@ -1034,6 +1133,166 @@ struct BehaviorTreeComponent
     BehaviorTreeEntry* GetActiveEntry()
     {
         return FindEntry(activeKey);
+    }
+
+    /// @brief 現在アクティブなエントリを取得（const版）
+    const BehaviorTreeEntry* GetActiveEntry() const
+    {
+        return FindEntry(activeKey);
+    }
+
+    /// @brief 指定キーが既に存在するか確認（ignoreIndex で自分自身を除外可能）
+    /// @param key 
+    /// @param ignoreIndex 
+    /// @return 
+    bool HasKey(const std::string& key, int ignoreIndex = -1) const
+    {
+        for (size_t i = 0; i < entries.size(); ++i)
+        {
+            if (static_cast<int>(i) == ignoreIndex) continue;
+            if (entries[i].key == key) return true;
+        }
+        return false;
+    }
+
+    /// @brief 重複しないツリー名（キー）を生成する
+    /// @param baseName 
+    /// @param ignoreIndex 
+    /// @return 
+    std::string GenerateUniqueKey(const std::string& baseName, int ignoreIndex = -1) const
+    {
+        std::string base = baseName.empty() ? "State" : baseName;
+
+        // 末尾がアンダースコアの場合はそのまま連番を付ける
+        if (base.back() == '_')
+        {
+            for (int n = 0;; ++n)
+            {
+                std::string candidate = base + std::to_string(n);
+                if (!HasKey(candidate, ignoreIndex)) return candidate;
+            }
+        }
+
+        // 末尾に連番が付いていない場合はそのまま使えるか確認
+        if (!HasKey(base, ignoreIndex)) return base;
+
+        // 末尾に連番を付けて重複しない名前を生成
+        for (int n = 1;; ++n)
+        {
+            std::string candidate = base + "_" + std::to_string(n);
+            if (!HasKey(candidate, ignoreIndex)) return candidate;
+        }
+    }
+
+    /// @brief エントリの名前（切替キー）を安全に変更する
+    /// @param index 
+    /// @param rawNewKey 
+    /// @param outError 
+    /// @return 
+    bool RenameEntry(size_t index, const std::string& rawNewKey, std::string* outError = nullptr)
+    {
+        // インデックスが範囲外の場合はエラー
+        if (index >= entries.size())
+        {
+            if (outError) *outError = "対象のエントリが見つかりません。";
+            return false;
+        }
+
+        // 前後の空白を除去（UTF-8日本語でも安全）
+        const size_t first = rawNewKey.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos)
+        {
+            if (outError) *outError = "ツリー名は空にできません。";
+            return false;
+        }
+
+        const size_t last = rawNewKey.find_last_not_of(" \t\r\n");
+        const std::string newKey = rawNewKey.substr(first, last - first + 1);
+
+        auto& entry = entries[index];
+        const std::string oldKey = entry.key;
+
+        // 変更前と変更後のキーが同じ場合はツリー名のみ同期
+        if (oldKey == newKey)
+        {
+            if (entry.behaviorTree) entry.behaviorTree->SetName(newKey);
+            return true;
+        }
+
+        // 既に同じ名前が存在する場合はエラー
+        if (HasKey(newKey, static_cast<int>(index)))
+        {
+            if (outError) *outError = "同じツリー名が既に存在します: " + newKey;
+            return false;
+        }
+
+        // キーを変更
+        if (activeKey == oldKey) activeKey = newKey;
+        if (pendingKey == oldKey) pendingKey = newKey;
+        entry.key = newKey;
+
+        // ビヘイビアツリーの名前も変更
+        if (entry.behaviorTree)
+        {
+            entry.behaviorTree->SetName(newKey);
+        }
+
+        return true;
+    }
+
+    /// @brief ツリーを切り替える（エディタ停止中は immediate = true で即時反映、プレイ中は pendingKey に予約）
+    /// @param key 
+    /// @param immediate 
+    /// @return 
+    bool RequestSwitch(const std::string& key, bool immediate = false)
+    {
+        // 指定されたキーが存在しない場合は切り替え不可
+        if (!FindEntry(key)) return false;
+
+        if (immediate)
+        {
+            activeKey = key;
+            pendingKey.clear();
+        }
+        else
+        {
+            if (activeKey == key) pendingKey.clear();
+            else pendingKey = key;
+        }
+
+        return true;
+    }
+
+    /// @brief エントリを安全に削除する
+    /// @param index 
+    void RemoveEntry(size_t index)
+    {
+        // インデックスが範囲外の場合は何もしない
+        if (index >= entries.size()) return;
+
+        const std::string removedKey = entries[index].key;
+        const bool wasActive = (activeKey == removedKey);
+
+        // 削除するエントリのビヘイビアツリーを中断・リセット
+        if (entries[index].behaviorTree)
+        {
+            entries[index].behaviorTree->Abort();
+        }
+
+        // 削除するエントリが切替予約中だった場合は pendingKey をクリア
+        if (pendingKey == removedKey)
+        {
+            pendingKey.clear();
+        }
+
+        entries.erase(entries.begin() + index);
+
+        // 削除したエントリがアクティブだった場合は先頭へ切り替え
+        if (wasActive)
+        {
+            activeKey = entries.empty() ? "" : entries.front().key;
+            if (pendingKey == activeKey) pendingKey.clear();
+        }
     }
 };
 

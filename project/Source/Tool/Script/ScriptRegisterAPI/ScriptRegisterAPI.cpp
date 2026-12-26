@@ -196,13 +196,12 @@ namespace
 
         // ビヘイビアツリーコンポーネントを取得して切り替えをリクエスト
         auto* btComp = registry->GetComponent<BehaviorTreeComponent>(entity);
-        if (!btComp || !btComp->FindEntry(key))
+        if (!btComp || !btComp->RequestSwitch(key, false))
         {
             engine->Log(LogLevel::Warning, "BehaviorTree::Switch 失敗: 指定されたキーが見つかりません: " + key + " (Entity ID: " + std::to_string(entity) + ")");
             return false;
         }
 
-        btComp->pendingKey = key;
         return true;
     }
 
@@ -232,6 +231,59 @@ namespace
         }
 
         return true;
+    }
+
+    /// @brief 指定されたエンティティの配列をスクリプト用に作成するヘルパー
+    /// @param entities 
+    /// @return 
+    CScriptArray* CreateEntityArray(const std::vector<Entity>& entities)
+    {
+        asIScriptContext* ctx = asGetActiveContext();
+        if (!ctx) return nullptr;
+
+        asIScriptEngine* engine = ctx->GetEngine();
+        asITypeInfo* arrayType = engine->GetTypeInfoByDecl("array<Entity>");
+        CScriptArray* resultArray = CScriptArray::Create(arrayType);
+
+        for (Entity e : entities)
+        {
+            resultArray->InsertLast(&e);
+        }
+        return resultArray;
+    }
+
+    /// @brief スクリプトから球体の衝突を検索する
+    /// @param center 
+    /// @param radius 
+    /// @param layerMask 
+    /// @return 
+    CScriptArray* OverlapSphereFromScript(const Vector3& center, float radius, uint32_t layerMask)
+    {
+        auto* engine = Engine::GetInstance();
+        auto* registry = engine ? engine->GetRegistryECS() : nullptr;
+        auto* collision = engine ? engine->GetCollisionSystem() : nullptr;
+        if (!registry || !collision) return CreateEntityArray({});
+
+        SphereShape query{ center, radius };
+        auto hits = collision->OverlapShape(registry, query, layerMask, GetActiveEntity());
+        return CreateEntityArray(hits);
+    }
+
+    /// @brief スクリプトからボックスの衝突を検索する
+    /// @param center 
+    /// @param halfSize 
+    /// @param layerMask 
+    /// @return 
+    CScriptArray* OverlapBoxFromScript(const Vector3& center, const Vector3& halfSize, uint32_t layerMask)
+    {
+        auto* engine = Engine::GetInstance();
+        auto* registry = engine ? engine->GetRegistryECS() : nullptr;
+        auto* collision = engine ? engine->GetCollisionSystem() : nullptr;
+        if (!registry || !collision) return CreateEntityArray({});
+
+        AABBShape query{ center, halfSize };
+        auto hits = collision->OverlapShape(registry, query, layerMask, GetActiveEntity());
+        return CreateEntityArray(hits);
     }
 }
 
@@ -465,6 +517,29 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     scriptEngine->RegisterObjectProperty("SpotLightComponent", "float cosAngle", asOFFSET(SpotLightComponent, cosAngle));
     scriptEngine->RegisterObjectProperty("SpotLightComponent", "float cosFalloffStart", asOFFSET(SpotLightComponent, cosFalloffStart));
     RegisterComponentAccessors<SpotLightComponent>(scriptEngine, "SpotLightComponent");
+
+
+    // AudioComponent の登録（非POD型のため asOBJ_POD は付けない）
+    scriptEngine->RegisterObjectType("AudioComponent", sizeof(AudioComponent),
+        asOBJ_VALUE | asGetTypeTraits<AudioComponent>());
+
+    scriptEngine->RegisterObjectBehaviour("AudioComponent", asBEHAVE_CONSTRUCT, "void f()",
+        asFUNCTIONPR([](void* memory) { new(memory) AudioComponent(); }, (void*), void), asCALL_CDECL_OBJLAST);
+    scriptEngine->RegisterObjectBehaviour("AudioComponent", asBEHAVE_CONSTRUCT, "void f(const AudioComponent &in)",
+        asFUNCTIONPR([](void* memory, const AudioComponent& other) { new(memory) AudioComponent(other); }, (void*, const AudioComponent&), void), asCALL_CDECL_OBJFIRST);
+    scriptEngine->RegisterObjectBehaviour("AudioComponent", asBEHAVE_DESTRUCT, "void f()",
+        asFUNCTIONPR([](void* memory) { static_cast<AudioComponent*>(memory)->~AudioComponent(); }, (void*), void), asCALL_CDECL_OBJLAST);
+    scriptEngine->RegisterObjectMethod("AudioComponent", "AudioComponent& opAssign(const AudioComponent &in)",
+        asMETHODPR(AudioComponent, operator=, (const AudioComponent&), AudioComponent&), asCALL_THISCALL);
+
+    // プロパティ登録
+    scriptEngine->RegisterObjectProperty("AudioComponent", "string filePath", asOFFSET(AudioComponent, filePath));
+    scriptEngine->RegisterObjectProperty("AudioComponent", "float volume", asOFFSET(AudioComponent, volume));
+    scriptEngine->RegisterObjectProperty("AudioComponent", "float pitch", asOFFSET(AudioComponent, pitch));
+    scriptEngine->RegisterObjectProperty("AudioComponent", "bool isLoop", asOFFSET(AudioComponent, isLoop));
+    scriptEngine->RegisterObjectProperty("AudioComponent", "bool allowOverlap", asOFFSET(AudioComponent, allowOverlap));
+
+    RegisterComponentAccessors<AudioComponent>(scriptEngine, "AudioComponent");
 }
 
 /// @brief エンジンAPIをスクリプトエンジンに登録する
@@ -651,9 +726,20 @@ void Detail::ScriptRegisterAPI::RegisterInputAPI(asIScriptEngine* scriptEngine)
 /// @param scriptEngine 
 void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngine)
 {
+    // CollisionLayer enum の登録
+    scriptEngine->RegisterEnum("CollisionLayer");
+    scriptEngine->RegisterEnumValue("CollisionLayer", "None", static_cast<int>(CollisionLayer::None));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "Default", static_cast<int>(CollisionLayer::Default));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "Player", static_cast<int>(CollisionLayer::Player));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "Enemy", static_cast<int>(CollisionLayer::Enemy));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "PlayerAttack", static_cast<int>(CollisionLayer::PlayerAttack));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "EnemyAttack", static_cast<int>(CollisionLayer::EnemyAttack));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "Environment", static_cast<int>(CollisionLayer::Environment));
+    scriptEngine->RegisterEnumValue("CollisionLayer", "Interactable", static_cast<int>(CollisionLayer::Interactable));
+
     scriptEngine->SetDefaultNamespace("Collider");
 
-    // ColliderComponent の登録
+    // 有効・無効の切り替え（自身 / 指定エンティティ）
     scriptEngine->RegisterGlobalFunction("void SetEnabled(bool enabled)",
         asFUNCTIONPR([](bool enabled) {
             auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -662,7 +748,13 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
                 registry->GetComponent<ColliderComponent>(entity)->isEnabled = enabled;
             }, (bool), void), asCALL_CDECL);
 
-    // ColliderComponent の有効状態を取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(Entity target, bool enabled)",
+        asFUNCTIONPR([](Entity target, bool enabled) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
+                registry->GetComponent<ColliderComponent>(target)->isEnabled = enabled;
+            }, (Entity, bool), void), asCALL_CDECL);
+
     scriptEngine->RegisterGlobalFunction("bool IsEnabled()",
         asFUNCTIONPR([]() -> bool {
             auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -672,7 +764,15 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             return false;
             }, (), bool), asCALL_CDECL);
 
-    // ColliderComponent のトリガー状態を設定する関数の登録
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
+                return registry->GetComponent<ColliderComponent>(target)->isEnabled;
+            return false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    // トリガー・オフセット設定（自身 / 指定エンティティ）
     scriptEngine->RegisterGlobalFunction("void SetTrigger(bool isTrigger)",
         asFUNCTIONPR([](bool isTrigger) {
             auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -680,8 +780,7 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             if (registry && registry->HasComponent<ColliderComponent>(entity))
                 registry->GetComponent<ColliderComponent>(entity)->isTrigger = isTrigger;
             }, (bool), void), asCALL_CDECL);
-    
-    // ColliderComponent のオフセットを設定する関数の登録
+
     scriptEngine->RegisterGlobalFunction("void SetOffset(const Vector3 &in offset)",
         asFUNCTIONPR([](const Vector3& offset) {
             auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -689,6 +788,67 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             if (registry && registry->HasComponent<ColliderComponent>(entity))
                 registry->GetComponent<ColliderComponent>(entity)->offset = offset;
             }, (const Vector3&), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetOffset(Entity target, const Vector3 &in offset)",
+        asFUNCTIONPR([](Entity target, const Vector3& offset) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
+                registry->GetComponent<ColliderComponent>(target)->offset = offset;
+            }, (Entity, const Vector3&), void), asCALL_CDECL);
+
+    // レイヤー・マスク操作
+    scriptEngine->RegisterGlobalFunction("void SetLayer(uint layer)",
+        asFUNCTIONPR([](uint32_t layer) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                registry->GetComponent<ColliderComponent>(entity)->layer = layer;
+            }, (uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer(Entity target)",
+        asFUNCTIONPR([](Entity target) -> uint32_t {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
+                return registry->GetComponent<ColliderComponent>(target)->layer;
+            return 0;
+            }, (Entity), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetMask(uint mask)",
+        asFUNCTIONPR([](uint32_t mask) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ColliderComponent>(entity))
+                registry->GetComponent<ColliderComponent>(entity)->mask = mask;
+            }, (uint32_t), void), asCALL_CDECL);
+
+    // 形状サイズ変更（球・ボックス）
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(Entity target, float radius)",
+        asFUNCTIONPR([](Entity target, float radius) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
+            {
+                auto* col = registry->GetComponent<ColliderComponent>(target);
+                if (auto* sphere = std::get_if<SphereShape>(&col->localShape))
+                    sphere->radius = radius;
+            }
+            }, (Entity, float), void), asCALL_CDECL);
+
+    // 即時範囲判定：球（攻撃判定・索敵などに使用）
+    scriptEngine->RegisterGlobalFunction("array<Entity>@ OverlapSphere(const Vector3 &in center, float radius, uint layerMask = 0xFFFFFFFF)",
+        asFUNCTION(OverlapSphereFromScript), asCALL_CDECL);
+
+    // 即時範囲判定：AABBボックス
+    scriptEngine->RegisterGlobalFunction("array<Entity>@ OverlapBox(const Vector3 &in center, const Vector3 &in halfSize, uint layerMask = 0xFFFFFFFF)",
+        asFUNCTION(OverlapBoxFromScript), asCALL_CDECL);
+
+    // 指定エンティティの TakeDamage(int) を呼び出す
+    scriptEngine->RegisterGlobalFunction("bool ApplyDamage(Entity target, int damage)",
+        asFUNCTIONPR([](Entity target, int damage) -> bool {
+            auto* engine = Engine::GetInstance();
+            auto* scriptSystem = engine ? engine->GetScriptSystem() : nullptr;
+            if (!scriptSystem) return false;
+            return scriptSystem->CallIntArgVoidMethod(target, "TakeDamage", damage);
+            }, (Entity, int), bool), asCALL_CDECL);
 
     scriptEngine->SetDefaultNamespace("");
 }
@@ -718,6 +878,199 @@ void Detail::ScriptRegisterAPI::RegisterPrefabAPI(asIScriptEngine* scriptEngine)
     // 自身のエンティティIDを取得
     scriptEngine->RegisterGlobalFunction("Entity GetSelfEntity()",
         asFUNCTION(GetActiveEntity), asCALL_CDECL);
+}
+
+/// @brief オーディオ関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterAudioAPI(asIScriptEngine* scriptEngine)
+{
+    scriptEngine->SetDefaultNamespace("Audio");
+
+    // 再生（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Play()",
+        asFUNCTIONPR([]() {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->PlayAudio(GetActiveEntity());
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Play(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->PlayAudio(target);
+            }, (Entity), void), asCALL_CDECL);
+
+    // 停止（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Stop()",
+        asFUNCTIONPR([]() {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->StopAudio(GetActiveEntity());
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Stop(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->StopAudio(target);
+            }, (Entity), void), asCALL_CDECL);
+
+    // 再生中判定（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("bool IsPlaying()",
+        asFUNCTIONPR([]() -> bool {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                return audio->IsPlaying(GetActiveEntity());
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsPlaying(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                return audio->IsPlaying(target);
+            return false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    // 音量設定（再生中にも即時反映）
+    scriptEngine->RegisterGlobalFunction("void SetVolume(float volume)",
+        asFUNCTIONPR([](float volume) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->SetVolume(GetActiveEntity(), volume);
+            }, (float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetVolume(Entity target, float volume)",
+        asFUNCTIONPR([](Entity target, float volume) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->SetVolume(target, volume);
+            }, (Entity, float), void), asCALL_CDECL);
+
+    // ピッチ設定（再生中にも即時反映）
+    scriptEngine->RegisterGlobalFunction("void SetPitch(float pitch)",
+        asFUNCTIONPR([](float pitch) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->SetPitch(GetActiveEntity(), pitch);
+            }, (float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetPitch(Entity target, float pitch)",
+        asFUNCTIONPR([](Entity target, float pitch) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->SetPitch(target, pitch);
+            }, (Entity, float), void), asCALL_CDECL);
+
+    // ループ・重複再生の設定
+    scriptEngine->RegisterGlobalFunction("void SetLoop(bool isLoop)",
+        asFUNCTIONPR([](bool isLoop) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<AudioComponent>(entity))
+                registry->GetComponent<AudioComponent>(entity)->isLoop = isLoop;
+            }, (bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetAllowOverlap(bool allowOverlap)",
+        asFUNCTIONPR([](bool allowOverlap) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<AudioComponent>(entity))
+                registry->GetComponent<AudioComponent>(entity)->allowOverlap = allowOverlap;
+            }, (bool), void), asCALL_CDECL);
+
+    // 音声ファイルの差し替え
+    scriptEngine->RegisterGlobalFunction("bool SetFile(const string &in filePath)",
+        asFUNCTIONPR([](const std::string& filePath) -> bool {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                return audio->SetAudioFile(GetActiveEntity(), filePath);
+            return false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool SetFile(Entity target, const string &in filePath)",
+        asFUNCTIONPR([](Entity target, const std::string& filePath) -> bool {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                return audio->SetAudioFile(target, filePath);
+            return false;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    // ワンショット再生（コンポーネント不要でSEを鳴らす）
+    scriptEngine->RegisterGlobalFunction("void PlayOneShot(const string &in filePath, float volume = 1.0f, float pitch = 1.0f)",
+        asFUNCTIONPR([](const std::string& filePath, float volume, float pitch) {
+            if (auto* audio = Engine::GetInstance()->GetAudioSystem())
+                audio->PlayOneShot(filePath, volume, pitch);
+            }, (const std::string&, float, float), void), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief シーン関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterSceneAPI(asIScriptEngine* scriptEngine)
+{
+    scriptEngine->SetDefaultNamespace("Scene");
+
+    // 指定したシーンへ遷移を予約する
+    scriptEngine->RegisterGlobalFunction("bool Load(const string &in sceneName)",
+        asFUNCTIONPR([](const std::string& sceneName) -> bool {
+            auto* engine = Engine::GetInstance();
+            auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+            auto* sceneManager = renderContext ? renderContext->GetSceneManager() : nullptr;
+            if (!sceneManager) return false;
+
+            if (sceneName.empty() || !sceneManager->HasScene(sceneName))
+            {
+                engine->Log(LogLevel::Warning, "Scene::Load 失敗: 未登録のシーン名が指定されました : " + sceneName);
+                return false;
+            }
+
+            sceneManager->LoadScene(sceneName);
+            return true;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    // 現在のシーンを再読み込みする
+    scriptEngine->RegisterGlobalFunction("void Reload()",
+        asFUNCTIONPR([]() {
+            auto* engine = Engine::GetInstance();
+            auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+            auto* sceneManager = renderContext ? renderContext->GetSceneManager() : nullptr;
+            if (sceneManager)
+            {
+                sceneManager->ReloadCurrentScene();
+            }
+            }, (), void), asCALL_CDECL);
+
+    // 現在のシーン名を取得する
+    scriptEngine->RegisterGlobalFunction("string GetCurrentName()",
+        asFUNCTIONPR([]() -> std::string {
+            auto* engine = Engine::GetInstance();
+            auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+            auto* sceneManager = renderContext ? renderContext->GetSceneManager() : nullptr;
+            if (sceneManager)
+            {
+                return sceneManager->GetCurrentSceneName();
+            }
+            return "";
+            }, (), std::string), asCALL_CDECL);
+
+    // 指定したシーンが存在するか確認する
+    scriptEngine->RegisterGlobalFunction("bool Exists(const string &in sceneName)",
+        asFUNCTIONPR([](const std::string& sceneName) -> bool {
+            auto* engine = Engine::GetInstance();
+            auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+            auto* sceneManager = renderContext ? renderContext->GetSceneManager() : nullptr;
+            if (sceneManager)
+            {
+                return sceneManager->HasScene(sceneName);
+            }
+            return false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    // シーン遷移が予約中かどうかを取得する
+    scriptEngine->RegisterGlobalFunction("bool IsTransitioning()",
+        asFUNCTIONPR([]() -> bool {
+            auto* engine = Engine::GetInstance();
+            auto* renderContext = engine ? engine->GetRenderContext() : nullptr;
+            auto* sceneManager = renderContext ? renderContext->GetSceneManager() : nullptr;
+            if (sceneManager)
+            {
+                return sceneManager->IsTransitionPending();
+            }
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
 }
 
 /// @brief AI関連のAPIをスクリプトエンジンに登録する
@@ -791,6 +1144,17 @@ void Detail::ScriptRegisterAPI::RegisterAIAPI(asIScriptEngine* scriptEngine)
             }
             return false;
             }, (const std::string&), bool), asCALL_CDECL);
+
+    // 指定エンティティに指定キーのエントリが存在するか確認する
+    scriptEngine->RegisterGlobalFunction("bool HasKey(Entity target, const string &in key)",
+        asFUNCTIONPR([](Entity target, const std::string& key) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<BehaviorTreeComponent>(target))
+            {
+                return registry->GetComponent<BehaviorTreeComponent>(target)->FindEntry(key) != nullptr;
+            }
+            return false;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
 
     // 切り替え予約をキャンセルする
     scriptEngine->RegisterGlobalFunction("void CancelSwitch()",

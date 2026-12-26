@@ -690,6 +690,12 @@ void Detail::ScriptManager::RegisterEngineAPI()
     // Prefab API の登録
     ScriptRegisterAPI::RegisterPrefabAPI(scriptEngine_);
 
+    // Audio API の登録
+    ScriptRegisterAPI::RegisterAudioAPI(scriptEngine_);
+
+    // Scene API の登録
+    ScriptRegisterAPI::RegisterSceneAPI(scriptEngine_);
+
     // AI API の登録
     ScriptRegisterAPI::RegisterAIAPI(scriptEngine_);
 

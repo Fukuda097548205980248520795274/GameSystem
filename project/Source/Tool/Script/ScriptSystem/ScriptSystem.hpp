@@ -166,6 +166,14 @@ namespace Detail
         bool InitializeEntityTree(RegistryECS* registry, Entity rootEntity);
 
 
+        /// @brief 指定エンティティのスクリプトのメソッドを呼び出す（引数なし、戻り値なし）
+        /// @param target 
+        /// @param methodName 
+        /// @param arg 
+        /// @return 
+        bool CallIntArgVoidMethod(Entity target, const std::string& methodName, int arg);
+
+
 	private:
 
 		/// @brief 初期化
