@@ -952,6 +952,9 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         IM_ASSERT(payload->DataSize == sizeof(Detail::AudioHandle));
                         Detail::AudioHandle droppedHandle = *(const Detail::AudioHandle*)payload->Data;
                         audio->audioHandle = droppedHandle;
+
+                        // エンジンからAudioSystemを取得してファイルパスを更新
+                        audio->filePath = engine->GetAudioSystem()->GetFilePath(droppedHandle);
                     }
                     ImGui::EndDragDropTarget();
                 }

@@ -344,6 +344,13 @@ void Detail::AudioStore::StopAudio(PlayHandle hPlay)
 	}
 }
 
+/// @brief 全ての音声を停止する
+void Detail::AudioStore::StopAllAudio()
+{
+    // 再生中の音声を停止して破棄する
+    playTable_.clear();
+}
+
 /// @brief オーディオを再生されているかどうか
 /// @param handle 
 /// @return 

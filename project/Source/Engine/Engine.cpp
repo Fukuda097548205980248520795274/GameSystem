@@ -125,6 +125,12 @@ void Engine::NewFrame()
 		pendingRestoreRegistry_ = nullptr;
         pendingDestroyEntities_.clear();
 
+        // 復元後のレジストリに残った再生ハンドルも含めて停止・クリアする
+        if (audioSystem_)
+        {
+            audioSystem_->StopAllAudio();
+        }
+
         // 復元後のレジストリに各種リソース解放・カウント減算コールバックを再登録
         renderContext_->BindRegistryCallbacks(registry_.get());
 
@@ -197,6 +203,9 @@ void Engine::StopExecution()
 	if (logger_) logger_->Logging(LogLevel::Warning, "スクリプトエラーにより実行を停止し、エディタモードに戻りました。");
 #else
 
+    // 終了前に全サウンドを停止する
+    if (audioSystem_) audioSystem_->StopAllAudio();
+
 	// リリース版ではウィンドウを閉じる
 	if (logger_) logger_->Logging(LogLevel::Error, "致命的なエラーが発生したため、アプリケーションを終了します。");
 	CloseWindow(); // ウィンドウアプリケーションに終了要求を送る
@@ -212,6 +221,24 @@ void Engine::ResetDeltaTime()
 
     // デルタタイムを初期化（60FPS相当）
     deltaTime_ = 1.0f / 60.0f;
+}
+
+/// @brief プレイ状態を設定
+/// @param state 
+void Engine::SetPlayState(PlayState state)
+{
+    // 前回の状態を保存しておく
+    PlayState prevState = playState_;
+    playState_ = state;
+
+    // エディタモードに切り替わった場合、全ての音声を停止する
+    if (prevState != PlayState::Editor && state == PlayState::Editor)
+    {
+        if (audioSystem_)
+        {
+            audioSystem_->StopAllAudio();
+        }
+    }
 }
 
 /// @brief 初期化

@@ -118,6 +118,31 @@ void Detail::AudioSystem::StopAudio(Entity entity)
 	audioComponent->playHandles.clear();
 }
 
+/// @brief 全ての音声を停止する
+void Detail::AudioSystem::StopAllAudio()
+{
+    // オーディオストアの全ての音声を停止する
+    if (audioStore_)
+    {
+        audioStore_->StopAllAudio();
+    }
+
+    // 全エンティティが保持している再生ハンドルもクリアする
+    auto engine = Engine::GetInstance();
+    if (!engine) return;
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry) return;
+
+    // AudioComponentを持つすべてのエンティティのプレイハンドルをクリアする
+    if (auto* audioArray = registry->GetComponentArray<AudioComponent>())
+    {
+        for (auto& audioComponent : audioArray->GetData())
+        {
+            audioComponent.playHandles.clear();
+        }
+    }
+}
 
 /// @brief 再生中かどうかを取得する
 /// @param entity 

@@ -16,6 +16,18 @@ class Player
     // 旋回速度（ラジアン/秒）
     float turnSpeed_ = 10.0f;
 
+    // ロックオン可能な最大距離
+    float lockOnRange_ = 15.0f;
+
+    // ロックオンが自動解除される距離
+    float lockOnBreakRange_ = 20.0f;
+
+    // ロックオン中の移動速度倍率（1.0で通常と同じ）
+    float lockOnMoveSpeedRate_ = 0.85f;
+
+    // ほぼ同じ距離とみなして視線方向を優先する許容幅（0.0にすると厳密な距離優先）
+    float lockOnDistanceTieThreshold_ = 1.0f;
+
     // 初期HP
     int currentHp_ = 100;
 
@@ -64,6 +76,7 @@ class Player
         // プレイヤーが死亡している場合は操作を受け付けない
         if (health_.IsDead(currentHp_))
         {
+            controller_.ClearLockOn();
             return;
         }
 
@@ -72,14 +85,14 @@ class Player
         {
             if (!inventory_.IsBoxOpen())
             {
-                // ボックスを開くときは攻撃を中断
+                // ボックスを開くときは攻撃・ロックオンを中断
                 if (ComboTree::IsAttacking())
                 {
                     ComboTree::Reset();
                 }
 
-                // 入力をクリアしておく（ボックスを開いた瞬間に攻撃入力が入るのを防ぐ）
                 ComboTree::ClearInput();
+                controller_.ClearLockOn();
             }
 
             inventory_.ToggleBox();
@@ -96,15 +109,23 @@ class Player
         // インタラクト処理（拾う・調べる）
         if (TryInteract())
         {
-			// インタラクト処理を行った場合は、通常の攻撃・回避入力は受け付けない
             return;
         }
 
         // 通常時：X / Y / B スロットの装備使用チェック
         UpdateEquipActionInput();
 
-        // 移動・回避の更新
-        controller_.Update(moveSpeed_, turnSpeed_, avoidTime_, avoidDistance_, playerCamera_);
+        // 移動・回避・ロックオンの更新
+        controller_.Update(
+            moveSpeed_,
+            turnSpeed_,
+            avoidTime_,
+            avoidDistance_,
+            playerCamera_,
+            lockOnRange_,
+            lockOnBreakRange_,
+            lockOnMoveSpeedRate_,
+            lockOnDistanceTieThreshold_);
     }
 
     // ダメージ処理

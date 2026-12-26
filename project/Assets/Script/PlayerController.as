@@ -6,6 +6,14 @@ class PlayerController
 	private Vector3 avoidStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
 	private Vector3 avoidEndPos_ = Vector3(0.0f, 0.0f, 0.0f);
 
+	// ロックオン状態
+	private bool isLockOn_ = false;
+	private Entity lockOnTarget_;
+	private bool prevLockOnPressed_ = false;
+
+	// 左トリガーの押下判定閾値
+	private float lockOnTriggerThreshold_ = 0.3f;
+
 	PlayerController()
 	{
 	}
@@ -17,13 +25,28 @@ class PlayerController
 		avoidDuration_ = 0.0f;
 		avoidStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
 		avoidEndPos_ = Vector3(0.0f, 0.0f, 0.0f);
+
+		ClearLockOn();
+		prevLockOnPressed_ = false;
 	}
 
 	// 更新処理
-	void Update(float moveSpeed, float turnSpeed, float avoidTime, float avoidDistance, Entity playerCamera)
+	void Update(
+		float moveSpeed,
+		float turnSpeed,
+		float avoidTime,
+		float avoidDistance,
+		Entity playerCamera,
+		float lockOnRange,
+		float lockOnBreakRange,
+		float lockOnMoveSpeedRate,
+		float lockOnDistanceTieThreshold)
 	{
 		float dt = GetDeltaTime();
 		TransformComponent playerTransform = GetTransformComponent();
+
+		// ロックオン状態の更新（入力チェック・ターゲットの生存/距離チェック）
+		UpdateLockOn(playerTransform, lockOnRange, lockOnBreakRange, lockOnDistanceTieThreshold);
 
 		// すでに回避中なら回避の更新のみ行う
 		if (IsAvoiding())
@@ -33,10 +56,19 @@ class PlayerController
 			return;
 		}
 
-		// 移動入力を取得（入力がなければ何もしない）
+		// 移動入力を取得
 		Vector2 inputMove = GetMoveInput();
-		if (inputMove.x == 0.0f && inputMove.y == 0.0f)
+		bool hasMoveInput = (inputMove.x != 0.0f || inputMove.y != 0.0f);
+
+		// 移動入力がない場合
+		if (!hasMoveInput)
 		{
+			// ロックオン中かつ攻撃中でなければ、その場でターゲットの方を向き続ける
+			if (isLockOn_ && !ComboTree::IsAttacking())
+			{
+				FaceTarget(playerTransform, lockOnTarget_, turnSpeed, dt);
+				SetTransformComponent(playerTransform);
+			}
 			return;
 		}
 
@@ -63,8 +95,17 @@ class PlayerController
 			return;
 		}
 
-		// 通常の移動・旋回を更新
-		UpdateMove(playerTransform, moveDir, moveSpeed, turnSpeed, dt);
+		// 移動・旋回を更新
+		if (isLockOn_)
+		{
+			// ロックオン中：ターゲットの方を向きながらストレイフ移動
+			UpdateLockOnMove(playerTransform, moveDir, moveSpeed * lockOnMoveSpeedRate, turnSpeed, dt);
+		}
+		else
+		{
+			// 通常時：移動方向へ旋回しながら移動
+			UpdateMove(playerTransform, moveDir, moveSpeed, turnSpeed, dt);
+		}
 
 		// 更新したTransformComponentを反映
 		SetTransformComponent(playerTransform);
@@ -76,12 +117,191 @@ class PlayerController
 		return avoidTimer_ > 0.0f;
 	}
 
+	// ロックオン中かどうか
+	bool IsLockingOn() const
+	{
+		return isLockOn_;
+	}
 
+	// 現在のロックオン対象を取得
+	Entity GetLockOnTarget() const
+	{
+		return lockOnTarget_;
+	}
+
+	// ロックオンを解除
+	void ClearLockOn()
+	{
+		isLockOn_ = false;
+		lockOnTarget_ = Entity();
+	}
+
+
+
+	// ==========================================
+	// ロックオン処理
+	// ==========================================
+
+	// ロックオン入力とターゲット状態の更新
+	private void UpdateLockOn(const TransformComponent &in playerTransform,float lockOnRange,float lockOnBreakRange,float distanceTieThreshold)
+	{
+		bool isPressed = IsLockOnPressed();
+		bool isTriggered = (isPressed && !prevLockOnPressed_);
+		prevLockOnPressed_ = isPressed;
+
+		// トリガーを離したらロックオン解除
+		if (!isPressed)
+		{
+			if (isLockOn_)
+			{
+				ClearLockOn();
+			}
+			return;
+		}
+
+		// トリガーを押した瞬間にターゲットを検索してロックオン
+		if (isTriggered)
+		{
+			Entity found;
+			if (FindBestLockOnTarget(playerTransform, lockOnRange, distanceTieThreshold, found))
+			{
+				lockOnTarget_ = found;
+				isLockOn_ = true;
+			}
+			else
+			{
+				ClearLockOn();
+			}
+			return;
+		}
+
+		// 押し続けている間は、ターゲットがまだ生存かつ解除距離内にあるか確認
+		if (isLockOn_)
+		{
+			if (!IsTargetStillValid(playerTransform.position, lockOnTarget_, lockOnBreakRange))
+			{
+				ClearLockOn();
+			}
+		}
+	}
+
+	// 最も近く、次に視線方向に近い敵を検索する
+	private bool FindBestLockOnTarget(const TransformComponent &in playerTransform,float lockOnRange,float distanceTieThreshold,Entity &out bestTarget)
+	{
+		// ロックオン範囲内の敵を検索
+		array<Entity>@ candidates = Collider::OverlapSphere(playerTransform.position,lockOnRange,CollisionLayer::Enemy);
+
+		// 候補がいない場合は失敗
+		if (candidates is null || candidates.length() == 0)
+		{
+			return false;
+		}
+
+		// プレイヤーの現在の視線方向（水平面）
+		float yaw = playerTransform.rotation.y;
+		Vector3 forward = Vector3(sin(yaw), 0.0f, cos(yaw));
+
+		bool foundAny = false;
+		float bestDist = 0.0f;
+		float bestDot = -2.0f;
+
+		for (uint i = 0; i < candidates.length(); ++i)
+		{
+			Entity candidate = candidates[i];
+			TransformComponent targetTransform = GetTransformComponent(candidate);
+
+			Vector3 toTarget = targetTransform.position - playerTransform.position;
+			toTarget.y = 0.0f;
+
+			float distSq = toTarget.x * toTarget.x + toTarget.z * toTarget.z;
+			float dist = sqrt(distSq);
+
+			// 視線方向との一致度（-1.0 ～ 1.0、大きいほど視線方向に近い）
+			float dot = 1.0f;
+			if (dist > 0.0001f)
+			{
+				dot = (toTarget.x * forward.x + toTarget.z * forward.z) / dist;
+			}
+
+			// 候補がまだ見つかっていない場合は、最初の候補を暫定的に採用
+			if (!foundAny)
+			{
+				foundAny = true;
+				bestTarget = candidate;
+				bestDist = dist;
+				bestDot = dot;
+				continue;
+			}
+
+			
+			// 距離の差を計算
+			float distDiff = dist - bestDist;
+
+			// 距離優先でターゲットを選択するが、距離がほぼ同じ場合は視線方向を優先する
+			if (distDiff < -distanceTieThreshold)
+			{
+				bestTarget = candidate;
+				bestDist = dist;
+				bestDot = dot;
+			}
+			else if (distDiff <= distanceTieThreshold && dot > bestDot)
+			{
+				// 距離がほぼ同じ場合は視線方向を優先
+				bestTarget = candidate;
+				bestDist = dist;
+				bestDot = dot;
+			}
+		}
+
+		return foundAny;
+	}
+
+	// ターゲットが破棄されておらず、解除距離内にいるか確認する
+	private bool IsTargetStillValid(const Vector3 &in playerPos, Entity target, float breakRange)
+	{
+		array<Entity>@ hits = Collider::OverlapSphere(playerPos, breakRange, CollisionLayer::Enemy);
+		if (hits is null)
+		{
+			return false;
+		}
+
+		// ターゲットがまだヒットリストに含まれているか確認
+		for (uint i = 0; i < hits.length(); ++i)
+		{
+			if (hits[i] == target)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// ターゲットの方向へ滑らかに旋回する
+	private void FaceTarget(TransformComponent &inout transform, Entity target, float turnSpeed, float dt)
+	{
+		TransformComponent targetTransform = GetTransformComponent(target);
+		Vector3 toTarget = targetTransform.position - transform.position;
+		toTarget.y = 0.0f;
+
+		if (toTarget.x * toTarget.x + toTarget.z * toTarget.z <= 0.0001f)
+		{
+			return;
+		}
+
+		float targetYaw = atan2(toTarget.x, toTarget.z);
+		transform.rotation.y = LerpAngle(transform.rotation.y, targetYaw, turnSpeed * dt);
+	}
+
+
+
+	// ==========================================
+	// 移動・回避処理
+	// ==========================================
 
 	// 回避の開始
 	private void StartAvoid(TransformComponent &inout transform, const Vector3 &in moveDir, float avoidTime, float avoidDistance)
 	{
-		// 回避の開始位置と終了位置を設定
 		avoidDuration_ = avoidTime;
 		avoidTimer_ = avoidTime;
 		avoidStartPos_ = transform.position;
@@ -94,22 +314,15 @@ class PlayerController
 	// 回避中の位置更新
 	private void UpdateAvoid(TransformComponent &inout transform, float dt)
 	{
-		// 回避タイマーの更新
 		avoidTimer_ -= dt;
-
-		// 回避タイマーが負になった場合は0に補正
 		if (avoidTimer_ < 0.0f)
 		{
 			avoidTimer_ = 0.0f;
 		}
 
-		const float kPI = 3.14159265f;
-
-		// 回避の進行度を計算（0.0～1.0）
 		float t = (avoidDuration_ > 0.0f) ? (1.0f - (avoidTimer_ / avoidDuration_)) : 1.0f;
 		float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
-		// 回避中の位置を補間して更新
 		transform.position = (1.0f - easing) * avoidStartPos_ + easing * avoidEndPos_;
 	}
 
@@ -121,42 +334,49 @@ class PlayerController
 		transform.position += moveDir * moveSpeed * dt;
 	}
 
+	// ロックオン中のストレイフ移動・旋回更新
+	private void UpdateLockOnMove(TransformComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
+	{
+		FaceTarget(transform, lockOnTarget_, turnSpeed, dt);
+		transform.position += moveDir * moveSpeed * dt;
+	}
+
 	// カメラ基準の移動方向ベクトルを計算
 	private Vector3 CalculateMoveDirection(const Vector2 &in inputMove, Entity playerCamera)
 	{
 		TransformComponent cameraTransform = GetTransformComponent(playerCamera);
 		PivotPointComponent cameraPivot = GetPivotPointComponent(playerCamera);
 
-		// カメラの前方向ベクトルを計算（Y軸は無視）
 		Vector3 cameraForward = cameraPivot.pivotPoint - cameraTransform.position;
 		cameraForward.y = 0.0f;
 
-		// カメラの前方向がゼロベクトルの場合は、ワールド座標の前方向を使用
 		if (cameraForward.x == 0.0f && cameraForward.z == 0.0f)
 		{
 			cameraForward = Vector3(0.0f, 0.0f, 1.0f);
 		}
 		else
 		{
-			// カメラの前方向を正規化
 			cameraForward = cameraForward.Normalize();
 		}
 
-		// カメラの右方向ベクトルを計算
 		Vector3 cameraRight = Vector3(cameraForward.z, 0.0f, -cameraForward.x);
 		return (cameraForward * inputMove.y + cameraRight * inputMove.x).Normalize();
 	}
 
+
+
+	// ==========================================
+	// 入力ヘルパー
+	// ==========================================
+
 	// 移動入力の取得
 	private Vector2 GetMoveInput()
 	{
-		// ゲームパッド入力
 		if (Input::IsGamepadEnable())
 		{
 			return Input::GetGamepadLeftStick();
 		}
 
-		// キーボード入力
 		Vector2 move = Vector2(0.0f, 0.0f);
 		if (Input::GetKeyPress(Key::W)) { move.y += 1.0f; }
 		if (Input::GetKeyPress(Key::S)) { move.y -= 1.0f; }
@@ -169,14 +389,23 @@ class PlayerController
 	// 回避ボタンのトリガー判定
 	private bool IsAvoidTriggered()
 	{
-		// ゲームパッドのAボタンを回避ボタンとして使用
 		if (Input::IsGamepadEnable())
 		{
 			return Input::GetGamepadButtonTrigger(GamepadButton::A);
 		}
 
-		// キーボードのSpaceキーを回避ボタンとして使用
 		return Input::GetKeyTrigger(Key::Space);
+	}
+
+	// ロックオン入力の押下判定（ゲームパッド：左トリガー、キーボード：左Shift）
+	private bool IsLockOnPressed()
+	{
+		if (Input::IsGamepadEnable())
+		{
+			return Input::GetGamepadLeftTrigger() >= lockOnTriggerThreshold_;
+		}
+
+		return Input::GetKeyPress(Key::LShift);
 	}
 
 	// 最短経路で角度を補間するヘルパー

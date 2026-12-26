@@ -36,6 +36,9 @@ namespace Detail
         /// @param hPlay 
         void StopAudio(PlayHandle hPlay);
 
+        /// @brief 全ての音声を停止する
+        void StopAllAudio();
+
         /// @brief 音声が流れているかどうか
         /// @param hPlay 
         /// @return 

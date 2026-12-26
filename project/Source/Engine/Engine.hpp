@@ -283,7 +283,7 @@ public:
 
 	/// @brief プレイ状態を設定
 	/// @param state 
-	void SetPlayState(PlayState state) { playState_ = state; }
+    void SetPlayState(PlayState state);
 
 	/// @brief ECSレジストリを設定する
 	/// @param registry 

@@ -41,6 +41,9 @@ namespace Detail
 		/// @brief 停止
 		void StopAudio(Entity entity);
 
+        /// @brief 全ての音声を停止する
+        void StopAllAudio();
+
         /// @brief オーディオストアを取得する
         /// @return 
         AudioStore* GetAudioStore() { return audioStore_.get(); }
@@ -72,6 +75,11 @@ namespace Detail
         /// @param pitch 
         /// @return 
         PlayHandle PlayOneShot(const std::string& filePath, float volume = 1.0f, float pitch = 1.0f);
+
+        /// @brief ファイルパスを取得する
+        /// @param audioHandle 
+        /// @return 
+        std::string GetFilePath(Detail::AudioHandle audioHandle) const { return audioStore_->GetFilePath(audioHandle); }
 
 
 	private:
