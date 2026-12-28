@@ -23,7 +23,8 @@ void Detail::ECSEditor::DrawHierarchy()
             if (ImGui::MenuItem("空のプレハブ"))
             {
                 Entity prefab = registry_->CreateEntity();
-                registry_->AddComponent<TransformComponent>(prefab, TransformComponent{});
+                registry_->AddComponent<
+                >(prefab, TransformComponent{});
                 registry_->AddComponent<PrefabRenderComponent>(prefab, PrefabRenderComponent{});
                 registry_->AddComponent<TagComponent>(prefab, TagComponent{ "NewPrefab" });
                 selectedEntity_ = prefab;

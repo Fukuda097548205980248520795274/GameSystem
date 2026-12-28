@@ -1169,6 +1169,9 @@ Matrix4x4 Detail::PrefabRenderSystem::CalculateGlobalWorldMatrix(Entity entity, 
     auto transform = registry->GetComponent<TransformComponent>(entity);
     if (!transform) return Matrix4x4(); // TransformComponentが存在しない場合は単位行列を返す
 
+    auto shakeComp = registry->GetComponent<ShakeComponent>(entity);
+    Vector3 shakeOffset = shakeComp ? shakeComp->GetShakeOffset() : Vector3(0.0f, 0.0f, 0.0f);
+
     // 自身のローカル行列を計算
     Quaternion rotation =
         ToQuaternion(transform->rotation.z, Vector3(0.0f, 0.0f, 1.0f)) *
@@ -1176,7 +1179,7 @@ Matrix4x4 Detail::PrefabRenderSystem::CalculateGlobalWorldMatrix(Entity entity, 
         ToQuaternion(transform->rotation.x, Vector3(1.0f, 0.0f, 0.0f));
 
     // ローカル行列を計算
-    Matrix4x4 localWorld = Make3DAffineMatrix4x4(transform->scale, rotation, transform->position);
+    Matrix4x4 localWorld = Make3DAffineMatrix4x4(transform->scale, rotation, transform->position + shakeOffset);
 
 
 

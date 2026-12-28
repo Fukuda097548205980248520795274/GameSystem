@@ -163,6 +163,9 @@ void Engine::PostDraw()
         // ワールドタイムの更新
         UpdateWorldTime();
 
+        // シェイクの更新
+        UpdateShake();
+
 		// スクリプトシステムの更新
 		scriptSystem_->Update(registry_.get());
 
@@ -348,6 +351,35 @@ void Engine::UpdateWorldTime()
             // 時間が0未満になった場合、日数を戻す
             time.currentHour += 24.0f;
             time.dayCount--;
+        }
+    }
+}
+
+/// @brief シェイクを更新する
+void Engine::UpdateShake()
+{
+    auto* shakeArray = registry_->GetComponentArray<ShakeComponent>();
+    auto& data = shakeArray->GetData();
+
+    // シーンに ShakeComponent を持つエンティティがなければ何もしない
+    if (data.empty()) return;
+
+    // デルタタイムを取得
+    float deltaTime = GetDeltaTime();
+
+    // 各 ShakeComponent の経過時間を更新
+    for (auto& shake : data)
+    {
+        // 経過時間が持続時間を超えていない場合、経過時間を更新
+        if (shake.elapsedTime < shake.duration)
+        {
+            shake.elapsedTime += deltaTime;
+
+            // 経過時間が持続時間を超えた場合、持続時間に制限
+            if (shake.elapsedTime > shake.duration)
+            {
+                shake.elapsedTime = shake.duration;
+            }
         }
     }
 }

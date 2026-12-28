@@ -32,6 +32,11 @@ void Detail::CameraSystem::Update()
 	// TransformComponentを取得する
 	auto transform = registry->GetComponent<TransformComponent>(currentEntity_);
 	if (!transform) return;
+
+    // ShakeComponentを取得する
+    auto shakeComp = registry->GetComponent<ShakeComponent>(currentEntity_);
+    Vector3 shakeOffset(0.0f, 0.0f, 0.0f);
+    if (shakeComp) shakeOffset = shakeComp->GetShakeOffset();
 	
 	// 回転をクォータニオンに変換する
 	Quaternion rotationQuat = 
@@ -40,7 +45,7 @@ void Detail::CameraSystem::Update()
 		ToQuaternion(transform->rotation.x, Vector3(1.0f, 0.0f, 0.0f));
 
 	// カメラ行列
-	cameraMatrix_ = Make3DAffineMatrix4x4(transform->scale, rotationQuat, transform->position);
+	cameraMatrix_ = Make3DAffineMatrix4x4(transform->scale, rotationQuat, transform->position + shakeOffset);
 
 	// ビュー行列はカメラ行列の逆行列
 	viewMatrix_ = cameraMatrix_.Inverse();

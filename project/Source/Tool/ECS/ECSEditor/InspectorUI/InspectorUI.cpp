@@ -1231,6 +1231,16 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Checkbox("一時停止", &worldTime->isPaused);
             });
 
+        // ShakeComponent
+        DrawComponent<ShakeComponent>(entity, "シェイク", [this, engine](ShakeComponent* shake)
+            {
+                ImGui::DragFloat("強さ", &shake->intensity, 0.01f, 0.0f, 100.0f);
+                ImGui::DragFloat("持続時間", &shake->duration, 0.01f, 0.0f, 100.0f);
+
+                // シェイク開始ボタン
+                if (ImGui::Button("シェイクを開始", ImVec2(-1, 0))) { shake->Shake(); }
+            });
+
         // BehaviorTreeComponent
         DrawComponent<BehaviorTreeComponent>(entity, "ビヘイビアツリー (AI)", [this, engine , entity](BehaviorTreeComponent* bt)
             {
@@ -2074,6 +2084,9 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
             if (!registry_->HasComponent<WorldTimeComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
                 registry_->AddComponent<WorldTimeComponent>(entity, WorldTimeComponent{});
+
+            if (!registry_->HasComponent<ShakeComponent>(entity) && ImGui::MenuItem("シェイク"))
+                registry_->AddComponent<ShakeComponent>(entity, ShakeComponent{});
 
             if (!registry_->HasComponent<BehaviorTreeComponent>(entity) && ImGui::MenuItem("ビヘイビアツリー (AI)"))
                 registry_->AddComponent<BehaviorTreeComponent>(entity, BehaviorTreeComponent{});

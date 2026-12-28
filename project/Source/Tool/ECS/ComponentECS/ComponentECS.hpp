@@ -797,3 +797,53 @@ struct WorldTimeComponent
     /// @return 
     float GetNormalizedTime() const { return currentHour / 24.0f; }
 };
+
+struct ShakeComponent
+{
+    ShakeComponent() : intensity(1.0f), duration(0.5f), elapsedTime(duration) {}
+
+    /// @brief コピー代入演算子
+    /// @param other 
+    /// @return 
+    ShakeComponent operator=(const ShakeComponent& other)
+    {
+        intensity = other.intensity;
+        duration = other.duration;
+
+        // 経過時間はコピーしない（振動のリセットを防ぐため）
+        elapsedTime = duration;
+
+        return *this;
+    }
+
+    // 振動を開始する
+    void Shake()
+    {
+        elapsedTime = 0.0f;
+    }
+
+    /// @brief 振動オフセットを取得する
+    /// @return 
+    Vector3 GetShakeOffset() const
+    {
+        // 振動が終了している場合はゼロベクトルを返す
+        if (elapsedTime >= duration) return Vector3(0.0f, 0.0f, 0.0f);
+
+        // ランダムな方向に振動させる
+        float randomX = ((rand() % 200) / 100.0f - 1.0f) * intensity;
+        float randomY = ((rand() % 200) / 100.0f - 1.0f) * intensity;
+        float randomZ = ((rand() % 200) / 100.0f - 1.0f) * intensity;
+        return Vector3(randomX, randomY, randomZ);
+    }
+
+
+
+    // 振動の強さ
+    float intensity;
+
+    // 振動の持続時間（秒）
+    float duration;
+
+    // 経過時間（秒）
+    float elapsedTime;
+};

@@ -650,6 +650,16 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             };
         }
 
+        // ShakeComponent
+        if (registry->HasComponent<ShakeComponent>(entity))
+        {
+            auto* c = registry->GetComponent<ShakeComponent>(entity);
+            entityJson["components"]["ShakeComponent"] = {
+                { "intensity", c->intensity },
+                { "duration", c->duration }
+            };
+        }
+
         // DirectionalLightComponent
         if (registry->HasComponent<DirectionalLightComponent>(entity))
         {
@@ -1537,6 +1547,16 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             comp.timeScale = cJson["timeScale"];
             comp.isPaused = cJson["isPaused"];
             registry->AddComponent<WorldTimeComponent>(newId, comp);
+        }
+
+        // ShakeComponent の復元
+        if (componentsJson.contains("ShakeComponent"))
+        {
+            ShakeComponent comp;
+            const auto& cJson = componentsJson["ShakeComponent"];
+            comp.intensity = cJson["intensity"];
+            comp.duration = cJson["duration"];
+            registry->AddComponent<ShakeComponent>(newId, comp);
         }
 
         // DirectionalLightComponent の復元

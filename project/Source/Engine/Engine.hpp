@@ -353,6 +353,9 @@ private:
     /// @brief ワールドタイムを更新する
     void UpdateWorldTime();
 
+    /// @brief シェイクを更新する
+    void UpdateShake();
+
 private:
 
 	/// @brief ロガー
