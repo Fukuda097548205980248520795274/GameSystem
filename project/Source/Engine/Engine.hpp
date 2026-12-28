@@ -132,8 +132,40 @@ public:
     /// @return 
     float GetDeltaTime() const { return deltaTime_; }
 
+    /// @brief タイムスケールの影響を受けない実経過デルタタイムを取得する
+    /// @return 
+    float GetUnscaledDeltaTime() const { return unscaledDeltaTime_; }
+
     /// @brief デルタタイムをリセットする
     void ResetDeltaTime();
+
+    /// @brief ベースのタイムスケールを設定する（永続スロー・倍速用）
+    /// @param scale 
+    void SetTimeScale(float scale);
+
+    /// @brief ベースのタイムスケールを取得する
+    /// @return 
+    float GetBaseTimeScale() const { return baseTimeScale_; }
+
+    /// @brief ヒットストップ等を含めた現在の最終タイムスケールを取得する
+    /// @return 
+    float GetTimeScale() const { return currentTimeScale_; }
+
+    /// @brief ヒットストップ / 一時スローモーションを開始する
+    /// @param duration 
+    /// @param timeScale 
+    /// @param recoveryDuration 
+    void StartHitStop(float duration, float timeScale = 0.0f, float recoveryDuration = 0.0f);
+
+    /// @brief 実行中のヒットストップ / 一時スローモーションを即座に解除する
+    void StopHitStop();
+
+    /// @brief ヒットストップ / 一時スローモーション中かどうかを取得する
+    /// @return 
+    bool IsHitStopActive() const { return isHitStopActive_; }
+
+    /// @brief タイムスケールとヒットストップをすべて初期状態（1.0f）に戻す
+    void ResetTimeScale();
 
 	/// @brief ECSレジストリを取得する
 	/// @return 
@@ -350,6 +382,9 @@ private:
 	/// @param title 
 	void Initialize(const EngineConfig& config);
 
+    /// @brief タイムスケールを更新する
+    void UpdateTimeScale();
+
     /// @brief ワールドタイムを更新する
     void UpdateWorldTime();
 
@@ -413,10 +448,34 @@ private:
     // 前回のフレームの時間
     std::chrono::steady_clock::time_point lastTime_;
 
-    // デルタタイム（秒）
+    // デルタタイム（秒・タイムスケール適用済み）
     float deltaTime_ = 0.0f;
+
+    // タイムスケール非適用の実経過デルタタイム（秒）
+    float unscaledDeltaTime_ = 0.0f;
 
     // 最大デルタタイム（秒）
     const float maxDeltaTime_ = 0.1f;
+
+    // ベースとなるタイムスケール（通常1.0f）
+    float baseTimeScale_ = 1.0f;
+
+    // ヒットストップを含めた現在の最終タイムスケール
+    float currentTimeScale_ = 1.0f;
+
+    // ヒットストップ / 一時スローモーションの有効フラグ
+    bool isHitStopActive_ = false;
+
+    // ヒットストップ / 一時スローモーションの残り時間（0.0f以上で有効）
+    float hitStopTimer_ = 0.0f;
+
+    // ヒットストップ / 一時スローモーションの時間倍率（0.0f以上でスロー）
+    float hitStopTimeScale_ = 0.0f;
+
+    // ヒットストップ回復時間（0.0f以上で回復中）
+    float hitStopRecoveryDuration_ = 0.0f;
+
+    // ヒットストップ回復タイマー（0.0f以上で回復中）
+    float hitStopRecoveryTimer_ = 0.0f;
 };
 

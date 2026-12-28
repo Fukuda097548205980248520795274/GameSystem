@@ -104,26 +104,38 @@ void Engine::NewFrame()
     // 現在の時間を取得
     auto currentTime = std::chrono::steady_clock::now();
 
-    // 前回のフレームからの経過時間を計算
+    // 前回のフレームからの実経過時間を計算
     std::chrono::duration<float> elapsedTime = currentTime - lastTime_;
-
-    // デルタタイムを更新
-    deltaTime_ = elapsedTime.count();
+    unscaledDeltaTime_ = elapsedTime.count();
     lastTime_ = currentTime;
 
     // ブレークポイントなどで長時間停止した場合のスパイクを防ぐ
-    if (deltaTime_ > maxDeltaTime_)
+    if (unscaledDeltaTime_ > maxDeltaTime_)
     {
-        deltaTime_ = 1.0f / 60.0f;
+        unscaledDeltaTime_ = 1.0f / 60.0f;
     }
 
+    // プレイ中のみヒットストップ・タイムスケールを更新し、デルタタイムへ反映する
+    if (playState_ == PlayState::Playing)
+    {
+        UpdateTimeScale();
+        deltaTime_ = unscaledDeltaTime_ * currentTimeScale_;
+    }
+    else
+    {
+        // エディタ・一時停止中はエディタ操作に影響が出ないよう実時間を使用
+        deltaTime_ = unscaledDeltaTime_;
+    }
 
-	// 予約用レジストリが存在する場合、差し替えを行う
-	if (pendingRestoreRegistry_)
-	{
-		registry_ = std::move(pendingRestoreRegistry_);
-		pendingRestoreRegistry_ = nullptr;
+    // 予約用レジストリが存在する場合、差し替えを行う
+    if (pendingRestoreRegistry_)
+    {
+        registry_ = std::move(pendingRestoreRegistry_);
+        pendingRestoreRegistry_ = nullptr;
         pendingDestroyEntities_.clear();
+
+        // シーン復元時にヒットストップ・タイムスケールをリセットする
+        ResetTimeScale();
 
         // 復元後のレジストリに残った再生ハンドルも含めて停止・クリアする
         if (audioSystem_)
@@ -139,19 +151,19 @@ void Engine::NewFrame()
 
         // 衝突イベントのコールバックを設定する
         collisionSystem_->SetOnCollisionCallback([this](const Detail::CollisionEvent& ev) {scriptSystem_->OnCollision(ev);});
-	}
+    }
 
-	// 全ての入力情報を取得する
-	input_->CheckInputInfo();
+    // 全ての入力情報を取得する
+    input_->CheckInputInfo();
 
-	// オーディオシステムの更新
-	audioSystem_->Update();
+    // オーディオシステムの更新
+    audioSystem_->Update();
 
-	// 新フレーム処理
-	renderContext_->NewFrame();
+    // 新フレーム処理
+    renderContext_->NewFrame();
 
-	// ウィンドウアプリケーションの更新
-	winApp_->Update();
+    // ウィンドウアプリケーションの更新
+    winApp_->Update();
 }
 
 /// @brief 描画後処理
@@ -222,21 +234,99 @@ void Engine::ResetDeltaTime()
     // 前回のフレームの時間を現在の時間に更新
     lastTime_ = std::chrono::steady_clock::now();
 
+    // タイムスケールの影響を受けない実経過デルタタイムを初期化（60FPS相当）
+    unscaledDeltaTime_ = 1.0f / 60.0f;
+
     // デルタタイムを初期化（60FPS相当）
     deltaTime_ = 1.0f / 60.0f;
+}
+
+/// @brief ベースのタイムスケールを設定する（永続スロー・倍速用）
+/// @param scale 
+void Engine::SetTimeScale(float scale)
+{
+    baseTimeScale_ = std::max(0.0f, scale);
+
+    // ヒットストップが有効でない場合、現在のタイムスケールを更新する
+    if (!isHitStopActive_)
+    {
+        currentTimeScale_ = baseTimeScale_;
+
+        // デルタタイムを更新する
+        if (playState_ == PlayState::Playing)
+        {
+            deltaTime_ = unscaledDeltaTime_ * currentTimeScale_;
+        }
+    }
+}
+
+/// @brief ヒットストップ / 一時スローモーションを開始する
+/// @param duration 
+/// @param timeScale 
+/// @param recoveryDuration 
+void Engine::StartHitStop(float duration, float timeScale, float recoveryDuration)
+{
+    duration = std::max(0.0f, duration);
+    timeScale = std::max(0.0f, timeScale);
+    recoveryDuration = std::max(0.0f, recoveryDuration);
+
+    // 持続時間も復帰時間も0なら解除扱い
+    if (duration <= 0.0f && recoveryDuration <= 0.0f)
+    {
+        StopHitStop();
+        return;
+    }
+
+    // ヒットストップを有効化
+    isHitStopActive_ = true;
+    hitStopTimer_ = duration;
+    hitStopTimeScale_ = timeScale;
+    hitStopRecoveryDuration_ = recoveryDuration;
+    hitStopRecoveryTimer_ = (duration <= 0.0f) ? recoveryDuration : 0.0f;
+
+    // 呼び出したフレーム内（後続のComboTree/BehaviorTree等）にも即座に反映する
+    currentTimeScale_ = baseTimeScale_ * hitStopTimeScale_;
+    if (playState_ == PlayState::Playing)
+    {
+        deltaTime_ = unscaledDeltaTime_ * currentTimeScale_;
+    }
+}
+
+/// @brief 実行中のヒットストップ / 一時スローモーションを即座に解除する
+void Engine::StopHitStop()
+{
+    isHitStopActive_ = false;
+    hitStopTimer_ = 0.0f;
+    hitStopRecoveryDuration_ = 0.0f;
+    hitStopRecoveryTimer_ = 0.0f;
+    currentTimeScale_ = baseTimeScale_;
+
+    // 呼び出したフレーム内（後続のComboTree/BehaviorTree等）にも即座に反映するs
+    if (playState_ == PlayState::Playing)
+    {
+        deltaTime_ = unscaledDeltaTime_ * currentTimeScale_;
+    }
+}
+
+/// @brief タイムスケールとヒットストップをすべて初期状態（1.0f）に戻す
+void Engine::ResetTimeScale()
+{
+    baseTimeScale_ = 1.0f;
+    StopHitStop();
 }
 
 /// @brief プレイ状態を設定
 /// @param state 
 void Engine::SetPlayState(PlayState state)
 {
-    // 前回の状態を保存しておく
     PlayState prevState = playState_;
     playState_ = state;
 
-    // エディタモードに切り替わった場合、全ての音声を停止する
+    // エディタモードに切り替わった場合、音声停止とタイムスケールリセットを行う
     if (prevState != PlayState::Editor && state == PlayState::Editor)
     {
+        ResetTimeScale();
+
         if (audioSystem_)
         {
             audioSystem_->StopAllAudio();
@@ -317,6 +407,62 @@ void Engine::Initialize(const EngineConfig& config)
     ResetDeltaTime();
 }
 
+/// @brief タイムスケールを更新する
+void Engine::UpdateTimeScale()
+{
+    // タイムスケールの影響を受けない実経過デルタタイムを取得
+    if (!isHitStopActive_)
+    {
+        currentTimeScale_ = baseTimeScale_;
+        return;
+    }
+
+    // 維持フェーズ
+    if (hitStopTimer_ > 0.0f)
+    {
+        currentTimeScale_ = baseTimeScale_ * hitStopTimeScale_;
+        hitStopTimer_ -= unscaledDeltaTime_;
+
+        if (hitStopTimer_ <= 0.0f)
+        {
+            hitStopTimer_ = 0.0f;
+            if (hitStopRecoveryDuration_ > 0.0f)
+            {
+                hitStopRecoveryTimer_ = hitStopRecoveryDuration_;
+            }
+            else
+            {
+                isHitStopActive_ = false;
+                currentTimeScale_ = baseTimeScale_;
+            }
+        }
+        return;
+    }
+
+    // 元の速度への滑らかな復帰フェーズ（スローモーション終了時など）
+    if (hitStopRecoveryTimer_ > 0.0f && hitStopRecoveryDuration_ > 0.0f)
+    {
+        hitStopRecoveryTimer_ -= unscaledDeltaTime_;
+        float t = 1.0f - std::clamp(hitStopRecoveryTimer_ / hitStopRecoveryDuration_, 0.0f, 1.0f);
+        float scale = hitStopTimeScale_ + (1.0f - hitStopTimeScale_) * t;
+        currentTimeScale_ = baseTimeScale_ * scale;
+
+        // 復帰タイマーが0以下になった場合、ヒットストップを終了する
+        if (hitStopRecoveryTimer_ <= 0.0f)
+        {
+            hitStopRecoveryTimer_ = 0.0f;
+            isHitStopActive_ = false;
+            currentTimeScale_ = baseTimeScale_;
+        }
+
+        return;
+    }
+
+    // ここに到達した場合、ヒットストップは終了している
+    isHitStopActive_ = false;
+    currentTimeScale_ = baseTimeScale_;
+}
+
 /// @brief ワールドタイムを更新する
 void Engine::UpdateWorldTime()
 {
@@ -365,7 +511,7 @@ void Engine::UpdateShake()
     if (data.empty()) return;
 
     // デルタタイムを取得
-    float deltaTime = GetDeltaTime();
+    float deltaTime = GetUnscaledDeltaTime();
 
     // 各 ShakeComponent の経過時間を更新
     for (auto& shake : data)

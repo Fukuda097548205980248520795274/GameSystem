@@ -519,6 +519,149 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     RegisterComponentAccessors<SpotLightComponent>(scriptEngine, "SpotLightComponent");
 
 
+    // ShakeComponent の登録
+    scriptEngine->RegisterObjectType("ShakeComponent", sizeof(ShakeComponent),
+        asOBJ_VALUE | asGetTypeTraits<ShakeComponent>());
+
+    scriptEngine->RegisterObjectBehaviour("ShakeComponent", asBEHAVE_CONSTRUCT, "void f()",
+        asFUNCTIONPR([](void* memory) { new(memory) ShakeComponent(); }, (void*), void), asCALL_CDECL_OBJLAST);
+    scriptEngine->RegisterObjectBehaviour("ShakeComponent", asBEHAVE_CONSTRUCT, "void f(const ShakeComponent &in)",
+        asFUNCTIONPR([](void* memory, const ShakeComponent& other) { new(memory) ShakeComponent(other); }, (void*, const ShakeComponent&), void), asCALL_CDECL_OBJFIRST);
+    scriptEngine->RegisterObjectBehaviour("ShakeComponent", asBEHAVE_DESTRUCT, "void f()",
+        asFUNCTIONPR([](void* memory) { static_cast<ShakeComponent*>(memory)->~ShakeComponent(); }, (void*), void), asCALL_CDECL_OBJLAST);
+    scriptEngine->RegisterObjectMethod("ShakeComponent", "ShakeComponent& opAssign(const ShakeComponent &in)",
+        asFUNCTIONPR([](ShakeComponent& self, const ShakeComponent& other) -> ShakeComponent& {
+            self = other;
+            return self;
+            }, (ShakeComponent&, const ShakeComponent&), ShakeComponent&), asCALL_CDECL_OBJFIRST);
+
+    // プロパティ登録
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float intensity", asOFFSET(ShakeComponent, intensity));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float duration", asOFFSET(ShakeComponent, duration));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float elapsedTime", asOFFSET(ShakeComponent, elapsedTime));
+
+    // メソッド登録
+    scriptEngine->RegisterObjectMethod("ShakeComponent", "void Shake()",
+        asMETHOD(ShakeComponent, Shake), asCALL_THISCALL);
+    scriptEngine->RegisterObjectMethod("ShakeComponent", "Vector3 GetShakeOffset() const",
+        asMETHOD(ShakeComponent, GetShakeOffset), asCALL_THISCALL);
+
+    // GetShakeComponent / SetShakeComponent の登録
+    RegisterComponentAccessors<ShakeComponent>(scriptEngine, "ShakeComponent");
+
+
+    // シェイクAPI用の名前空間を設定
+    scriptEngine->SetDefaultNamespace("Shake");
+
+    // 振動開始（現在の設定値で再生：自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Start()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+                registry->GetComponent<ShakeComponent>(entity)->Shake();
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Start(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+                registry->GetComponent<ShakeComponent>(target)->Shake();
+            }, (Entity), void), asCALL_CDECL);
+
+    // 振動開始（強さ・持続時間を指定して再生：自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Start(float intensity, float duration)",
+        asFUNCTIONPR([](float intensity, float duration) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                shake->intensity = intensity;
+                shake->duration = duration;
+                shake->Shake();
+            }
+            }, (float, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Start(Entity target, float intensity, float duration)",
+        asFUNCTIONPR([](Entity target, float intensity, float duration) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                shake->intensity = intensity;
+                shake->duration = duration;
+                shake->Shake();
+            }
+            }, (Entity, float, float), void), asCALL_CDECL);
+
+    // 振動停止（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Stop()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                shake->elapsedTime = shake->duration;
+            }
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Stop(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                shake->elapsedTime = shake->duration;
+            }
+            }, (Entity), void), asCALL_CDECL);
+
+    // 振動中かどうか（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("bool IsShaking()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                return shake->elapsedTime < shake->duration;
+            }
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsShaking(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                return shake->elapsedTime < shake->duration;
+            }
+            return false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    // 振動オフセット取得（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset()",
+        asFUNCTIONPR([]() -> Vector3 {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+                return registry->GetComponent<ShakeComponent>(entity)->GetShakeOffset();
+            return Vector3(0.0f, 0.0f, 0.0f);
+            }, (), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target)",
+        asFUNCTIONPR([](Entity target) -> Vector3 {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+                return registry->GetComponent<ShakeComponent>(target)->GetShakeOffset();
+            return Vector3(0.0f, 0.0f, 0.0f);
+            }, (Entity), Vector3), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
+
+
     // AudioComponent の登録（非POD型のため asOBJ_POD は付けない）
     scriptEngine->RegisterObjectType("AudioComponent", sizeof(AudioComponent),
         asOBJ_VALUE | asGetTypeTraits<AudioComponent>());
@@ -554,13 +697,80 @@ void Detail::ScriptRegisterAPI::RegisterEngineAPI(asIScriptEngine* scriptEngine)
             },
             (const std::string&), void), asCALL_CDECL);
 
-    // DeltaTime 関数の登録
+    // DeltaTime 関数の登録（タイムスケール適用済み）
     scriptEngine->RegisterGlobalFunction("float GetDeltaTime()",
         asFUNCTIONPR([]() -> float
             {
                 return Engine::GetInstance()->GetDeltaTime();
             },
             (), float), asCALL_CDECL);
+
+    // UnscaledDeltaTime 関数の登録（実経過時間）
+    scriptEngine->RegisterGlobalFunction("float GetUnscaledDeltaTime()",
+        asFUNCTIONPR([]() -> float
+            {
+                return Engine::GetInstance()->GetUnscaledDeltaTime();
+            },
+            (), float), asCALL_CDECL);
+
+    // Time 名前空間（ヒットストップ・スローモーション・タイムスケール制御）
+    scriptEngine->SetDefaultNamespace("Time");
+
+    // ベースのタイムスケール設定（永続スロー・倍速など）
+    scriptEngine->RegisterGlobalFunction("void SetScale(float scale)",
+        asFUNCTIONPR([](float scale) {
+            Engine::GetInstance()->SetTimeScale(scale);
+            }, (float), void), asCALL_CDECL);
+
+    // 現在の最終タイムスケール取得
+    scriptEngine->RegisterGlobalFunction("float GetScale()",
+        asFUNCTIONPR([]() -> float {
+            return Engine::GetInstance()->GetTimeScale();
+            }, (), float), asCALL_CDECL);
+
+    // ベースのタイムスケール取得
+    scriptEngine->RegisterGlobalFunction("float GetBaseScale()",
+        asFUNCTIONPR([]() -> float {
+            return Engine::GetInstance()->GetBaseTimeScale();
+            }, (), float), asCALL_CDECL);
+
+    // 実経過デルタタイム取得
+    scriptEngine->RegisterGlobalFunction("float GetUnscaledDeltaTime()",
+        asFUNCTIONPR([]() -> float {
+            return Engine::GetInstance()->GetUnscaledDeltaTime();
+            }, (), float), asCALL_CDECL);
+
+    // ヒットストップ開始（デフォルトは完全停止・即時復帰）
+    scriptEngine->RegisterGlobalFunction("void HitStop(float duration, float timeScale = 0.0f, float recoveryDuration = 0.0f)",
+        asFUNCTIONPR([](float duration, float timeScale, float recoveryDuration) {
+            Engine::GetInstance()->StartHitStop(duration, timeScale, recoveryDuration);
+            }, (float, float, float), void), asCALL_CDECL);
+
+    // スローモーション開始（デフォルトは0.2倍速・0.2秒かけて元の速度へ復帰）
+    scriptEngine->RegisterGlobalFunction("void SlowMotion(float duration, float timeScale = 0.2f, float recoveryDuration = 0.2f)",
+        asFUNCTIONPR([](float duration, float timeScale, float recoveryDuration) {
+            Engine::GetInstance()->StartHitStop(duration, timeScale, recoveryDuration);
+            }, (float, float, float), void), asCALL_CDECL);
+
+    // ヒットストップ / 一時スローモーションの即時解除
+    scriptEngine->RegisterGlobalFunction("void StopHitStop()",
+        asFUNCTIONPR([]() {
+            Engine::GetInstance()->StopHitStop();
+            }, (), void), asCALL_CDECL);
+
+    // ヒットストップ / 一時スローモーション中かどうか
+    scriptEngine->RegisterGlobalFunction("bool IsHitStopActive()",
+        asFUNCTIONPR([]() -> bool {
+            return Engine::GetInstance()->IsHitStopActive();
+            }, (), bool), asCALL_CDECL);
+
+    // タイムスケール・ヒットストップをすべて初期化
+    scriptEngine->RegisterGlobalFunction("void Reset()",
+        asFUNCTIONPR([]() {
+            Engine::GetInstance()->ResetTimeScale();
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
 }
 
 /// @brief 入力ボタンAPIをスクリプトエンジンに登録する
