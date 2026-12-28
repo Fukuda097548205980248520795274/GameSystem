@@ -415,7 +415,19 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\BehaviorTreeComponent\BehaviorTreeComponent.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\ComboTreeComponent\ComboTreeComponent.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ComponentECS.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\ScriptComponent\ScriptComponent.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
@@ -711,8 +723,11 @@
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeProjectManager\ComboTreeProjectManager.hpp" />
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeEditor\ComboTreeSerializer\ComboTreeSerializer.hpp" />
     <ClInclude Include="Source\Tool\ComboTree\ComboTreeSystem\ComboTreeSystem.hpp" />
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\BehaviorTreeComponent\BehaviorTreeComponent.hpp" />
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\ComboTreeComponent\ComboTreeComponent.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\ComponentECS.hpp" />
     <ClInclude Include="Source\Tool\ECS\ComponentECS\DataForGPU\DataForGPU.hpp" />
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\ScriptComponent\ScriptComponent.hpp" />
     <ClInclude Include="Source\Tool\ECS\ECSEditor\ECSEditor.hpp" />
     <ClInclude Include="Source\Tool\ECS\ECSSerializer\ECSSerializer.hpp" />
     <ClInclude Include="Source\Tool\ECS\EntityECS\EntityECS.hpp" />

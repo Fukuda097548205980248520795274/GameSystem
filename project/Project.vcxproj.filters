@@ -524,6 +524,15 @@
     <Filter Include="Source\Tool\Log\LogEditor">
       <UniqueIdentifier>{81407016-0765-4759-b571-1931b8fc9015}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Tool\ECS\ComponentECS\BehaviorTreeComponent">
+      <UniqueIdentifier>{da0f9708-a2e0-4fd4-b091-e722a70457d0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ECS\ComponentECS\ComboTreeComponent">
+      <UniqueIdentifier>{712b05ee-0c6c-4007-8806-657f8317fbb3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tool\ECS\ComponentECS\ScriptComponent">
+      <UniqueIdentifier>{a16cfe95-1ebf-4b0c-a8d8-9f265f2fbc2f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -915,6 +924,15 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\Log\LogEditor\LogEditor.cpp">
       <Filter>Source\Tool\Log\LogEditor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\BehaviorTreeComponent\BehaviorTreeComponent.cpp">
+      <Filter>Source\Tool\ECS\ComponentECS\BehaviorTreeComponent</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\ComboTreeComponent\ComboTreeComponent.cpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ComboTreeComponent</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\ScriptComponent\ScriptComponent.cpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ScriptComponent</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1349,6 +1367,15 @@
     </ClInclude>
     <ClInclude Include="Source\Tool\Log\LogEditor\LogEditor.hpp">
       <Filter>Source\Tool\Log\LogEditor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\BehaviorTreeComponent\BehaviorTreeComponent.hpp">
+      <Filter>Source\Tool\ECS\ComponentECS\BehaviorTreeComponent</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\ComboTreeComponent\ComboTreeComponent.hpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ComboTreeComponent</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\ScriptComponent\ScriptComponent.hpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ScriptComponent</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
