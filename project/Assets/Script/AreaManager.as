@@ -128,7 +128,7 @@ class AreaManager
         // 登録されたエリアにキャラクター座標が含まれるかチェック
         for (int i = 0; i < int(zones_.length()); ++i)
         {
-            TransformComponent tf = GetTransformComponent(zones_[i].entity);
+            Transform3DComponent tf = GetTransform3DComponent(zones_[i].entity);
             Vector3 halfSize = GetHalfSize(tf.scale);
 
             // 座標がエリアの内部に含まれるか判定

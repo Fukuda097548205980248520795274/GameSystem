@@ -24,7 +24,7 @@ void Detail::ECSEditor::DrawHierarchy()
             {
                 Entity prefab = registry_->CreateEntity();
                 registry_->AddComponent<
-                >(prefab, TransformComponent{});
+                >(prefab, Transform3DComponent{});
                 registry_->AddComponent<PrefabRenderComponent>(prefab, PrefabRenderComponent{});
                 registry_->AddComponent<TagComponent>(prefab, TagComponent{ "NewPrefab" });
                 selectedEntity_ = prefab;
@@ -121,6 +121,51 @@ void Detail::ECSEditor::DrawHierarchy()
             if (ImGui::BeginMenu("プレハブ (モデルから作成)"))
             {
                 DrawModelAssetMenu(true);
+                ImGui::EndMenu();
+            }
+
+            if (ImGui::BeginMenu("スプライト (アセットから配置)"))
+            {
+                auto renderContext = engine->GetRenderContext();
+                auto textureStore = renderContext ? renderContext->GetTextureStore() : nullptr;
+
+                // 白テクスチャですぐテスト配置できるショートカット
+                if (textureStore && ImGui::MenuItem("デフォルト (白矩形)"))
+                {
+                    selectedEntity_ = renderContext->CreateSpriteEntity(textureStore->GetDefaultTextureHandle());
+                }
+                ImGui::Separator();
+
+                if (textureStore)
+                {
+                    size_t texCount = textureStore->GetTextureCount();
+                    bool hasAnyTexture = false;
+
+                    for (uint32_t i = 0; i < texCount; ++i)
+                    {
+                        TextureHandle handle = textureStore->GetHandleByIndex(i);
+                        if (!handle.IsValid()) continue;
+                        if (textureStore->GetType(handle) != TextureType::Texture2D) continue;
+
+                        std::string filePath = textureStore->GetFilePath(handle);
+                        if (filePath.empty()) continue;
+
+                        hasAnyTexture = true;
+                        std::string fileName = std::filesystem::path(filePath).filename().string();
+                        std::string label = fileName + "##Sprite_" + std::to_string(i);
+
+                        if (ImGui::MenuItem(label.c_str()))
+                        {
+                            selectedEntity_ = renderContext->CreateSpriteEntity(handle);
+                        }
+                    }
+
+                    if (!hasAnyTexture)
+                    {
+                        ImGui::TextDisabled("2Dテクスチャがありません");
+                    }
+                }
+
                 ImGui::EndMenu();
             }
         };
@@ -287,6 +332,7 @@ void Detail::ECSEditor::DrawHierarchy()
     // 既存の空きスペースへのドラッグ＆ドロップ処理（そのまま維持）
     if (ImGui::BeginDragDropTarget())
     {
+        // モデルのドロップ処理
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MODEL_HANDLE"))
         {
             IM_ASSERT(payload->DataSize == sizeof(Detail::ModelHandle));
@@ -296,15 +342,32 @@ void Detail::ECSEditor::DrawHierarchy()
                 selectedEntity_ = engine->CreateModelEntity(droppedModel);
             }
         }
+
+        // スクリプトのドロップ処理
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
         {
             IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
             Detail::ScriptHandle droppedScript = *(const Detail::ScriptHandle*)payload->Data;
             Entity newEntity = registry_->CreateEntity();
-            registry_->AddComponent<TransformComponent>(newEntity, TransformComponent{});
+            registry_->AddComponent<Transform3DComponent>(newEntity, Transform3DComponent{});
             AssignScriptToEntity(newEntity, droppedScript);
             selectedEntity_ = newEntity;
         }
+
+        // 2Dテクスチャのドロップ処理（スプライトとして配置）
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("TEXTURE_HANDLE"))
+        {
+            IM_ASSERT(payload->DataSize == sizeof(Detail::TextureHandle));
+            Detail::TextureHandle droppedTex = *(const Detail::TextureHandle*)payload->Data;
+            auto renderContext = engine->GetRenderContext();
+            auto textureStore = renderContext ? renderContext->GetTextureStore() : nullptr;
+
+            if (renderContext && textureStore && textureStore->GetType(droppedTex) == TextureType::Texture2D)
+            {
+                selectedEntity_ = renderContext->CreateSpriteEntity(droppedTex);
+            }
+        }
+
         ImGui::EndDragDropTarget();
     }
 

@@ -41,7 +41,7 @@ namespace
     /// @param tf 
     /// @param offset 
     /// @return 
-    ColliderShape TransformToWorld(const ColliderShape& localShape, const TransformComponent& tf, const Vector3& offset)
+    ColliderShape TransformToWorld(const ColliderShape& localShape, const Transform3DComponent& tf, const Vector3& offset)
     {
         // 回転行列の3軸を計算
         Vector3 axes[3];
@@ -152,23 +152,24 @@ namespace
     }
 
 
-    /// @brief 自身からルートまでの TransformComponent チェーンを収集する
+
+    /// @brief 自身からルートまでの Transform3DComponent チェーンを収集する
     /// @param registry 
     /// @param entity 
     /// @return 
-    std::vector<const TransformComponent*> CollectTransformChain(Detail::RegistryECS* registry, Entity entity)
+    std::vector<const Transform3DComponent*> CollectTransformChain(Detail::RegistryECS* registry, Entity entity)
     {
-        std::vector<const TransformComponent*> chain;
+        std::vector<const Transform3DComponent*> chain;
         Entity current = entity;
 
         // 循環参照ガード
         constexpr int kMaxDepth = 32;
 
-        // 自身から親をたどって TransformComponent を収集
+        // 自身から親をたどって Transform3DComponent を収集
         for (int depth = 0; depth < kMaxDepth && current != kNullEntity; ++depth)
         {
-            // TransformComponent が存在すればチェーンに追加
-            if (auto* tf = registry->GetComponent<TransformComponent>(current))
+            // Transform3DComponent が存在すればチェーンに追加
+            if (auto* tf = registry->GetComponent<Transform3DComponent>(current))
             {
                 chain.push_back(tf);
             }
@@ -193,7 +194,7 @@ namespace
     /// @param chain 
     /// @param offset 
     /// @return 
-    ColliderShape TransformToWorldHierarchy(const ColliderShape& localShape,const std::vector<const TransformComponent*>& chain,const Vector3& offset)
+    ColliderShape TransformToWorldHierarchy(const ColliderShape& localShape,const std::vector<const Transform3DComponent*>& chain,const Vector3& offset)
     {
         // 各階層の回転軸を事前計算
         std::vector<std::array<Vector3, 3>> axesList(chain.size());
@@ -477,7 +478,7 @@ std::vector<Entity> Detail::CollisionSystem::OverlapShape(RegistryECS* registry,
     return hits;
 }
 
-/// @brief 全コライダーの worldShape を TransformComponent から更新する
+/// @brief 全コライダーの worldShape を Transform3DComponent から更新する
 /// @param registry 
 void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
 {
@@ -494,7 +495,7 @@ void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
         Entity entity = entities[i];
         if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
-        // TransformComponent チェーンを取得
+        // Transform3DComponent チェーンを取得
         auto chain = CollectTransformChain(registry, entity);
         if (chain.empty()) continue;
 

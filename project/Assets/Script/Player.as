@@ -5,7 +5,7 @@
 class Player
 {
     // 移動速度
-    float moveSpeed_ = 1.0f;
+    float moveSpeed_ = 5.0f;
 
     // 回避時間（秒）
     float avoidTime_ = 0.35f;

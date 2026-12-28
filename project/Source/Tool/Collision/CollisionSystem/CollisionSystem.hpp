@@ -78,7 +78,7 @@ namespace Detail
         /// @brief エンティティのペアを表す型
         using EntityPair = std::pair<Entity, Entity>;
 
-        /// @brief 全コライダーの worldShape を TransformComponent から更新する
+        /// @brief 全コライダーの worldShape を Transform3DComponent から更新する
         /// @param registry 
         void UpdateWorldShapes(RegistryECS* registry);
 

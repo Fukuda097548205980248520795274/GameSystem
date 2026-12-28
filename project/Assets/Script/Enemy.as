@@ -41,7 +41,7 @@ class Enemy
     // 攻撃側から呼ばれるノックバック処理（impulse = 方向 × 距離）
     void OnKnockback(const Vector3 &in impulse)
     {
-        TransformComponent tf = GetTransformComponent();
+        Transform3DComponent tf = GetTransform3DComponent();
         knockbackStartPos_ = tf.position;
         knockbackEndPos_   = tf.position + impulse;
         knockbackTimer_    = knockbackDuration_;
@@ -62,8 +62,8 @@ class Enemy
         float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
         // ノックバックの位置を補間して更新
-        TransformComponent tf = GetTransformComponent();
+        Transform3DComponent tf = GetTransform3DComponent();
         tf.position = (1.0f - easing) * knockbackStartPos_ + easing * knockbackEndPos_;
-        SetTransformComponent(tf);
+        SetTransform3DComponent(tf);
     }
 }

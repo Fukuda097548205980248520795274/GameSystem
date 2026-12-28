@@ -43,6 +43,36 @@ void Detail::PSOEditor::Initialize(ID3D12Device* device, ShaderCompiler* compile
     psoItems_.push_back(defaultRender3DItem);
 
 
+    /*------------------------
+        2D描画用のPSOを追加
+    ------------------------*/
+
+    // エディタ生成時に初期用のシェーダを読み込んだデフォルトPSOを追加する
+    PSOItem defaultRender2DItem;
+    defaultRender2DItem.name = "Default_Render2D";
+
+    // デフォルトのシェーダパスを設定する
+    defaultRender2DItem.desc.vsPath = L"./Assets/Internal/Shader/Render/Render2D/Render2D.VS.hlsl";
+    defaultRender2DItem.desc.psPath = L"./Assets/Internal/Shader/Render/Render2D/Render2D.PS.hlsl";
+    AutoSetupRootParameters(defaultRender2DItem.desc);
+
+    // ルートパラメータのバインディングを自動設定する
+    defaultRender2DItem.desc.rootParameters[0].binding = RenderBinding::Transform;
+    defaultRender2DItem.desc.rootParameters[1].binding = RenderBinding::Material;
+    defaultRender2DItem.desc.rootParameters[2].binding = RenderBinding::Texture;
+
+    // 2D描画用のPSOは深度テストを無効化する
+    defaultRender2DItem.desc.depthEnable = false;
+    defaultRender2DItem.desc.depthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    defaultRender2DItem.desc.cullMode = D3D12_CULL_MODE_NONE;
+
+    // 自動再構築のフラグを立てておき、最初にDrawUIが呼ばれたタイミングでビルドを走らせる
+    defaultRender2DItem.isDirty = true;
+
+    // リストに追加して選択状態にする
+    psoItems_.push_back(defaultRender2DItem);
+
+
     /*--------------------------------------
         デフォルト用のプレハブ描画PSOを追加
     --------------------------------------*/

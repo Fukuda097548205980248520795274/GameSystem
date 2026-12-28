@@ -27,11 +27,11 @@ struct TagComponent
     std::string tag = "";
 };
 
-/// @brief トランスフォームコンポーネント
-struct TransformComponent
+/// @brief 3Dトランスフォームコンポーネント
+struct Transform3DComponent
 {
 	/// @brief コンストラクタ
-	TransformComponent() : position(0.0f, 0.0f, 0.0f), rotation(0.0f, 0.0f, 0.0f), scale(1.0f, 1.0f, 1.0f) {}
+	Transform3DComponent() : position(0.0f, 0.0f, 0.0f), rotation(0.0f, 0.0f, 0.0f), scale(1.0f, 1.0f, 1.0f) {}
 
 	/// @brief 位置
 	Vector3 position;
@@ -41,6 +41,22 @@ struct TransformComponent
 
 	/// @brief スケール
 	Vector3 scale;
+};
+
+// @brief 2Dトランスフォームコンポーネント
+struct Transform2DComponent
+{
+    // @brief コンストラクタ
+    Transform2DComponent() : position(0.0f, 0.0f), rotation(0.0f), scale(1.0f, 1.0f) {}
+
+    // @brief 位置
+    Vector2 position;
+
+    // @brief 回転
+    float rotation;
+
+    // スケール
+    Vector2 scale;
 };
 
 /// @brief ブレンドモードの列挙型
@@ -110,6 +126,30 @@ struct RenderComponent
 
 	// 描画順序（数値が小さいほど先に描画）
 	int priority;
+};
+
+/// @brief スプライト描画コンポーネント
+struct SpriteComponent
+{
+    SpriteComponent() : isEnabled(true), priority(0), size(100.0f, 100.0f), anchor(0.0f, 0.0f), flipX(false), flipY(false) {}
+
+    /// @brief 2D描画の有効/無効フラグ
+    bool isEnabled;
+
+    /// @brief 描画順序（数値が小さいほど先に描画）
+    int priority;
+
+    /// @brief 描画サイズ（ピクセル単位）
+    Vector2 size;
+
+    /// @brief アンカーポイント（左上(0,0) ～ 右下(1,1)）
+    Vector2 anchor;
+
+    /// @brief 左右反転フラグ
+    bool flipX;
+
+    /// @brief 上下反転フラグ
+    bool flipY;
 };
 
 /// @brief プレハブコンポーネント

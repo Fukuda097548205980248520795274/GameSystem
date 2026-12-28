@@ -31,10 +31,6 @@ namespace Detail
 		/// @param frameIndex 
 		void Update(ID3D12GraphicsCommandList* commandList, int32_t frameIndex);
 
-		/// @brief エンティティを作成する
-		/// @return 
-		Entity CreateRender3DEntity();
-
 		/// @brief モデルエンティティを作成する
 		/// @param modelHandle 
 		/// @return 

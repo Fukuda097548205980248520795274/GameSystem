@@ -43,7 +43,7 @@ class PlayerController
 		float lockOnDistanceTieThreshold)
 	{
 		float dt = GetDeltaTime();
-		TransformComponent playerTransform = GetTransformComponent();
+		Transform3DComponent playerTransform = GetTransform3DComponent();
 
 		// ロックオン状態の更新（入力チェック・ターゲットの生存/距離チェック）
 		UpdateLockOn(playerTransform, lockOnRange, lockOnBreakRange, lockOnDistanceTieThreshold);
@@ -52,7 +52,7 @@ class PlayerController
 		if (IsAvoiding())
 		{
 			UpdateAvoid(playerTransform, dt);
-			SetTransformComponent(playerTransform);
+			SetTransform3DComponent(playerTransform);
 			return;
 		}
 
@@ -67,7 +67,7 @@ class PlayerController
 			if (isLockOn_ && !ComboTree::IsAttacking())
 			{
 				FaceTarget(playerTransform, lockOnTarget_, turnSpeed, dt);
-				SetTransformComponent(playerTransform);
+				SetTransform3DComponent(playerTransform);
 			}
 			return;
 		}
@@ -85,7 +85,7 @@ class PlayerController
 
 			StartAvoid(playerTransform, moveDir, avoidTime, avoidDistance);
 			UpdateAvoid(playerTransform, dt);
-			SetTransformComponent(playerTransform);
+			SetTransform3DComponent(playerTransform);
 			return;
 		}
 
@@ -108,7 +108,7 @@ class PlayerController
 		}
 
 		// 更新したTransformComponentを反映
-		SetTransformComponent(playerTransform);
+		SetTransform3DComponent(playerTransform);
 	}
 
 	// 回避中かどうか
@@ -143,7 +143,7 @@ class PlayerController
 	// ==========================================
 
 	// ロックオン入力とターゲット状態の更新
-	private void UpdateLockOn(const TransformComponent &in playerTransform,float lockOnRange,float lockOnBreakRange,float distanceTieThreshold)
+	private void UpdateLockOn(const Transform3DComponent &in playerTransform,float lockOnRange,float lockOnBreakRange,float distanceTieThreshold)
 	{
 		bool isPressed = IsLockOnPressed();
 		bool isTriggered = (isPressed && !prevLockOnPressed_);
@@ -186,7 +186,7 @@ class PlayerController
 	}
 
 	// 最も近く、次に視線方向に近い敵を検索する
-	private bool FindBestLockOnTarget(const TransformComponent &in playerTransform,float lockOnRange,float distanceTieThreshold,Entity &out bestTarget)
+	private bool FindBestLockOnTarget(const Transform3DComponent &in playerTransform,float lockOnRange,float distanceTieThreshold,Entity &out bestTarget)
 	{
 		// ロックオン範囲内の敵を検索
 		array<Entity>@ candidates = Collider::OverlapSphere(playerTransform.position,lockOnRange,CollisionLayer::Enemy);
@@ -208,7 +208,7 @@ class PlayerController
 		for (uint i = 0; i < candidates.length(); ++i)
 		{
 			Entity candidate = candidates[i];
-			TransformComponent targetTransform = GetTransformComponent(candidate);
+			Transform3DComponent targetTransform = GetTransform3DComponent(candidate);
 
 			Vector3 toTarget = targetTransform.position - playerTransform.position;
 			toTarget.y = 0.0f;
@@ -278,9 +278,9 @@ class PlayerController
 	}
 
 	// ターゲットの方向へ滑らかに旋回する
-	private void FaceTarget(TransformComponent &inout transform, Entity target, float turnSpeed, float dt)
+	private void FaceTarget(Transform3DComponent &inout transform, Entity target, float turnSpeed, float dt)
 	{
-		TransformComponent targetTransform = GetTransformComponent(target);
+		Transform3DComponent targetTransform = GetTransform3DComponent(target);
 		Vector3 toTarget = targetTransform.position - transform.position;
 		toTarget.y = 0.0f;
 
@@ -300,7 +300,7 @@ class PlayerController
 	// ==========================================
 
 	// 回避の開始
-	private void StartAvoid(TransformComponent &inout transform, const Vector3 &in moveDir, float avoidTime, float avoidDistance)
+	private void StartAvoid(Transform3DComponent &inout transform, const Vector3 &in moveDir, float avoidTime, float avoidDistance)
 	{
 		avoidDuration_ = avoidTime;
 		avoidTimer_ = avoidTime;
@@ -312,7 +312,7 @@ class PlayerController
 	}
 
 	// 回避中の位置更新
-	private void UpdateAvoid(TransformComponent &inout transform, float dt)
+	private void UpdateAvoid(Transform3DComponent &inout transform, float dt)
 	{
 		avoidTimer_ -= dt;
 		if (avoidTimer_ < 0.0f)
@@ -327,7 +327,7 @@ class PlayerController
 	}
 
 	// 通常時の移動・旋回更新
-	private void UpdateMove(TransformComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
+	private void UpdateMove(Transform3DComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
 	{
 		float targetYaw = atan2(moveDir.x, moveDir.z);
 		transform.rotation.y = LerpAngle(transform.rotation.y, targetYaw, turnSpeed * dt);
@@ -335,7 +335,7 @@ class PlayerController
 	}
 
 	// ロックオン中のストレイフ移動・旋回更新
-	private void UpdateLockOnMove(TransformComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
+	private void UpdateLockOnMove(Transform3DComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
 	{
 		FaceTarget(transform, lockOnTarget_, turnSpeed, dt);
 		transform.position += moveDir * moveSpeed * dt;
@@ -344,7 +344,7 @@ class PlayerController
 	// カメラ基準の移動方向ベクトルを計算
 	private Vector3 CalculateMoveDirection(const Vector2 &in inputMove, Entity playerCamera)
 	{
-		TransformComponent cameraTransform = GetTransformComponent(playerCamera);
+		Transform3DComponent cameraTransform = GetTransform3DComponent(playerCamera);
 		PivotPointComponent cameraPivot = GetPivotPointComponent(playerCamera);
 
 		Vector3 cameraForward = cameraPivot.pivotPoint - cameraTransform.position;

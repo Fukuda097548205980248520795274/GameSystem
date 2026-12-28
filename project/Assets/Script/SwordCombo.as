@@ -4,6 +4,9 @@ class SwordCombo
     // インスペクタから調整可能なパラメータ
     // ==========================================
 
+    // シェイクさせるカメラエンティティ（インスペクタで設定）
+    Entity playerCamera_;
+
     // 各段の攻撃全体の時間（秒）
     float oneComboDuration_   = 0.45f;
     float twoComboDuration_   = 0.45f;
@@ -44,6 +47,14 @@ class SwordCombo
     float twoKnockbackDistance_   = 1.0f;
     float threeKnockbackDistance_ = 2.5f;
 
+    // 各段のカメラシェイク（強さ・持続時間）
+    float oneShakeIntensity_   = 0.12f;
+    float oneShakeDuration_    = 0.12f;
+    float twoShakeIntensity_   = 0.15f;
+    float twoShakeDuration_    = 0.14f;
+    float threeShakeIntensity_ = 0.30f;
+    float threeShakeDuration_  = 0.22f;
+
 
     // ==========================================
     // サウンド関連
@@ -77,6 +88,10 @@ class SwordCombo
     // 現在の振りで適用するノックバック距離
     private float currentKnockbackDistance_ = 0.0f;
 
+    // 現在の振りで適用するカメラシェイク
+    private float currentShakeIntensity_ = 0.0f;
+    private float currentShakeDuration_  = 0.0f;
+
     // この1振りで既にヒットした敵の一覧（多段ヒット防止）
     private array<Entity> hitEntities_;
 
@@ -109,7 +124,8 @@ class SwordCombo
     {
         StartSwing(
             oneComboDuration_, oneStepDuration_, oneStepDistance_, oneSwingPitch_,
-            oneDamage_, oneHitStart_, oneHitEnd_, oneHitRadius_, oneKnockbackDistance_
+            oneDamage_, oneHitStart_, oneHitEnd_, oneHitRadius_, oneKnockbackDistance_,
+            oneShakeIntensity_, oneShakeDuration_
         );
     }
 
@@ -124,7 +140,8 @@ class SwordCombo
     {
         StartSwing(
             twoComboDuration_, twoStepDuration_, twoStepDistance_, twoSwingPitch_,
-            twoDamage_, twoHitStart_, twoHitEnd_, twoHitRadius_, twoKnockbackDistance_
+            twoDamage_, twoHitStart_, twoHitEnd_, twoHitRadius_, twoKnockbackDistance_,
+            twoShakeIntensity_, twoShakeDuration_
         );
     }
 
@@ -139,7 +156,8 @@ class SwordCombo
     {
         StartSwing(
             threeComboDuration_, threeStepDuration_, threeStepDistance_, threeSwingPitch_,
-            threeDamage_, threeHitStart_, threeHitEnd_, threeHitRadius_, threeKnockbackDistance_
+            threeDamage_, threeHitStart_, threeHitEnd_, threeHitRadius_, threeKnockbackDistance_,
+            threeShakeIntensity_, threeShakeDuration_
         );
     }
 
@@ -156,27 +174,34 @@ class SwordCombo
     }
 
     // コンボ開始時に振りの状態を初期化して、踏み込み移動と攻撃判定のパラメータを設定する
-    private void StartSwing(float duration, float stepDuration, float stepDistance, float sePitch,int damage, float hitStart, float hitEnd, float hitRadius, float knockbackDistance)
+    private void StartSwing(float duration, float stepDuration, float stepDistance, float sePitch,
+        int damage, float hitStart, float hitEnd, float hitRadius, float knockbackDistance,
+        float shakeIntensity, float shakeDuration)
     {
-        comboDuration_   = duration;
-        comboTimer_      = duration;
-        stepDuration_    = stepDuration;
-        stepTimer_       = stepDuration;
-        currentDamage_   = damage;
-        currentHitStart_ = hitStart;
-        currentHitEnd_   = hitEnd;
-        currentHitRadius_ = hitRadius;
+        comboDuration_            = duration;
+        comboTimer_               = duration;
+        stepDuration_             = stepDuration;
+        stepTimer_                = stepDuration;
+        currentDamage_            = damage;
+        currentHitStart_          = hitStart;
+        currentHitEnd_            = hitEnd;
+        currentHitRadius_         = hitRadius;
         currentKnockbackDistance_ = knockbackDistance;
+        currentShakeIntensity_    = shakeIntensity;
+        currentShakeDuration_     = shakeDuration;
         hitEntities_.resize(0);
 
+        // サウンド再生
         if (swingSePath_ != "")
         {
             Audio::PlayOneShot(swingSePath_, swingSeVolume_, sePitch);
         }
 
-        TransformComponent transform = GetTransformComponent();
+        // 踏み込み移動の開始位置をプレイヤーの現在位置に設定
+        Transform3DComponent transform = GetTransform3DComponent();
         stepStartPos_ = transform.position;
 
+        // プレイヤーの向きから前方ベクトルを計算して踏み込み先の位置を決定
         float yaw = transform.rotation.y;
         Vector3 forward = Vector3(sin(yaw), 0.0f, cos(yaw));
         stepEndPos_ = stepStartPos_ + forward * stepDistance;
@@ -186,7 +211,7 @@ class SwordCombo
     {
         float dt = GetDeltaTime();
 
-        // 1. 踏み込み移動の更新
+        // 踏み込み移動の更新
         if (stepTimer_ > 0.0f)
         {
             stepTimer_ -= dt;
@@ -195,19 +220,19 @@ class SwordCombo
             float t = (stepDuration_ > 0.0f) ? (1.0f - (stepTimer_ / stepDuration_)) : 1.0f;
             float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
-            TransformComponent transform = GetTransformComponent();
+            Transform3DComponent transform = GetTransform3DComponent();
             transform.position = (1.0f - easing) * stepStartPos_ + easing * stepEndPos_;
-            SetTransformComponent(transform);
+            SetTransform3DComponent(transform);
         }
 
-        // 2. 攻撃判定（発生〜持続の間だけ実行）
+        // 攻撃判定（発生〜持続の間だけ実行）
         float elapsed = comboDuration_ - comboTimer_;
         if (elapsed >= currentHitStart_ && elapsed <= currentHitEnd_)
         {
             CheckSwordHit();
         }
 
-        // 3. コンボタイマーの更新
+        // コンボタイマーの更新
         comboTimer_ -= dt;
         if (comboTimer_ <= 0.0f)
         {
@@ -220,7 +245,7 @@ class SwordCombo
     // 剣の当たり判定を実行し、未ヒットの敵にダメージを与える
     private void CheckSwordHit()
     {
-        TransformComponent tf = GetTransformComponent();
+        Transform3DComponent tf = GetTransform3DComponent();
         float yaw = tf.rotation.y;
         Vector3 forward = Vector3(sin(yaw), 0.0f, cos(yaw));
 
@@ -231,6 +256,8 @@ class SwordCombo
         array<Entity>@ hits = Collider::OverlapSphere(hitCenter, currentHitRadius_, CollisionLayer::Enemy);
         if (hits is null) { return; }
 
+        bool hitAny = false;
+
         for (uint i = 0; i < hits.length(); i++)
         {
             Entity target = hits[i];
@@ -238,12 +265,13 @@ class SwordCombo
 
             // ヒット済みとして登録
             hitEntities_.insertLast(target);
+            hitAny = true;
 
             // ダメージを通知（敵側の TakeDamage(int) が呼ばれる）
             Collider::ApplyDamage(target, currentDamage_);
 
             // プレイヤーから敵への水平方向を計算してノックバックを適用
-            TransformComponent targetTf = GetTransformComponent(target);
+            Transform3DComponent targetTf = GetTransform3DComponent(target);
             Vector3 diff = targetTf.position - tf.position;
             diff.y = 0.0f;
 
@@ -253,13 +281,22 @@ class SwordCombo
             // ノックバックを適用（敵側の OnKnockback(Vector3) が呼ばれる）
             Collider::ApplyKnockback(target, knockbackDir * currentKnockbackDistance_);
 
-            
             if (hitSePath_ != "")
             {
                 Audio::PlayOneShot(hitSePath_, hitSeVolume_, 1.0f);
             }
 
             Log("剣がヒット: " + GetTag(target) + " (" + currentDamage_ + " ダメージ)");
+        }
+
+        // 1体以上ヒットした瞬間に1回だけヒットストップとカメラシェイクを発生させる
+        if (hitAny)
+        {
+            // ヒットストップ（デフォルトで完全停止・即時復帰）
+            Time::HitStop(0.1f);
+
+            // カメラシェイク開始
+            Shake::Start(playerCamera_, currentShakeIntensity_, currentShakeDuration_);
         }
     }
 
@@ -269,18 +306,22 @@ class SwordCombo
         {
             if (hitEntities_[i] == target) { return true; }
         }
+
         return false;
     }
 
     private void ResetState()
     {
-        comboDuration_   = 0.0f;
-        comboTimer_      = 0.0f;
-        stepTimer_       = 0.0f;
-        stepDuration_    = 0.0f;
-        currentDamage_   = 0;
+        comboDuration_ = 0.0f;
+        comboTimer_ = 0.0f;
+        stepTimer_ = 0.0f;
+        stepDuration_ = 0.0f;
+        currentDamage_ = 0;
         currentHitStart_ = 0.0f;
-        currentHitEnd_   = 0.0f;
+        currentHitEnd_ = 0.0f;
+        currentKnockbackDistance_ = 0.0f;
+        currentShakeIntensity_ = 0.0f;
+        currentShakeDuration_ = 0.0f;
         hitEntities_.resize(0);
     }
 }

@@ -428,6 +428,8 @@ void Detail::ECSEditor::DrawInspector()
             Detail::ModelHandle droppedHandle = *(const Detail::ModelHandle*)payload->Data;
             AssignModelToEntity(selectedEntity_, droppedHandle);
         }
+
+        // スクリプトを直接ドロップしたら ScriptComponent を追加
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
         {
             // スクリプトを直接ドロップしたら ScriptComponent を追加
@@ -435,6 +437,15 @@ void Detail::ECSEditor::DrawInspector()
             Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
             AssignScriptToEntity(selectedEntity_, droppedHandle);
         }
+
+        // テクスチャを直接ドロップしたらスプライト系コンポーネントを一括構築
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("TEXTURE_HANDLE"))
+        {
+            IM_ASSERT(payload->DataSize == sizeof(Detail::TextureHandle));
+            Detail::TextureHandle droppedHandle = *(const Detail::TextureHandle*)payload->Data;
+            AssignSpriteToEntity(selectedEntity_, droppedHandle);
+        }
+
         ImGui::EndDragDropTarget();
     }
 
@@ -695,6 +706,55 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragInt("描画順##描画", &render->priority, 1);
             });
 
+        // SpriteComponent
+        bool shouldDetachSprite = false;
+        DrawComponent<SpriteComponent>(entity, "スプライト", [this, engine, entity, &shouldDetachSprite](SpriteComponent* sprite)
+            {
+                ImGui::Checkbox("描画##スプライト", &sprite->isEnabled);
+                ImGui::DragInt("描画順##スプライト", &sprite->priority, 1);
+
+                ImGui::DragFloat2("サイズ##スプライト", &sprite->size.x, 1.0f, 0.0f, 10000.0f);
+
+                // 元テクスチャサイズに戻すボタン
+                if (ImGui::SmallButton("元サイズに戻す##スプライト"))
+                {
+                    if (auto texComp = registry_->GetComponent<TextureComponent>(entity))
+                    {
+                        if (auto textureStore = engine ? engine->GetRenderContext()->GetTextureStore() : nullptr)
+                        {
+                            size_t w = textureStore->GetTextureWidth(texComp->handle);
+                            size_t h = textureStore->GetTextureHeight(texComp->handle);
+                            if (w > 0 && h > 0)
+                            {
+                                sprite->size = Vector2(static_cast<float>(w), static_cast<float>(h));
+                            }
+                        }
+                    }
+                }
+
+                ImGui::DragFloat2("アンカー##スプライト", &sprite->anchor.x, 0.01f, 0.0f, 1.0f);
+                ImGui::Checkbox("左右反転 (FlipX)##スプライト", &sprite->flipX);
+                ImGui::SameLine();
+                ImGui::Checkbox("上下反転 (FlipY)##スプライト", &sprite->flipY);
+
+                ImGui::Separator();
+
+                // スプライト関連コンポーネントの一括削除ボタン
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.2f, 0.2f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.85f, 0.25f, 0.25f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.6f, 0.15f, 0.15f, 1.0f));
+                if (ImGui::Button("スプライト関連を一括削除", ImVec2(-1, 0)))
+                {
+                    shouldDetachSprite = true;
+                }
+                ImGui::PopStyleColor(3);
+            }, false);
+
+        if (shouldDetachSprite)
+        {
+            DetachSpriteFromEntity(entity);
+        }
+
         // PrefabRenderComponent
         DrawComponent<PrefabRenderComponent>(entity, "プレハブ (雛形)", [this, engine, entity](PrefabRenderComponent* prefab)
             {
@@ -810,12 +870,20 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Checkbox("描画##スカイボックス", &skybox->isEnabled);
             });
 
-        // TransformComponent
-        DrawComponent<TransformComponent>(entity, "トランスフォーム", [this, engine](TransformComponent* transform)
+        // Transform3DComponent
+        DrawComponent<Transform3DComponent>(entity, "3Dトランスフォーム", [this, engine](Transform3DComponent* transform)
             {
-                ImGui::DragFloat3("位置##トランスフォーム", &transform->position.x, 0.01f);
-                ImGui::DragFloat3("回転##トランスフォーム", &transform->rotation.x, 0.01f);
-                ImGui::DragFloat3("大きさ##トランスフォーム", &transform->scale.x, 0.1f);
+                ImGui::DragFloat3("位置##トランスフォーム3D", &transform->position.x, 0.01f);
+                ImGui::DragFloat3("回転##トランスフォーム3D", &transform->rotation.x, 0.01f);
+                ImGui::DragFloat3("大きさ##トランスフォーム3D", &transform->scale.x, 0.1f);
+            });
+
+        // Transform2DComponent
+        DrawComponent<Transform2DComponent>(entity, "2Dトランスフォーム", [this, engine](Transform2DComponent* transform)
+            {
+                ImGui::DragFloat2("位置##トランスフォーム2D", &transform->position.x, 0.01f);
+                ImGui::DragFloat("回転##トランスフォーム2D", &transform->rotation, 0.01f);
+                ImGui::DragFloat2("大きさ##トランスフォーム2D", &transform->scale.x, 0.1f);
             });
 
         // CameraComponent
@@ -2005,8 +2073,11 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
             if (!registry_->HasComponent<TagComponent>(entity) && ImGui::MenuItem("タグ"))
                 registry_->AddComponent<TagComponent>(entity, TagComponent{});
 
-            if (!registry_->HasComponent<TransformComponent>(entity) && ImGui::MenuItem("トランスフォーム"))
-                registry_->AddComponent<TransformComponent>(entity, TransformComponent{});
+            if (!registry_->HasComponent<Transform3DComponent>(entity) && ImGui::MenuItem("3Dトランスフォーム"))
+                registry_->AddComponent<Transform3DComponent>(entity, Transform3DComponent{});
+
+            if (!registry_->HasComponent<Transform2DComponent>(entity) && ImGui::MenuItem("2Dトランスフォーム"))
+                registry_->AddComponent<Transform2DComponent>(entity, Transform2DComponent{});
 
             if (!registry_->HasComponent<CameraComponent>(entity) && ImGui::MenuItem("カメラ"))
                 registry_->AddComponent<CameraComponent>(entity, CameraComponent{});
@@ -2051,6 +2122,51 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     if (!hasAnyModel)
                     {
                         ImGui::TextDisabled("モデルアセットがありません");
+                    }
+                }
+
+                ImGui::EndMenu();
+            }
+
+            if (ImGui::BeginMenu("スプライト (Sprite 一括設定)"))
+            {
+                auto textureStore = engine ? engine->GetRenderContext()->GetTextureStore() : nullptr;
+
+                if (textureStore)
+                {
+                    if (ImGui::MenuItem("デフォルト (白矩形)##AddSprite_Default"))
+                    {
+                        AssignSpriteToEntity(entity, textureStore->GetDefaultTextureHandle());
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::Separator();
+
+                    size_t texCount = textureStore->GetTextureCount();
+                    bool hasAnyTexture = false;
+
+                    for (uint32_t i = 0; i < static_cast<uint32_t>(texCount); ++i)
+                    {
+                        TextureHandle handle = textureStore->GetHandleByIndex(i);
+                        if (!handle.IsValid()) continue;
+                        if (textureStore->GetType(handle) != TextureType::Texture2D) continue;
+
+                        std::string filePath = textureStore->GetFilePath(handle);
+                        if (filePath.empty()) continue;
+
+                        hasAnyTexture = true;
+                        std::string fileName = std::filesystem::path(filePath).filename().string();
+                        std::string label = fileName + "##AddSprite_" + std::to_string(i);
+
+                        if (ImGui::MenuItem(label.c_str()))
+                        {
+                            AssignSpriteToEntity(entity, handle);
+                            ImGui::CloseCurrentPopup();
+                        }
+                    }
+
+                    if (!hasAnyTexture)
+                    {
+                        ImGui::TextDisabled("2Dテクスチャがありません");
                     }
                 }
 

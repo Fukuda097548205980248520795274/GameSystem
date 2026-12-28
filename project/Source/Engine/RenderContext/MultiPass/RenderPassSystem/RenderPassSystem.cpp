@@ -5,6 +5,7 @@
 #include "Engine.hpp"
 #include "RenderContext/Render/RenderSystem/RenderSystem.hpp"
 #include "RenderContext/MultiPass/PostEffectSystem/PostEffectSystem.hpp"
+#include "RenderContext/Render/ScreenRenderSystem/ScreenRenderSystem.hpp"
 
 /// @brief 初期化
 /// @param renderTargetPool 
@@ -53,9 +54,10 @@ Entity Detail::RenderPassSystem::CreatePass(int priority, BlendMode blendMode)
 /// @param dsvHandle 
 /// @param renderSystem 
 /// @param prefabRenderSystem 
+/// @param screenRenderSystem 
 /// @param skyboxSystem 
 void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, MultiPass* multiPass,
-    RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem)
+    RenderSystem* renderSystem, PrefabRenderSystem* prefabRenderSystem, ScreenRenderSystem* screenRenderSystem, SkyboxSystem* skyboxSystem, PostEffectSystem* postEffectSystem)
 {
 	// ECSレジストリを取得する
 	auto registry = Engine::GetInstance()->GetRegistryECS();
@@ -124,6 +126,17 @@ void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList
         if (postEffectSystem)
         {
             resultResource = postEffectSystem->Execute(commandList, destinationResource, static_cast<uint32_t>(frameIndex), pair.second);
+        }
+
+        // ポストエフェクト後の結果に2Dスプライトを重ね描きする
+        if (resultResource)
+        {
+            resultResource->Barrier(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET, frameIndex);
+            resultResource->SetRenderTarget(commandList, frameIndex);
+
+            screenRenderSystem->ExecuteAll(commandList, pair.second);
+
+            resultResource->Barrier(commandList, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, frameIndex);
         }
 
         // MultiPass クラスへ今回の描画結果リソースを渡す

@@ -221,6 +221,10 @@
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
     </ClCompile>
+    <ClCompile Include="Source\Engine\RenderContext\Render\ScreenRenderSystem\ScreenRenderSystem.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
+      <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
+    </ClCompile>
     <ClCompile Include="Source\Engine\RenderContext\Render\ShadowRenderSystem\ShadowMapPrefabPSO\ShadowMapPrefabPSO.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">MaxSpeed</Optimization>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</WholeProgramOptimization>
@@ -640,6 +644,7 @@
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\IPostEffect\VignettingEffect\VignettingEffect.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectData\PostEffectData.hpp" />
     <ClInclude Include="Source\Engine\RenderContext\MultiPass\PostEffectSystem\PostEffectSystem.hpp" />
+    <ClInclude Include="Source\Engine\RenderContext\Render\ScreenRenderSystem\ScreenRenderSystem.hpp" />
     <ClInclude Include="Source\Game\ComboNode\ComboNode.h" />
     <ClInclude Include="Source\Game\ComboTree\ComboTree.hpp" />
     <ClInclude Include="Source\Tool\BehaviorTree\BehaviorTreeSystem\BehaviorTreeSystem.hpp" />

@@ -83,14 +83,25 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         entityJson["id"] = entity;
         entityJson["components"] = nlohmann::json::object();
 
-        // TransformComponent
-        if (registry->HasComponent<TransformComponent>(entity))
+        // Transform3DComponent
+        if (registry->HasComponent<Transform3DComponent>(entity))
         {
-            auto* c = registry->GetComponent<TransformComponent>(entity);
-            entityJson["components"]["TransformComponent"] = {
+            auto* c = registry->GetComponent<Transform3DComponent>(entity);
+            entityJson["components"]["Transform3DComponent"] = {
                 {"position", {c->position.x, c->position.y, c->position.z}},
                 {"rotation", {c->rotation.x, c->rotation.y, c->rotation.z}},
                 {"scale",    {c->scale.x,    c->scale.y,    c->scale.z}}
+            };
+        }
+
+        // Transform2DComponent
+        if (registry->HasComponent<Transform2DComponent>(entity))
+        {
+            auto* c = registry->GetComponent<Transform2DComponent>(entity);
+            entityJson["components"]["Transform2DComponent"] = {
+                { "position",{ c->position.x, c->position.y } },
+                { "rotation", c->rotation },
+                { "scale",{ c->scale.x,    c->scale.y } }
             };
         }
 
@@ -812,15 +823,26 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         Entity newId = idMap[entityJson["id"]];
         const auto& componentsJson = entityJson["components"];
 
-        // TransformComponent の復元
-        if (componentsJson.contains("TransformComponent"))
+        // Transform3DComponent の復元
+        if (componentsJson.contains("Transform3DComponent"))
         {
-            TransformComponent comp;
-            const auto& cJson = componentsJson["TransformComponent"];
+            Transform3DComponent comp;
+            const auto& cJson = componentsJson["Transform3DComponent"];
             comp.position = Vector3(cJson["position"][0], cJson["position"][1], cJson["position"][2]);
             comp.rotation = Vector3(cJson["rotation"][0], cJson["rotation"][1], cJson["rotation"][2]);
             comp.scale = Vector3(cJson["scale"][0], cJson["scale"][1], cJson["scale"][2]);
-            registry->AddComponent<TransformComponent>(newId, comp);
+            registry->AddComponent<Transform3DComponent>(newId, comp);
+        }
+
+        // Transform2DComponent の復元
+        if (componentsJson.contains("Transform2DComponent"))
+        {
+            Transform2DComponent comp;
+            const auto& cJson = componentsJson["Transform2DComponent"];
+            comp.position = Vector2(cJson["position"][0], cJson["position"][1]);
+            comp.rotation = cJson["rotation"];
+            comp.scale = Vector2(cJson["scale"][0], cJson["scale"][1]);
+            registry->AddComponent<Transform2DComponent>(newId, comp);
         }
 
         // CameraComponent の復元

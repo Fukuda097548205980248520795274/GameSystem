@@ -12,7 +12,9 @@
                             "key": "Sword",
                             "moduleName": "SwordCombo",
                             "savedBoolProperties": {},
-                            "savedEntityProperties": {},
+                            "savedEntityProperties": {
+                                "playerCamera_": 2
+                            },
                             "savedFloatProperties": {
                                 "hitForwardOffset_": 1.399999976158142,
                                 "hitHeightOffset_": 1.0,
@@ -100,7 +102,7 @@
                 "TagComponent": {
                     "tag": "Player"
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         0.0,
                         0.0,
@@ -167,7 +169,11 @@
                     "savedVector2Properties": {},
                     "savedVector3Properties": {}
                 },
-                "TransformComponent": {
+                "ShakeComponent": {
+                    "duration": 0.5,
+                    "intensity": 1.0
+                },
+                "Transform3DComponent": {
                     "position": [
                         0.0,
                         0.0,
@@ -272,7 +278,7 @@
                     "index": 0,
                     "name": "Player.obj"
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         -0.0,
                         0.0,
@@ -326,7 +332,7 @@
                 "TextureComponent": {
                     "filePath": ""
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         -0.0,
                         0.0,
@@ -440,7 +446,7 @@
                     "savedVector2Properties": {},
                     "savedVector3Properties": {}
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         0.0,
                         0.0,
@@ -472,7 +478,7 @@
                     "index": 0,
                     "name": "Player.obj"
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         -0.0,
                         0.0,
@@ -519,7 +525,7 @@
                 "TextureComponent": {
                     "filePath": ""
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         -0.0,
                         0.0,
@@ -581,7 +587,7 @@
                 "TagComponent": {
                     "tag": "Area"
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         0.0,
                         0.0,
@@ -613,7 +619,7 @@
                 "TagComponent": {
                     "tag": "Area"
                 },
-                "TransformComponent": {
+                "Transform3DComponent": {
                     "position": [
                         0.0,
                         0.0,

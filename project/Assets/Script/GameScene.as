@@ -37,7 +37,7 @@ class GameScene
         }
 
         // プレイヤーの座標を取得してエリアマネージャに渡す
-        TransformComponent playerTf = GetTransformComponent(player_);
+        Transform3DComponent playerTf = GetTransform3DComponent(player_);
         areaManager_.Update(playerTf.position);
     }
 

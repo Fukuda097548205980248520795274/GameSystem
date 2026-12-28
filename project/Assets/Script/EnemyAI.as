@@ -69,7 +69,7 @@ class EnemyAI
     void Initialize()
     {
         // 初期位置を記憶（巡回などの基準点にする）
-        spawnPosition_ = GetTransformComponent().position;
+        spawnPosition_ = GetTransform3DComponent().position;
         patrolTarget_ = spawnPosition_;
 
         // タグ検索でプレイヤーを取得
@@ -151,7 +151,7 @@ class EnemyAI
             return kSuccess;
         }
 
-        TransformComponent targetTrans = GetTransformComponent(targetPlayer_);
+        Transform3DComponent targetTrans = GetTransform3DComponent(targetPlayer_);
         MoveTowards(targetTrans.position, moveSpeed);
 
         return kRunning; // まだ近づいている途中
@@ -173,7 +173,7 @@ class EnemyAI
         attackPhase_ = 0;
 
         // 攻撃開始時にプレイヤーの方を向く
-        TransformComponent targetTrans = GetTransformComponent(targetPlayer_);
+        Transform3DComponent targetTrans = GetTransform3DComponent(targetPlayer_);
         LookAt(targetTrans.position, 1.0f);
     }
 
@@ -196,10 +196,10 @@ class EnemyAI
         else if (attackPhase_ == 1)
         {
             // フェーズ1: 攻撃判定中（少し前進しながら攻撃）
-            TransformComponent myTrans = GetTransformComponent();
+            Transform3DComponent myTrans = GetTransform3DComponent();
             Vector3 forward = Vector3(sin(myTrans.rotation.y), 0.0f, cos(myTrans.rotation.y));
             myTrans.position += forward * (moveSpeed * 1.5f) * dt;
-            SetTransformComponent(myTrans);
+            SetTransform3DComponent(myTrans);
 
             if (actionTimer_ >= attackDuration)
             {
@@ -248,7 +248,7 @@ class EnemyAI
             return kFailure;
         }
 
-        Vector3 myPos = GetTransformComponent().position;
+        Vector3 myPos = GetTransform3DComponent().position;
         Vector3 diff = patrolTarget_ - myPos;
         diff.y = 0.0f;
 
@@ -273,8 +273,10 @@ class EnemyAI
     // プレイヤーまでの距離の二乗を返す（平方根を取らないことで計算コストを削減）
     private float GetDistanceSqToPlayer()
     {
-        Vector3 myPos = GetTransformComponent().position;
-        Vector3 targetPos = GetTransformComponent(targetPlayer_).position;
+        Transform3DComponent myTrans = GetTransform3DComponent();
+        Transform3DComponent targetTrans = GetTransform3DComponent(targetPlayer_);
+        Vector3 myPos = myTrans.position;
+        Vector3 targetPos = targetTrans.position;
         Vector3 diff = targetPos - myPos;
         diff.y = 0.0f;
         return diff.x * diff.x + diff.z * diff.z;
@@ -284,7 +286,7 @@ class EnemyAI
     private void MoveTowards(const Vector3 &in targetPos, float speed)
     {
         float dt = GetDeltaTime();
-        TransformComponent myTrans = GetTransformComponent();
+        Transform3DComponent myTrans = GetTransform3DComponent();
         Vector3 dir = targetPos - myTrans.position;
         dir.y = 0.0f;
 
@@ -292,15 +294,15 @@ class EnemyAI
         {
             dir = dir.Normalize();
             LookAt(targetPos, turnSpeed * dt);
-            myTrans = GetTransformComponent();
+            myTrans = GetTransform3DComponent();
             myTrans.position += dir * speed * dt;
-            SetTransformComponent(myTrans);
+            SetTransform3DComponent(myTrans);
         }
     }
 
     private void LookAt(const Vector3 &in targetPos, float t)
     {
-        TransformComponent myTrans = GetTransformComponent();
+        Transform3DComponent myTrans = GetTransform3DComponent();
         Vector3 dir = targetPos - myTrans.position;
         if (dir.x == 0.0f && dir.z == 0.0f) return;
 
@@ -312,6 +314,6 @@ class EnemyAI
         if (t > 1.0f) t = 1.0f;
 
         myTrans.rotation.y += diff * t;
-        SetTransformComponent(myTrans);
+        SetTransform3DComponent(myTrans);
     }
 }

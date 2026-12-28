@@ -186,10 +186,6 @@ public:
 	/// @return 
 	Entity CreatePass(int priority, BlendMode blendMode) { return renderContext_->CreatePass(priority, blendMode); }
 
-	/// @brief レンダー3Dエンティティを作成する
-	/// @return 
-	Entity CreateRender3DEntity() { return renderContext_->CreateRender3DEntity(); }
-
 	/// @brief モデルエンティティを作成する
 	/// @param modelHandle 
 	/// @return 

@@ -265,6 +265,18 @@ void Detail::OffscreenResource::SetRenderTarget(ID3D12GraphicsCommandList* comma
 	commandList->OMSetRenderTargets(1, &rtvHandle_[frameIndex], false, &dsvHandle);
 }
 
+/// @brief レンダーターゲットの設定
+/// @param commandList 
+/// @param frameIndex 
+void Detail::OffscreenResource::SetRenderTarget(ID3D12GraphicsCommandList* commandList, uint32_t frameIndex)
+{
+    // nullptrチェック
+    assert(commandList);
+
+    // 設定
+    commandList->OMSetRenderTargets(1, &rtvHandle_[frameIndex], false, nullptr);
+}
+
 /// @brief コマンドリストに登録する
 /// @param commandList 
 /// @param rootParameterIndex 

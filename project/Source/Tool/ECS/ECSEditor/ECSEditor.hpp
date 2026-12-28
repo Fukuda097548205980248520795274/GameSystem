@@ -88,6 +88,17 @@ namespace Detail
         /// @param modelHandle 
         void AssignModelToEntity(Entity entity, ModelHandle modelHandle);
 
+
+        /// @brief エンティティからスプライト関連コンポーネントを一括削除する
+        /// @param entity 
+        void DetachSpriteFromEntity(Entity entity);
+
+        /// @brief エンティティにスプライト（テクスチャ）を割り当てる
+        /// @param entity 
+        /// @param textureHandle 
+        void AssignSpriteToEntity(Entity entity, TextureHandle textureHandle);
+
+
         /// @brief ヒエラルキー用の表示ラベルを生成する
         /// @param entity 
         /// @return 

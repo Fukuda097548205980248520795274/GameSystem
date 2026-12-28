@@ -49,7 +49,7 @@ class PlayerCamera
 	void Initialize()
 	{
 		// コンポーネントを取得
-        TransformComponent playerTransform = GetTransformComponent(playerEntity);
+        Transform3DComponent playerTransform = GetTransform3DComponent(playerEntity);
         PivotPointComponent cameraPivot = GetPivotPointComponent();
 
 		// カメラのピボットポイントをプレイヤーの位置に設定
@@ -67,9 +67,9 @@ class PlayerCamera
 		float dt = GetDeltaTime();
 
         // コンポーネント取得
-        TransformComponent cameraTransform = GetTransformComponent();
+        Transform3DComponent cameraTransform = GetTransform3DComponent();
         PivotPointComponent cameraPivot = GetPivotPointComponent();
-        TransformComponent playerTransform = GetTransformComponent(playerEntity);
+        Transform3DComponent playerTransform = GetTransform3DComponent(playerEntity);
 
         // ロックオン状態の更新
 		UpdateLockOn(playerTransform);
@@ -92,7 +92,7 @@ class PlayerCamera
         cameraTransform.rotation = cameraPivot.GetEulerAngles();
 
         // コンポーネントを適用（CameraComponentは変更していないため省略可）
-        SetTransformComponent(cameraTransform);
+        SetTransform3DComponent(cameraTransform);
         SetPivotPointComponent(cameraPivot);
 	}
 
@@ -102,7 +102,7 @@ class PlayerCamera
 	// ==========================================
 
     // 注視点を計算する（ロックオン中はプレイヤーと敵の中間あたりへ寄せる）
-	private Vector3 CalculateTargetPivotPoint(const TransformComponent &in playerTransform)
+	private Vector3 CalculateTargetPivotPoint(const Transform3DComponent &in playerTransform)
 	{
         // プレイヤーの注視点を計算
 		Vector3 playerFocusPos = playerTransform.position + targetOffset;
@@ -114,7 +114,7 @@ class PlayerCamera
 		}
 
         // 敵の注視点を計算
-		TransformComponent enemyTransform = GetTransformComponent(lockOnTarget_);
+		Transform3DComponent enemyTransform = GetTransform3DComponent(lockOnTarget_);
 		Vector3 enemyFocusPos = enemyTransform.position + targetOffset;
 
 		// プレイヤーから敵へ向かうベクトルに重みを掛ける
@@ -145,7 +145,7 @@ class PlayerCamera
 	}
 
     // ロックオン状態の更新（ボタン入力とターゲットの有効性をチェック）
-	private void UpdateLockOn(const TransformComponent &in playerTransform)
+	private void UpdateLockOn(const Transform3DComponent &in playerTransform)
 	{
 		bool isPressed = IsLockOnPressed();
 		bool isTriggered = (isPressed && !prevLockOnPressed_);
@@ -188,7 +188,7 @@ class PlayerCamera
 	}
 
     // ロックオン可能なターゲットを検索して、最適なターゲットを返す
-	private bool FindBestLockOnTarget(const TransformComponent &in playerTransform, Entity &out bestTarget)
+	private bool FindBestLockOnTarget(const Transform3DComponent &in playerTransform, Entity &out bestTarget)
 	{
 		array<Entity>@ candidates = Collider::OverlapSphere(playerTransform.position,lockOnRange,CollisionLayer::Enemy);
 
@@ -209,7 +209,7 @@ class PlayerCamera
 		for (uint i = 0; i < candidates.length(); ++i)
 		{
 			Entity candidate = candidates[i];
-			TransformComponent targetTransform = GetTransformComponent(candidate);
+			Transform3DComponent targetTransform = GetTransform3DComponent(candidate);
 
 			Vector3 toTarget = targetTransform.position - playerTransform.position;
 			toTarget.y = 0.0f;
@@ -259,7 +259,6 @@ class PlayerCamera
     // ターゲットがまだ有効かどうかを判定（距離内にいるか）
 	private bool IsTargetStillValid(const Vector3 &in playerPos, Entity target)
 	{
-        // ターゲットが無効な場合は false を返す
 		array<Entity>@ hits = Collider::OverlapSphere(playerPos, lockOnBreakRange, CollisionLayer::Enemy);
 		if (hits is null)
 		{

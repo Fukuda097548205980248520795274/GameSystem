@@ -317,6 +317,47 @@ void Detail::ECSEditor::AssignModelToEntity(Entity entity, ModelHandle modelHand
     }
 }
 
+/// @brief エンティティからスプライト関連コンポーネントを一括削除する
+/// @param entity 
+void Detail::ECSEditor::DetachSpriteFromEntity(Entity entity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine || entity == kNullEntity) return;
+
+    // SpriteComponent, SpriteRendererComponent, SpriteAnimationComponent を削除
+    if (auto renderContext = engine->GetRenderContext())
+    {
+        if (auto screenRenderSystem = renderContext->GetScreenRenderSystem())
+        {
+            screenRenderSystem->DetachTexturesFromEntity(entity);
+        }
+    }
+}
+
+/// @brief エンティティにスプライト（テクスチャ）を割り当てる
+/// @param entity 
+/// @param textureHandle 
+void Detail::ECSEditor::AssignSpriteToEntity(Entity entity, TextureHandle textureHandle)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine || entity == kNullEntity || !textureHandle.IsValid()) return;
+
+    auto renderContext = engine->GetRenderContext();
+    if (!renderContext) return;
+
+    // Texture2D のみスプライトとして割り当てる（Cubemap を弾く）
+    if (auto textureStore = renderContext->GetTextureStore())
+    {
+        if (textureStore->GetType(textureHandle) != TextureType::Texture2D) return;
+    }
+
+    // SpriteComponent, SpriteRendererComponent を追加または更新
+    if (auto screenRenderSystem = renderContext->GetScreenRenderSystem())
+    {
+        screenRenderSystem->AttachTextureToEntity(entity, textureHandle);
+    }
+}
+
 /// @brief ヒエラルキー用の表示ラベルを生成する
 /// @param entity 
 /// @return 
@@ -350,6 +391,8 @@ std::string Detail::ECSEditor::GetEntityDisplayName(Entity entity) const
         label += " [SpotLight]";
     else if (registry_->HasComponent<ModelComponent>(entity))
         label += " [Model]";
+    else if (registry_->HasComponent<SpriteComponent>(entity))
+        label += " [Sprite]";
 
     if (auto script = registry_->GetComponent<ScriptComponent>(entity))
     {

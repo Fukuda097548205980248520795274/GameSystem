@@ -29,8 +29,8 @@ void Detail::CameraSystem::Update()
 		return;
 	}
 
-	// TransformComponentを取得する
-	auto transform = registry->GetComponent<TransformComponent>(currentEntity_);
+	// Transform3DComponentを取得する
+	auto transform = registry->GetComponent<Transform3DComponent>(currentEntity_);
 	if (!transform) return;
 
     // ShakeComponentを取得する
@@ -91,7 +91,7 @@ Entity Detail::CameraSystem::CreateCameraEntity()
 
 
     Entity entity = registry->CreateEntity();
-    registry->AddComponent(entity, TransformComponent());
+    registry->AddComponent(entity, Transform3DComponent());
     registry->AddComponent(entity, CameraComponent());
 
 

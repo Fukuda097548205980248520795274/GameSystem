@@ -448,12 +448,19 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     scriptEngine->RegisterGlobalFunction("array<Entity>@ FindEntitiesWithTag(const string &in tag)",
         asFUNCTION(FindEntitiesWithTag), asCALL_CDECL);
 
-    // TransformComponent の登録
-    scriptEngine->RegisterObjectType("TransformComponent", sizeof(TransformComponent), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits<TransformComponent>());
-    scriptEngine->RegisterObjectProperty("TransformComponent", "Vector3 position", asOFFSET(TransformComponent, position));
-    scriptEngine->RegisterObjectProperty("TransformComponent", "Vector3 rotation", asOFFSET(TransformComponent, rotation));
-    scriptEngine->RegisterObjectProperty("TransformComponent", "Vector3 scale", asOFFSET(TransformComponent, scale));
-    RegisterComponentAccessors<TransformComponent>(scriptEngine, "TransformComponent");
+    // Transform3DComponent の登録
+    scriptEngine->RegisterObjectType("Transform3DComponent", sizeof(Transform3DComponent), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits<Transform3DComponent>());
+    scriptEngine->RegisterObjectProperty("Transform3DComponent", "Vector3 position", asOFFSET(Transform3DComponent, position));
+    scriptEngine->RegisterObjectProperty("Transform3DComponent", "Vector3 rotation", asOFFSET(Transform3DComponent, rotation));
+    scriptEngine->RegisterObjectProperty("Transform3DComponent", "Vector3 scale", asOFFSET(Transform3DComponent, scale));
+    RegisterComponentAccessors<Transform3DComponent>(scriptEngine, "Transform3DComponent");
+
+    // Transform2DComponent の登録
+    scriptEngine->RegisterObjectType("Transform2DComponent", sizeof(Transform2DComponent), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits<Transform2DComponent>());
+    scriptEngine->RegisterObjectProperty("Transform2DComponent", "Vector2 position", asOFFSET(Transform2DComponent, position));
+    scriptEngine->RegisterObjectProperty("Transform2DComponent", "float rotation", asOFFSET(Transform2DComponent, rotation));
+    scriptEngine->RegisterObjectProperty("Transform2DComponent", "Vector2 scale", asOFFSET(Transform2DComponent, scale));
+    RegisterComponentAccessors<Transform2DComponent>(scriptEngine, "Transform2DComponent");
 
     // カメラ投影モード
     scriptEngine->RegisterEnum("ProjectionMode");

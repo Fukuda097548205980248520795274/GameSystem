@@ -16,6 +16,16 @@ namespace Detail
 		Vector3 normal;
 	};
 
+    /// @brief GPUに送る2D描画用の頂点データ
+    struct Vertex2DDataForGPU
+    {
+        /// @brief 位置
+        Vector4 position;
+
+        /// @brief テクスチャ座標
+        Vector2 texcoord;
+    };
+
 	/// @brief トランスフォームデータをGPU用に格納する構造体
 	struct TransformDataForGPU
 	{
@@ -31,6 +41,20 @@ namespace Detail
 		/// @brief 逆転置行列
 		Matrix4x4 worldInverseTranspose;
 	};
+
+    /// @brief 2D描画用のトランスフォームデータをGPU用に格納する構造体
+    struct Render2DTransformDataForGPU
+    {
+        Render2DTransformDataForGPU() : worldViewProjection(), anchor(0.0f, 0.0f) {}
+
+        /// @brief ワールドビュープロジェクション行列
+        Matrix4x4 worldViewProjection;
+
+        /// @brief アンカー位置
+        Vector2 anchor;
+
+        float padding[2]; // パディング
+    };
 
 	/// @brief ライティングなしのマテリアルデータをGPU用に格納する構造体
 	struct UnLightingMaterialDataForGPU

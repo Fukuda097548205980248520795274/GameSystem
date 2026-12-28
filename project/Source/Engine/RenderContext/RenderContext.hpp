@@ -19,6 +19,7 @@
 
 #include "Render/CameraSystem/CameraSystem.hpp"
 #include "Render/RenderSystem/RenderSystem.hpp"
+#include "Render/ScreenRenderSystem/ScreenRenderSystem.hpp"
 #include "Render/PrefabRenderSystem/PrefabRenderSystem.hpp"
 #include "Render/ShadowRenderSystem/ShadowRenderSystem.hpp"
 #include "Render/LightSystem/LightSystem.hpp"
@@ -89,14 +90,15 @@ namespace Detail
 		/// @return 
 		Entity CreatePass(int priority, BlendMode blendMode) { return multiPass_->CreatePass(priority, blendMode); }
 
-		/// @brief レンダー3Dエンティティを作成する
-		/// @return 
-		Entity CreateRender3DEntity() { return renderSystem_->CreateRender3DEntity(); }
-
 		/// @brief モデルエンティティを作成する
 		/// @param modelHandle 
 		/// @return 
 		Entity CreateModelEntity(ModelHandle modelHandle) { return renderSystem_->CreateModelEntity(modelHandle); }
+
+        /// @brief スプライトエンティティを作成する
+        /// @param textureHandle 
+        /// @return 
+        Entity CreateSpriteEntity(TextureHandle textureHandle) { return screenRenderSystem_->CreateSpriteEntity(textureHandle); }
 
         /// @brief モデルプレハブエンティティを作成する
         /// @param modelHandle 
@@ -267,6 +269,10 @@ namespace Detail
         /// @return 
         SceneManager* GetSceneManager() const { return sceneEditor_ ? sceneEditor_->GetSceneManager() : nullptr; }
 
+        /// @brief スクリーンレンダーシステムを取得する
+        /// @return 
+        ScreenRenderSystem* GetScreenRenderSystem() const { return screenRenderSystem_.get(); }
+
 		/// @brief テクスチャファイルがドロップされたときの処理
 		/// @param filePath 
 		void OnTextureDropped(const std::string& filePath);
@@ -364,6 +370,9 @@ namespace Detail
 
 		/// @brief レンダーシステム
 		std::unique_ptr<RenderSystem> renderSystem_ = nullptr;
+
+        // @brief スクリーンレンダーシステム
+        std::unique_ptr<ScreenRenderSystem> screenRenderSystem_ = nullptr;
 
         /// @brief プレハブシステム
         std::unique_ptr<PrefabRenderSystem> prefabRenderSystem_ = nullptr;

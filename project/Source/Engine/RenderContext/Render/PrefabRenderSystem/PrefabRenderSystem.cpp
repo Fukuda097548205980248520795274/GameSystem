@@ -64,7 +64,7 @@ Entity Detail::PrefabRenderSystem::CreateModelEntity(ModelHandle modelHandle, ui
 
     // 親エンティティ（ルートモデルエンティティ）の作成
     Entity rootEntity = registry->CreateEntity();
-    registry->AddComponent(rootEntity, TransformComponent());
+    registry->AddComponent(rootEntity, Transform3DComponent());
     registry->AddComponent(rootEntity, HierarchyComponent());
     registry->AddComponent(rootEntity, JointHierarchyComponent());
 
@@ -132,8 +132,9 @@ Entity Detail::PrefabRenderSystem::CreateModelEntity(ModelHandle modelHandle, ui
                 registry->AddComponent(entity, hierarchy);
             }
 
-            // TransformComponentにノードの初期トランスフォームを設定
-            TransformComponent transform;
+
+            // Transform3DComponentにノードの初期トランスフォームを設定
+            Transform3DComponent transform;
             transform.scale = node.transform.scale;
             transform.position = node.transform.translate;
             transform.rotation = node.transform.rotate.ToEulerAngles();
@@ -458,7 +459,7 @@ Entity Detail::PrefabRenderSystem::Instantiate(Entity prefabEntity, const Vector
     if (instanceRoot == kNullEntity) return kNullEntity;
 
     auto registry = Engine::GetInstance()->GetRegistryECS();
-    if (auto* transform = registry->GetComponent<TransformComponent>(instanceRoot))
+    if (auto* transform = registry->GetComponent<Transform3DComponent>(instanceRoot))
     {
         transform->position = position;
         transform->rotation = rotation;
@@ -1166,8 +1167,8 @@ Matrix4x4 Detail::PrefabRenderSystem::CalculateGlobalWorldMatrix(Entity entity, 
     auto registry = Engine::GetInstance()->GetRegistryECS();
     if (!registry) return Matrix4x4();
 
-    auto transform = registry->GetComponent<TransformComponent>(entity);
-    if (!transform) return Matrix4x4(); // TransformComponentが存在しない場合は単位行列を返す
+    auto transform = registry->GetComponent<Transform3DComponent>(entity);
+    if (!transform) return Matrix4x4(); // Transform3DComponentが存在しない場合は単位行列を返す
 
     auto shakeComp = registry->GetComponent<ShakeComponent>(entity);
     Vector3 shakeOffset = shakeComp ? shakeComp->GetShakeOffset() : Vector3(0.0f, 0.0f, 0.0f);

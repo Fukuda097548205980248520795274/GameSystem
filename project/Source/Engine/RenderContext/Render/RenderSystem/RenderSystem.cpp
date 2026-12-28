@@ -43,75 +43,6 @@ void Detail::RenderSystem::Update(ID3D12GraphicsCommandList* commandList, int32_
 	SkinningExecuteAll(commandList, frameIndex);
 }
 
-/// @brief エンティティを作成する
-/// @return 
-Entity Detail::RenderSystem::CreateRender3DEntity()
-{
-	auto engine = Engine::GetInstance();
-	if(!engine) return kNullEntity;
-
-	auto renderContext = engine->GetRenderContext();
-	if(!renderContext) return kNullEntity;
-
-    auto resourceStore = renderContext->GetResourceStore();
-    if(!resourceStore) return kNullEntity;
-
-    auto uploadBufferAllocator = resourceStore->GetUploadBufferAllocator();
-    if(!uploadBufferAllocator) return kNullEntity;
-
-	auto device = renderContext->GetCore()->GetDevice();
-	if(!device) return kNullEntity;
-
-	auto textureStore = renderContext->GetTextureStore();
-	if(!textureStore) return kNullEntity;
-
-	// ECSレジストリを取得する
-	auto registry = engine->GetRegistryECS();
-	if (!registry) return kNullEntity;
-
-	int32_t maxBufferCount = engine->GetMaxBufferCount();
-	assert(maxBufferCount > 0);
-
-
-
-	// エンティティを作成する
-	Entity entity = registry->CreateEntity();
-
-	// RenderComponentを追加する
-	RenderComponent render3DComp;
-	registry->AddComponent(entity, render3DComp);
-
-	// MeshComponentを追加する
-	MeshComponent meshComp;
-	registry->AddComponent(entity, meshComp);
-
-	// TransformComponentを追加する
-	TransformComponent transformComp;
-	registry->AddComponent(entity, transformComp);
-
-	// MaterialComponentを追加する
-	MaterialComponent materialComp;
-	registry->AddComponent(entity, materialComp);
-
-	// UVTransformComponentを追加する
-	UVTransformComponent uvTransformComp;
-	registry->AddComponent(entity, uvTransformComp);
-
-	// TextureComponentを追加する
-	TextureComponent textureComp(textureStore->GetDefaultTextureHandle());
-	registry->AddComponent(entity, textureComp);
-
-	// TransformDataForGPU用のConstantBufferComponentを追加する
-	TransformConstantBufferComponent constantBufferComp(resourceStore->Create<ConstantBufferResource<TransformDataForGPU>>(uploadBufferAllocator, maxBufferCount));
-	registry->AddComponent(entity, constantBufferComp);
-
-	// MaterialComponentを追加する
-	MaterialConstantBufferComponent materialConstantBufferComp(resourceStore->Create<ConstantBufferResource<UnLightingMaterialDataForGPU>>(uploadBufferAllocator, maxBufferCount));
-	registry->AddComponent(entity, materialConstantBufferComp);
-
-	return entity;
-}
-
 /// @brief モデルエンティティを作成する
 /// @param modelHandle 
 /// @return 
@@ -133,7 +64,6 @@ Entity Detail::RenderSystem::CreateModelEntity(ModelHandle modelHandle)
         return kNullEntity;
     }
 
-    // TransformComponentを追加する
     return rootEntity;
 }
 
@@ -202,7 +132,7 @@ void Detail::RenderSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* comman
 		auto transformCB = registry->GetComponent<TransformConstantBufferComponent>(entity);
 
 		// コンポーネントが存在しない場合はスキップする
-		if (!registry->GetComponent<TransformComponent>(entity) || !transformCB)continue;
+		if (!registry->GetComponent<Transform3DComponent>(entity) || !transformCB)continue;
 
 		// meshIndex を使用
 		modelStore->Register(commandList, meshDrawComp->handle, meshDrawComp->meshIndex);
@@ -477,9 +407,9 @@ bool Detail::RenderSystem::AttachModelToEntity(Entity rootEntity, ModelHandle mo
     DetachModelFromEntity(rootEntity);
 
     // ルートに必要な基本コンポーネントを不足分だけ追加
-    if (!registry->HasComponent<TransformComponent>(rootEntity))
+    if (!registry->HasComponent<Transform3DComponent>(rootEntity))
     {
-        registry->AddComponent(rootEntity, TransformComponent());
+        registry->AddComponent(rootEntity, Transform3DComponent());
     }
     if (!registry->HasComponent<HierarchyComponent>(rootEntity))
     {
@@ -554,8 +484,9 @@ bool Detail::RenderSystem::AttachModelToEntity(Entity rootEntity, ModelHandle mo
                 registry->AddComponent(entity, hierarchy);
             }
 
-            // TransformComponentにノードの初期トランスフォームを設定
-            TransformComponent transform;
+
+            // Transform3DComponentにノードの初期トランスフォームを設定
+            Transform3DComponent transform;
             transform.scale = node.transform.scale;
             transform.position = node.transform.translate;
             transform.rotation = node.transform.rotate.ToEulerAngles();
@@ -852,9 +783,9 @@ void Detail::RenderSystem::UpdateTransform(int32_t frameIndex)
 	auto registry = engine->GetRegistryECS();
 	if (!registry) return;
 
-	for (auto entity : registry->GetComponentArray<TransformComponent>()->GetEntities())
+	for (auto entity : registry->GetComponentArray<Transform3DComponent>()->GetEntities())
 	{
-		// TransformComponentを取得する
+		// Transform3DComponentを取得する
 		auto meshDrawComp = registry->GetComponent<MeshDrawComponent>(entity);
 		if (!meshDrawComp) continue;
 
@@ -887,8 +818,8 @@ Matrix4x4 Detail::RenderSystem::CalculateGlobalWorldMatrix(Entity entity, Entity
 	auto registry = Engine::GetInstance()->GetRegistryECS();
 	if (!registry) return Matrix4x4();
 
-	auto transform = registry->GetComponent<TransformComponent>(entity);
-	if (!transform) return Matrix4x4(); // TransformComponentが存在しない場合は単位行列を返す
+	auto transform = registry->GetComponent<Transform3DComponent>(entity);
+	if (!transform) return Matrix4x4(); // Transform3DComponentが存在しない場合は単位行列を返す
 
     auto shakeComp = registry->GetComponent<ShakeComponent>(entity);
     Vector3 shakeOffset(0.0f, 0.0f, 0.0f);
