@@ -16,8 +16,8 @@ void Detail::TextureStore::Initialize(ID3D12Device* device, DXHeap* heap, ID3D12
     // アロケータの初期化（64MBのヒープを作成）
     allocator_ = std::make_unique<PlacedResourceAllocator>(device, 64ull * 1024ull * 1024ull, D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES);
 
-	// 初期テクスチャを読み込む
-	defaultTextureHandle_ = Load("./Cooked/Texture/white2x2.dds", heap, device, commandList);
+    // 初期テクスチャを読み込む
+    defaultTextureHandle_ = Load("./Cooked/Texture/white2x2.dds", heap, device, commandList);
     if (!defaultTextureHandle_.IsValid())
     {
         defaultTextureHandle_ = Load("./Assets/Internal/Texture/white2x2.dds", heap, device, commandList);
@@ -27,7 +27,7 @@ void Detail::TextureStore::Initialize(ID3D12Device* device, DXHeap* heap, ID3D12
         std::filesystem::copy_file("./Assets/Internal/Texture/white2x2.dds", "./Cooked/Texture/white2x2.dds");
     }
 
-	defaultCubemapHandle_ = Load("./Cooked/Texture/white_skybox.dds", heap, device, commandList);
+    defaultCubemapHandle_ = Load("./Cooked/Texture/white_skybox.dds", heap, device, commandList);
     if (!defaultCubemapHandle_.IsValid())
     {
         defaultCubemapHandle_ = Load("./Assets/Internal/Texture/white_skybox.dds", heap, device, commandList);
@@ -36,6 +36,12 @@ void Detail::TextureStore::Initialize(ID3D12Device* device, DXHeap* heap, ID3D12
         std::filesystem::create_directories("./Cooked/Texture");
         std::filesystem::copy_file("./Assets/Internal/Texture/white_skybox.dds", "./Cooked/Texture/white_skybox.dds");
     }
+
+
+#ifdef DEVELOPMENT
+    // テクスチャディレクトリを走査してメタデータを先行登録する
+    ScanTextureDirectory();
+#endif
 }
 
 /// @brief パスを正規化する
@@ -88,160 +94,45 @@ void Detail::TextureStore::Update(uint32_t maxBufferCount, uint32_t frameIndex)
 	ProcessDeferredDeletions(maxBufferCount, frameIndex);
 }
 
-/// @brief テクスチャを読み込む
-/// @param filePath 
-/// @param heap 
-/// @param device 
-/// @param commandList 
-/// @return 
-Detail::TextureHandle Detail::TextureStore::Load(const std::string& filePath, DXHeap* heap, ID3D12Device* device, ID3D12GraphicsCommandList* commandList)
+/// @brief 指定フォルダを走査してテクスチャのメタデータを登録する
+void Detail::TextureStore::ScanTextureDirectory()
 {
-	assert(heap && device && commandList);
-	auto engine = Engine::GetInstance();
+    // 指定されたテクスチャディレクトリが存在しない場合は処理を終了
+    if (!std::filesystem::exists(kTextureDir)) return;
 
-	if (!std::filesystem::exists(filePath))
-	{
-		if (engine) engine->Log(LogLevel::Error, "ファイルが存在しません : " + filePath);
-		return TextureHandle::Invalid();
-	}
 
-	// 正規化パスを用いた既存ロードの確認
-	std::string normPath = NormalizePath(filePath);
+    // ディレクトリを再帰的に走査して、テクスチャファイルを登録
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(kTextureDir))
+    {
+        if (!entry.is_regular_file()) continue;
+
+        std::string ext = entry.path().extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+        if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".tga" || ext == ".bmp" || ext == ".dds")
+        {
+            RegisterTextureMetadata(entry.path().generic_string());
+        }
+    }
+}
+
+/// @brief テクスチャのメタデータのみを登録する（実データはロードしない）
+/// @param filePath 
+/// @return 
+Detail::TextureHandle Detail::TextureStore::RegisterTextureMetadata(const std::string& filePath)
+{
+    std::string normPath = NormalizePath(filePath);
+
+	// すでに登録済みなら既存のハンドルを返す
 	auto it = pathToHandleMap_.find(normPath);
 	if (it != pathToHandleMap_.end())
 	{
-		if (GetTextureData(it->second) != nullptr)
-			return it->second;
-	}
-
-	std::string extension = std::filesystem::path(filePath).extension().string();
-	std::string extLower = extension;
-	std::transform(extLower.begin(), extLower.end(), extLower.begin(), ::tolower);
-
-	std::string cookedDdsPath;
-
-	// DDSかそれ以外かで分岐
-	if (extLower == ".dds")
-	{
-		// DDSの場合は変換やハッシュ付与をスキップし、そのまま使う
-		cookedDdsPath = filePath;
-	}
-	else
-	{
-		// PNGなどの場合はファイルハッシュを計算し、キャッシュ用のDDSファイル名を決定
-		uint64_t fileHash = ComputeFileHash(filePath);
-		std::string ddsFileName = std::filesystem::path(filePath).stem().string() + "_" + std::to_string(fileHash) + ".dds";
-		cookedDdsPath = kCookedTextureDir + ddsFileName;
-
-		// キャッシュが存在しない場合のみ変換を実行
-		if (!std::filesystem::exists(cookedDdsPath))
+		TextureHandle existing = GetHandleByIndex(it->second.index);
+		if (existing.IsValid() && existing == it->second)
 		{
-			if (!ConvertToDDS(filePath, kCookedTextureDir, ddsFileName)) 
-			{
-				if (engine) engine->Log(LogLevel::Error, "DDS変換に失敗しました : " + filePath);
-				return TextureHandle::Invalid();
-			}
+			return existing;
 		}
 	}
-
-	// 画像読み込みと例外・エラー対策
-	DirectX::ScratchImage image;
-	try
-	{
-		image = LoadTextureGetMipImages(cookedDdsPath);
-		if (image.GetImageCount() == 0)
-		{
-			if (engine) engine->Log(LogLevel::Error, "テクスチャの読み込みに失敗 : " + cookedDdsPath);
-			return TextureHandle::Invalid();
-		}
-	}
-	catch (const std::exception& e)
-	{
-		if (engine) engine->Log(LogLevel::Error, "テクスチャ読み込み例外: " + std::string(e.what()));
-		return TextureHandle::Invalid();
-	}
-
-	// 画像ピクセルからのハッシュ（既存の仕組みを維持）
-	uint64_t imageHash = ComputeImageHash(image);
-	auto hashIt = hashToHandleMap_.find(imageHash);
-	if (hashIt != hashToHandleMap_.end())
-	{
-		if (GetTextureData(hashIt->second) != nullptr)
-		{
-			TextureHandle existingHandle = hashIt->second;
-			pathToHandleMap_[normPath] = existingHandle;
-			return existingHandle;
-		}
-	}
-
-	// テクスチャリソースの作成
-	auto textureData = std::make_unique<TextureData>();
-
-	// 参照パスは「変換後のDDS」ではなく「元のファイルパス」を保持する
-	textureData->name = filePath;
-
-	textureData->metadata = image.GetMetadata();
-	textureData->hash = imageHash;
-
-	const DirectX::TexMetadata& metadata = image.GetMetadata();
-	textureData->type_ = metadata.IsCubemap() ? TextureType::Cubemap : TextureType::Texture2D;
-
-
-    // メタデータからD3D12_RESOURCE_DESCを作成
-    D3D12_RESOURCE_DESC resourceDesc{};
-    resourceDesc.Width = UINT(metadata.width);
-    resourceDesc.Height = UINT(metadata.height);
-    resourceDesc.MipLevels = UINT16(metadata.mipLevels);
-    resourceDesc.DepthOrArraySize = UINT16(metadata.arraySize);
-    resourceDesc.Format = metadata.format;
-    resourceDesc.SampleDesc.Count = 1;
-    resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION(metadata.dimension);
-
-    // リソースに必要なサイズとアライメントを取得
-    D3D12_RESOURCE_ALLOCATION_INFO allocInfo = device->GetResourceAllocationInfo(0, 1, &resourceDesc);
-
-    // アロケータからメモリを割り当て
-    textureData->allocation = allocator_->Allocate(allocInfo.SizeInBytes, allocInfo.Alignment);
-
-    // 割り当てられたヒープとオフセットを使用して CreatePlacedResource を呼び出す
-    HRESULT hr = device->CreatePlacedResource(allocator_->GetHeap(textureData->allocation.heapIndex), textureData->allocation.offset, &resourceDesc,
-        D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&textureData->resource));
-
-    // リソース作成に失敗した場合はエラーをログに出力して無効なハンドルを返す
-    if (FAILED(hr))
-    {
-        if (engine) engine->Log(LogLevel::Error, "テクスチャリソースの作成に失敗しました : " + cookedDdsPath);
-        return TextureHandle::Invalid();
-    }
-
-
-    // テクスチャデータをGPUにアップロードする
-	Microsoft::WRL::ComPtr<ID3D12Resource> subResource = UploadTextureData(textureData->resource.Get(), image, device, commandList);
-	if (subResource)
-	{
-		int maxBufferCount = engine ? static_cast<int>(engine->GetMaxBufferCount()) + 1 : 3;
-		pendingUploadResources_.push_back({ std::move(subResource), maxBufferCount });
-	}
-
-	// SRV作成
-	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-	srvDesc.Format = metadata.format;
-	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	if (metadata.IsCubemap())
-	{
-		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-		srvDesc.TextureCube.MostDetailedMip = 0;
-		srvDesc.TextureCube.MipLevels = UINT_MAX;
-		srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
-	}
-	else
-	{
-		srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-		srvDesc.Texture2D.MipLevels = static_cast<UINT>(metadata.mipLevels);
-	}
-
-	textureData->srvHandle = heap->GetSrvDescriptorHandle();
-	device->CreateShaderResourceView(textureData->resource.Get(), &srvDesc, textureData->srvHandle.cpuHandle);
 
 	// スロットの確保
 	uint32_t slotIndex = 0;
@@ -256,17 +147,244 @@ Detail::TextureHandle Detail::TextureStore::Load(const std::string& filePath, DX
 		slots_.emplace_back();
 	}
 
+    // スロット情報を初期化
 	Slot& slot = slots_[slotIndex];
-	slot.data = std::move(textureData);
+	slot.data = nullptr;
 	slot.inUse = true;
+	slot.isLoaded = false;
+	slot.filePath = std::filesystem::path(filePath).generic_string();
 
+    // ハンドルを作成してマップに登録
 	TextureHandle handle{ slotIndex, slot.generation };
-	slot.data->handle = handle.index; // 内部保持用
-
 	pathToHandleMap_[normPath] = handle;
-	hashToHandleMap_[imageHash] = handle;
 
 	return handle;
+}
+
+/// @brief 指定ハンドルのテクスチャが未ロードであればロードする（遅延ロード）
+/// @param handle 
+/// @param heap 
+/// @param device 
+/// @param commandList 
+/// @return 
+bool Detail::TextureStore::EnsureLoaded(TextureHandle handle, DXHeap* heap, ID3D12Device* device, ID3D12GraphicsCommandList* commandList)
+{
+    if (!handle.IsValid() || handle.index >= slots_.size()) return false;
+
+    Slot& slot = slots_[handle.index];
+    if (!slot.inUse || slot.generation != handle.generation) return false;
+
+    // すでにロード済みなら何もしない
+    if (slot.isLoaded && slot.data != nullptr) return true;
+
+    // 実データをロード（既存スロットに格納される）
+    TextureHandle loadedHandle = Load(slot.filePath, heap, device, commandList);
+    return loadedHandle.IsValid();
+}
+
+/// @brief テクスチャがロード済みか確認する
+/// @param handle 
+/// @return 
+bool Detail::TextureStore::IsLoaded(TextureHandle handle) const
+{
+    if (!handle.IsValid() || handle.index >= slots_.size()) return false;
+
+    const Slot& slot = slots_[handle.index];
+    return slot.inUse && slot.generation == handle.generation && slot.isLoaded && slot.data != nullptr;
+}
+
+/// @brief テクスチャを読み込む
+/// @param filePath 
+/// @param heap 
+/// @param device 
+/// @param commandList 
+/// @return 
+Detail::TextureHandle Detail::TextureStore::Load(const std::string& filePath, DXHeap* heap, ID3D12Device* device, ID3D12GraphicsCommandList* commandList)
+{
+    assert(heap && device && commandList);
+    auto engine = Engine::GetInstance();
+
+    if (!std::filesystem::exists(filePath))
+    {
+        if (engine) engine->Log(LogLevel::Error, "ファイルが存在しません : " + filePath);
+        return TextureHandle::Invalid();
+    }
+
+    // 正規化パスを用いた既存登録の確認
+    std::string normPath = NormalizePath(filePath);
+    std::optional<uint32_t> existingSlotIndex = std::nullopt;
+
+    auto it = pathToHandleMap_.find(normPath);
+    if (it != pathToHandleMap_.end())
+    {
+        TextureHandle cachedHandle = GetHandleByIndex(it->second.index);
+        if (cachedHandle.IsValid() && cachedHandle == it->second)
+        {
+            // すでにロード済みならそのまま返す
+            if (slots_[cachedHandle.index].isLoaded && slots_[cachedHandle.index].data != nullptr)
+            {
+                return cachedHandle;
+            }
+            // メタデータ登録済み（未ロード）のスロットを再利用する
+            existingSlotIndex = cachedHandle.index;
+        }
+    }
+
+    std::string extension = std::filesystem::path(filePath).extension().string();
+    std::string extLower = extension;
+    std::transform(extLower.begin(), extLower.end(), extLower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+    std::string cookedDdsPath;
+    if (extLower == ".dds")
+    {
+        cookedDdsPath = filePath;
+    }
+    else
+    {
+        uint64_t fileHash = ComputeFileHash(filePath);
+        std::string ddsFileName = std::filesystem::path(filePath).stem().string() + "_" + std::to_string(fileHash) + ".dds";
+        cookedDdsPath = kCookedTextureDir + ddsFileName;
+
+        if (!std::filesystem::exists(cookedDdsPath))
+        {
+            if (!ConvertToDDS(filePath, kCookedTextureDir, ddsFileName))
+            {
+                if (engine) engine->Log(LogLevel::Error, "DDS変換に失敗しました : " + filePath);
+                return TextureHandle::Invalid();
+            }
+        }
+    }
+
+    // 画像読み込み
+    DirectX::ScratchImage image;
+    try
+    {
+        image = LoadTextureGetMipImages(cookedDdsPath);
+        if (image.GetImageCount() == 0)
+        {
+            if (engine) engine->Log(LogLevel::Error, "テクスチャの読み込みに失敗 : " + cookedDdsPath);
+            return TextureHandle::Invalid();
+        }
+    }
+    catch (const std::exception& e)
+    {
+        if (engine) engine->Log(LogLevel::Error, "テクスチャ読み込み例外: " + std::string(e.what()));
+        return TextureHandle::Invalid();
+    }
+
+    // 画像のハッシュ値を計算して、既存のテクスチャと重複していないか確認
+    uint64_t imageHash = ComputeImageHash(image);
+    if (!existingSlotIndex.has_value())
+    {
+        auto hashIt = hashToHandleMap_.find(imageHash);
+        if (hashIt != hashToHandleMap_.end())
+        {
+            if (GetTextureData(hashIt->second) != nullptr)
+            {
+                TextureHandle existingHandle = hashIt->second;
+                pathToHandleMap_[normPath] = existingHandle;
+                return existingHandle;
+            }
+        }
+    }
+
+    // テクスチャリソースの作成
+    auto textureData = std::make_unique<TextureData>();
+    std::string genericPath = std::filesystem::path(filePath).generic_string();
+    textureData->name = genericPath;
+    textureData->metadata = image.GetMetadata();
+    textureData->hash = imageHash;
+
+    const DirectX::TexMetadata& metadata = image.GetMetadata();
+    textureData->type_ = metadata.IsCubemap() ? TextureType::Cubemap : TextureType::Texture2D;
+
+    D3D12_RESOURCE_DESC resourceDesc{};
+    resourceDesc.Width = UINT(metadata.width);
+    resourceDesc.Height = UINT(metadata.height);
+    resourceDesc.MipLevels = UINT16(metadata.mipLevels);
+    resourceDesc.DepthOrArraySize = UINT16(metadata.arraySize);
+    resourceDesc.Format = metadata.format;
+    resourceDesc.SampleDesc.Count = 1;
+    resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION(metadata.dimension);
+
+    D3D12_RESOURCE_ALLOCATION_INFO allocInfo = device->GetResourceAllocationInfo(0, 1, &resourceDesc);
+    textureData->allocation = allocator_->Allocate(allocInfo.SizeInBytes, allocInfo.Alignment);
+
+    HRESULT hr = device->CreatePlacedResource(allocator_->GetHeap(textureData->allocation.heapIndex), textureData->allocation.offset, &resourceDesc,
+        D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&textureData->resource));
+
+    if (FAILED(hr))
+    {
+        // 確保したアロケータ領域を解放してリークを防ぐ
+        if (textureData->allocation.IsValid())
+        {
+            allocator_->Free(textureData->allocation);
+        }
+        if (engine) engine->Log(LogLevel::Error, "テクスチャリソースの作成に失敗しました : " + cookedDdsPath);
+        return TextureHandle::Invalid();
+    }
+
+    // GPUへアップロード
+    Microsoft::WRL::ComPtr<ID3D12Resource> subResource = UploadTextureData(textureData->resource.Get(), image, device, commandList);
+    if (subResource)
+    {
+        int maxBufferCount = engine ? static_cast<int>(engine->GetMaxBufferCount()) + 1 : 3;
+        pendingUploadResources_.push_back({ std::move(subResource), maxBufferCount });
+    }
+
+    // SRV作成
+    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+    srvDesc.Format = metadata.format;
+    srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    if (metadata.IsCubemap())
+    {
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+        srvDesc.TextureCube.MostDetailedMip = 0;
+        srvDesc.TextureCube.MipLevels = UINT_MAX;
+        srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
+    }
+    else
+    {
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srvDesc.Texture2D.MipLevels = static_cast<UINT>(metadata.mipLevels);
+    }
+
+    textureData->srvHandle = heap->GetSrvDescriptorHandle();
+    device->CreateShaderResourceView(textureData->resource.Get(), &srvDesc, textureData->srvHandle.cpuHandle);
+
+    // スロットの決定
+    uint32_t slotIndex = 0;
+    if (existingSlotIndex.has_value())
+    {
+        slotIndex = existingSlotIndex.value();
+    }
+    else if (!freeSlots_.empty())
+    {
+        slotIndex = freeSlots_.front();
+        freeSlots_.pop();
+    }
+    else
+    {
+        slotIndex = static_cast<uint32_t>(slots_.size());
+        slots_.emplace_back();
+    }
+
+    Slot& slot = slots_[slotIndex];
+    slot.data = std::move(textureData);
+    slot.inUse = true;
+    slot.isLoaded = true;
+    slot.filePath = genericPath;
+
+    TextureHandle handle{ slotIndex, slot.generation };
+    slot.data->handle = handle.index;
+
+    pathToHandleMap_[normPath] = handle;
+    if (hashToHandleMap_.find(imageHash) == hashToHandleMap_.end())
+    {
+        hashToHandleMap_[imageHash] = handle;
+    }
+
+    return handle;
 }
 
 /// @brief ファイルパスを取得する
@@ -274,8 +392,13 @@ Detail::TextureHandle Detail::TextureStore::Load(const std::string& filePath, DX
 /// @return 
 std::string Detail::TextureStore::GetFilePath(TextureHandle handle) const
 {
-	TextureData* data = GetTextureData(handle);
-	return data ? data->name : "";
+    if (!handle.IsValid() || handle.index >= slots_.size()) return "";
+
+    // スロットの状態を確認
+    const Slot& slot = slots_[handle.index];
+    if (!slot.inUse || slot.generation != handle.generation) return "";
+
+    return slot.filePath;
 }
 
 /// @brief ハンドルを取得する
@@ -374,47 +497,54 @@ Detail::TextureHandle Detail::TextureStore::GetHandleByIndex(uint32_t index) con
 /// @param heap
 void Detail::TextureStore::Remove(TextureHandle handle, DXHeap* heap, uint32_t frameIndex)
 {
-	if (!handle.IsValid() || handle.index >= slots_.size()) return;
+    if (!handle.IsValid() || handle.index >= slots_.size()) return;
 
-	Slot& slot = slots_[handle.index];
+    Slot& slot = slots_[handle.index];
+    if (slot.inUse && slot.generation == handle.generation)
+    {
+        if (auto engine = Engine::GetInstance())
+        {
+            if (auto registry = engine->GetRegistryECS())
+            {
+                auto* textureArray = registry->GetComponentArray<TextureComponent>();
+                if (textureArray)
+                {
+                    for (Entity entity : textureArray->GetEntities())
+                    {
+                        auto texComp = registry->GetComponent<TextureComponent>(entity);
+                        if (texComp && texComp->handle == handle)
+                        {
+                            texComp->handle = defaultTextureHandle_;
+                        }
+                    }
+                }
+            }
+        }
 
-	if (slot.inUse && slot.generation == handle.generation)
-	{
-		if (auto engine = Engine::GetInstance())
-		{
-			// 削除対象のテクスチャを使用しているエンティティを検索し、デフォルトテクスチャに切り替える
-			if (auto registry = engine->GetRegistryECS())
-			{
-				auto* textureArray = registry->GetComponentArray<TextureComponent>();
-				if (textureArray)
-				{
-					for (Entity entity : textureArray->GetEntities())
-					{
-						auto texComp = registry->GetComponent<TextureComponent>(entity);
-						if (texComp && texComp->handle == handle)
-						{
-							texComp->handle = defaultTextureHandle_;
-						}
-					}
-				}
-			}
-		}
+        // 未ロード状態でもパスマップから確実に削除する
+        if (!slot.filePath.empty())
+        {
+            pathToHandleMap_.erase(NormalizePath(slot.filePath));
+        }
 
-		if (slot.data)
-		{
-			std::string normPath = NormalizePath(slot.data->name);
-			pathToHandleMap_.erase(normPath);
-			hashToHandleMap_.erase(slot.data->hash);
+        // 実データが存在する場合のみハッシュ解除と遅延破棄を行う
+        if (slot.data)
+        {
+            auto hashIt = hashToHandleMap_.find(slot.data->hash);
+            if (hashIt != hashToHandleMap_.end() && hashIt->second == handle)
+            {
+                hashToHandleMap_.erase(hashIt);
+            }
 
-			// 即座に破棄せず、所有権を破棄キューに移動する
-			deferredDeletionQueue_.push({ std::move(slot.data), heap, frameIndex });
-		}
+            deferredDeletionQueue_.push({ std::move(slot.data), heap, frameIndex });
+        }
 
-		// スロットは空いたものとして即座に再利用可能にする
-		slot.inUse = false;
-		slot.generation++;
-		freeSlots_.push(handle.index);
-	}
+        slot.inUse = false;
+        slot.isLoaded = false;
+        slot.filePath.clear();
+        slot.generation++;
+        freeSlots_.push(handle.index);
+    }
 }
 
 /// @brief 中間リソースを解放する

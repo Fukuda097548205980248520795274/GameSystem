@@ -165,6 +165,11 @@ namespace Detail
 		/// @return 
 		TextureHandle LoadTexture(const std::string& filePath) { return textureStore_->Load(filePath, heap_.get(), core_->GetDevice(), command_->GetCommandList()); }
 
+        /// @brief 指定ハンドルのテクスチャが未ロードであればロードする（遅延ロード）
+        /// @param handle 
+        /// @return 
+        bool EnsureTextureLoaded(TextureHandle handle) { return textureStore_->EnsureLoaded(handle, heap_.get(), core_->GetDevice(), command_->GetCommandList()); }
+
 		/// @brief モデルを読み込む
 		/// @param dir 
 		/// @param fileName 

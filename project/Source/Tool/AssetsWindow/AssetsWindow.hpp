@@ -152,7 +152,7 @@ namespace Detail
 		ScriptHandle selectedScriptHandle_ = ScriptHandle::Invalid();
 
 		// 各アセットの保存ディレクトリ
-		const std::string kTextureDir = "./Cooked/Texture/";
+        const std::string kTextureDir = "./Assets/Texture/";
 		const std::string kModelDir = "./Assets/Model/";
         const std::string kAudioDir = "./Assets/Sound/";
 		const std::string kScriptDir = "./Assets/Script/";

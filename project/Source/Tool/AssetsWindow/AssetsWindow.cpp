@@ -244,38 +244,44 @@ void Detail::AssetsWindow::DrawTextureTab(RenderContext* renderContext, TextureS
 			ImGui::EndDragDropSource();
 		}
 
-		// ツールチップ表示
-		if (ImGui::IsItemHovered())
-		{
-			ImGui::BeginTooltip();
+        // ツールチップ表示
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
 
-			std::string path = textureStore->GetFilePath(handle);
-			size_t width = textureStore->GetTextureWidth(handle);
-			size_t height = textureStore->GetTextureHeight(handle);
-			TextureType type = textureStore->GetType(handle);
+            std::string path = textureStore->GetFilePath(handle);
+            ImGui::Text("ファイルパス : %s", path.c_str());
 
-			ImGui::Text("ファイルパス : %s", path.c_str());
-			ImGui::Text("解像度 : %zu x %zu", width, height);
-			ImGui::Text("種類 : %s", type == TextureType::Cubemap ? "Cubemap" : "Texture2D");
+            if (textureStore->IsLoaded(handle))
+            {
+                size_t width = textureStore->GetTextureWidth(handle);
+                size_t height = textureStore->GetTextureHeight(handle);
+                TextureType type = textureStore->GetType(handle);
 
-			ImGui::Separator();
+                ImGui::Text("解像度 : %zu x %zu", width, height);
+                ImGui::Text("種類 : %s", type == TextureType::Cubemap ? "Cubemap" : "Texture2D");
 
-			SRVDescriptorHandle srvHandle = textureStore->GetSrvHandle(handle);
+                ImGui::Separator();
 
-			float previewWidth = std::min(256.0f, static_cast<float>(width));
-			float previewHeight = previewWidth * (static_cast<float>(height) / static_cast<float>(width));
+                if (type == TextureType::Texture2D && width > 0 && height > 0)
+                {
+                    SRVDescriptorHandle srvHandle = textureStore->GetSrvHandle(handle);
+                    float previewWidth = std::min(256.0f, static_cast<float>(width));
+                    float previewHeight = previewWidth * (static_cast<float>(height) / static_cast<float>(width));
+                    ImGui::Image(static_cast<ImTextureID>(srvHandle.gpuHandle.ptr), ImVec2(previewWidth, previewHeight));
+                }
+                else if (type == TextureType::Cubemap)
+                {
+                    ImGui::TextDisabled("キューブマップのプレビューは非対応です");
+                }
+            }
+            else
+            {
+                ImGui::TextDisabled("状態 : 未ロード（使用時に自動読み込み）");
+            }
 
-			if (type == TextureType::Texture2D)
-			{
-				ImGui::Image(static_cast<ImTextureID>(srvHandle.gpuHandle.ptr), ImVec2(previewWidth, previewHeight));
-			}
-			else if (type == TextureType::Cubemap)
-			{
-				ImGui::TextDisabled("キューブマップのプレビューは非対応です");
-			}
-
-			ImGui::EndTooltip();
-		}
+            ImGui::EndTooltip();
+        }
 	}
 	ImGui::EndChild();
 

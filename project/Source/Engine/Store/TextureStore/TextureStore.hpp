@@ -25,6 +25,27 @@ namespace Detail
 		/// @param frameIndex 
 		void Update(uint32_t maxBufferCount, uint32_t frameIndex);
 
+        /// @brief 指定フォルダを走査してテクスチャのメタデータを登録する
+        void ScanTextureDirectory();
+
+        /// @brief テクスチャのメタデータのみを登録する（実データはロードしない）
+        /// @param filePath 
+        /// @return 
+        TextureHandle RegisterTextureMetadata(const std::string& filePath);
+
+        /// @brief 指定ハンドルのテクスチャが未ロードであればロードする（遅延ロード）
+        /// @param handle 
+        /// @param heap 
+        /// @param device 
+        /// @param commandList 
+        /// @return 
+        bool EnsureLoaded(TextureHandle handle, DXHeap* heap, ID3D12Device* device, ID3D12GraphicsCommandList* commandList);
+
+        /// @brief テクスチャがロード済みか確認する
+        /// @param handle 
+        /// @return 
+        bool IsLoaded(TextureHandle handle) const;
+
 		/// @brief テクスチャを読み込む
 		/// @param filePath 
 		/// @param heap 
@@ -74,6 +95,8 @@ namespace Detail
 
 		/// @brief テクスチャを削除する
 		/// @param handle 
+		/// @param heap 
+		/// @param frameIndex 
 		void Remove(TextureHandle handle, DXHeap* heap, uint32_t frameIndex);
 
 		/// @brief 中間リソースを解放する
@@ -109,14 +132,20 @@ namespace Detail
 		// スロット内部情報
 		struct Slot
 		{
-			// テクスチャデータ
-			std::unique_ptr<TextureData> data = nullptr;
+            // テクスチャデータ
+            std::unique_ptr<TextureData> data = nullptr;
 
-			// スロットの世代番号
-			uint32_t generation = 1;
+            // スロットの世代番号
+            uint32_t generation = 1;
 
-			// スロットが使用中かどうか
-			bool inUse = false;
+            // スロットが使用中かどうか
+            bool inUse = false;
+
+            // テクスチャがロード済みかどうか
+            bool isLoaded = false;
+
+            // テクスチャのファイルパス（未ロード時でも参照できるように保持）
+            std::string filePath = "";
 		};
 
 		/// @brief テクスチャデータを取得する
@@ -161,7 +190,10 @@ namespace Detail
 		bool ConvertToDDS(const std::string& sourcePath, const std::string& destDir, const std::string& outFileName) const;
 
 		// DirectXTexのtexconv.exeの相対パス
-		const std::string kTexConvDir = "./Externals/DirectXTex/texconv.exe"; 
+		const std::string kTexConvDir = "./Externals/DirectXTex/texconv.exe";
+
+        // テクスチャの格納ディレクトリ
+        const std::string kTextureDir = "./Assets/Texture/";
 
 		// 出力用のテクスチャディレクトリ
 		const std::string kCookedTextureDir = "./Cooked/Texture/";

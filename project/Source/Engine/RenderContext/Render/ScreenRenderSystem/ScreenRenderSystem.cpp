@@ -92,15 +92,17 @@ void Detail::ScreenRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
     for (Entity entity : entities)
     {
         auto sprite = registry->GetComponent<SpriteComponent>(entity);
-        if (sprite && sprite->isEnabled && sprite->priority == priority)
+
+        // 3Dスプライトの描画順序を制御するために、描画済みの3Dスプライトを保持するセットを使用して、描画済みの3Dスプライトは描画しないようにする
+        if (sprite && sprite->isEnabled && sprite->priority == priority &&culled3DSprites_.find(entity) == culled3DSprites_.end())
         {
             targetEntities.push_back(entity);
         }
     }
 
+    // 描画対象がなければ終了する
     if (targetEntities.empty()) return;
 
-    // 同一priority内での描画順を制御したい場合は、SpriteComponentにorderInLayer等を追加しここでソートする
 
     // 全スプライト共通の単位矩形バッファをバインドする
     commandList->IASetVertexBuffers(0, 1, &quadVBView_);
@@ -217,7 +219,7 @@ bool Detail::ScreenRenderSystem::AttachTextureToEntity(Entity rootEntity, Textur
     DetachTexturesFromEntity(rootEntity);
 
     // 位置・階層コンポーネントは不足分のみ追加する
-    if (!registry->HasComponent<Transform2DComponent>(rootEntity))
+    if (!registry->HasComponent<Transform2DComponent>(rootEntity) && !registry->HasComponent<Transform3DComponent>(rootEntity))
     {
         registry->AddComponent(rootEntity, Transform2DComponent());
     }
@@ -228,6 +230,7 @@ bool Detail::ScreenRenderSystem::AttachTextureToEntity(Entity rootEntity, Textur
 
     // 描画用コンポーネントを追加する（元画像サイズを初期サイズにする）
     SpriteComponent spriteComp;
+    renderContext->EnsureTextureLoaded(textureHandle); // 遅延ロードを保証する
     size_t texWidth = textureStore->GetTextureWidth(textureHandle);
     size_t texHeight = textureStore->GetTextureHeight(textureHandle);
     if (texWidth > 0 && texHeight > 0)
@@ -353,6 +356,8 @@ void Detail::ScreenRenderSystem::CreateQuadMesh(ID3D12Device* device)
 /// @param frameIndex 
 void Detail::ScreenRenderSystem::UpdateTransform(int32_t frameIndex)
 {
+    culled3DSprites_.clear();
+
     auto engine = Engine::GetInstance();
     if (!engine) return;
 
@@ -376,8 +381,13 @@ void Detail::ScreenRenderSystem::UpdateTransform(int32_t frameIndex)
     float screenWidth = static_cast<float>(swapChainDesc.Width);
     float screenHeight = static_cast<float>(swapChainDesc.Height);
 
-    // カメラのビュー・プロジェクション行列を取得
-    Matrix4x4 projection = MakeOrthographicMatrix4x4(0.0f, 0.0f, screenWidth, screenHeight, 0.0f, 100.0f);
+    // 2D描画用の平行投影行列（左上原点・Y軸下向き）
+    Matrix4x4 orthoProjection = MakeOrthographicMatrix4x4(0.0f, 0.0f, screenWidth, screenHeight, 0.0f, 100.0f);
+
+    // 3D追従スプライトが存在するときだけカメラのViewProjectionを取得する
+    bool cameraVPInitialized = false;
+    bool hasCameraVP = false;
+    Matrix4x4 cameraViewProjection = MakeIdentityMatrix4x4();
 
     for (Entity entity : spriteArray->GetEntities())
     {
@@ -387,12 +397,49 @@ void Detail::ScreenRenderSystem::UpdateTransform(int32_t frameIndex)
         auto transformCB = registry->GetComponent<TransformConstantBufferComponent>(entity);
         if (!transformCB) continue;
 
-        // 親からのスケール・回転・位置のみを継承し、自身の描画サイズはここで掛ける
-        Matrix4x4 globalWorld = CalculateGlobalWorldMatrix(entity);
-        Matrix4x4 sizeMatrix = Make3DScaleMatrix4x4(Vector3(spriteComp->size.x, spriteComp->size.y, 1.0f));
-
         Render2DTransformDataForGPU data;
-        data.worldViewProjection = (sizeMatrix * globalWorld) * projection;
+
+        if (auto* transform3D = registry->GetComponent<Transform3DComponent>(entity))
+        {
+            if (!cameraVPInitialized)
+            {
+                hasCameraVP = TryGetCameraViewProjection(cameraViewProjection);
+                cameraVPInitialized = true;
+            }
+
+            if (!hasCameraVP)
+            {
+                culled3DSprites_.insert(entity);
+                continue;
+            }
+
+            // 3Dワールド座標を取得する
+            Matrix4x4 globalWorld3D = CalculateGlobalWorldMatrix3D(entity);
+            Vector3 worldPos(globalWorld3D.m[3][0], globalWorld3D.m[3][1], globalWorld3D.m[3][2]);
+
+            // 3Dワールド座標を2Dスクリーン座標へ投影する
+            Vector2 screenPos{};
+            if (!ProjectWorldToScreen(worldPos, cameraViewProjection, screenWidth, screenHeight, screenPos))
+            {
+                // 画面外に出ている場合は描画しないs
+                culled3DSprites_.insert(entity);
+                continue;
+            }
+
+            // レティクル表示用: サイズはピクセル単位×自身の3DスケールXY、回転はZ軸回転を使用
+            Matrix4x4 sizeMatrix = Make3DScaleMatrix4x4(Vector3(spriteComp->size.x * transform3D->scale.x, spriteComp->size.y * transform3D->scale.y, 1.0f));
+            Matrix4x4 rotateMatrix = Make3DRotateZMatrix4x4(transform3D->rotation.z);
+            Matrix4x4 translateMatrix = Make3DTranslateMatrix4x4(Vector3(screenPos.x, screenPos.y, 0.0f));
+
+            data.worldViewProjection = (sizeMatrix * rotateMatrix * translateMatrix) * orthoProjection;
+        }
+        else
+        {
+            // 従来の2Dスプライト処理
+            Matrix4x4 globalWorld = CalculateGlobalWorldMatrix(entity);
+            Matrix4x4 sizeMatrix = Make3DScaleMatrix4x4(Vector3(spriteComp->size.x, spriteComp->size.y, 1.0f));
+            data.worldViewProjection = (sizeMatrix * globalWorld) * orthoProjection;
+        }
 
         // アンカー位置を反映する（Y軸は反転する）
         data.anchor = Vector2(spriteComp->anchor.x, -spriteComp->anchor.y);
@@ -435,4 +482,89 @@ Matrix4x4 Detail::ScreenRenderSystem::CalculateGlobalWorldMatrix(Entity entity)
     }
 
     return localWorld;
+}
+
+/// @brief グローバルなワールド行列を計算する（3D用）
+/// @param entity 
+/// @return 
+Matrix4x4 Detail::ScreenRenderSystem::CalculateGlobalWorldMatrix3D(Entity entity)
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return MakeIdentityMatrix4x4();
+
+    auto registry = engine->GetRegistryECS();
+    if (!registry) return MakeIdentityMatrix4x4();
+
+    Matrix4x4 localWorld = MakeIdentityMatrix4x4();
+    if (auto transform = registry->GetComponent<Transform3DComponent>(entity))
+    {
+        // 3Dスケール・回転・平行移動を組み合わせてローカルワールド行列を計算する
+        localWorld = Make3DScaleMatrix4x4(transform->scale) *
+            Make3DRotateXMatrix4x4(transform->rotation.x) * Make3DRotateYMatrix4x4(transform->rotation.y) * Make3DRotateZMatrix4x4(transform->rotation.z) *
+            Make3DTranslateMatrix4x4(transform->position);
+    }
+
+    // 親が存在する場合は親のワールド行列を取得して掛け合わせる
+    if (auto hierarchy = registry->GetComponent<HierarchyComponent>(entity))
+    {
+        if (hierarchy->parent != kNullEntity)
+        {
+            Matrix4x4 parentWorld = CalculateGlobalWorldMatrix3D(hierarchy->parent);
+            return localWorld * parentWorld;
+        }
+    }
+
+    return localWorld;
+}
+
+/// @brief 現在のアクティブカメラのビュー射影行列を取得する
+/// @param outViewProjection 
+/// @return 
+bool Detail::ScreenRenderSystem::TryGetCameraViewProjection(Matrix4x4& outViewProjection) const
+{
+    auto engine = Engine::GetInstance();
+    if (!engine) return false;
+
+    auto cameraSystem = engine->GetCameraSystem();
+    if (!cameraSystem) return false;
+
+    Entity currentCam = cameraSystem->GetCurrentCamera();
+    if (currentCam == kNullEntity) return false;
+
+    
+    // カメラのビュー行列と射影行列を取得して掛け合わせる
+    outViewProjection = cameraSystem->GetViewMatrix() * cameraSystem->GetProjectionMatrix();
+    return true;
+}
+
+/// @brief 3Dワールド座標を2Dスクリーン座標（左上原点）へ投影する
+/// @param worldPos 
+/// @param viewProjection 
+/// @param screenWidth 
+/// @param screenHeight 
+/// @param outScreenPos 
+/// @return 
+bool Detail::ScreenRenderSystem::ProjectWorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProjection, float screenWidth, float screenHeight, Vector2& outScreenPos) const
+{
+    // 3Dワールド座標をクリップ空間に変換する
+    const float clipX = worldPos.x * viewProjection.m[0][0] + worldPos.y * viewProjection.m[1][0] + worldPos.z * viewProjection.m[2][0] + viewProjection.m[3][0];
+    const float clipY = worldPos.x * viewProjection.m[0][1] + worldPos.y * viewProjection.m[1][1] + worldPos.z * viewProjection.m[2][1] + viewProjection.m[3][1];
+    const float clipZ = worldPos.x * viewProjection.m[0][2] + worldPos.y * viewProjection.m[1][2] + worldPos.z * viewProjection.m[2][2] + viewProjection.m[3][2];
+    const float clipW = worldPos.x * viewProjection.m[0][3] + worldPos.y * viewProjection.m[1][3] + worldPos.z * viewProjection.m[2][3] + viewProjection.m[3][3];
+
+    // クリップ空間のWが0に近い場合は投影できない
+    if (clipW <= 0.0001f) return false;
+
+    const float invW = 1.0f / clipW;
+    const float ndcX = clipX * invW;
+    const float ndcY = clipY * invW;
+    const float ndcZ = clipZ * invW;
+
+    // ニア・ファークリップ平面の外側
+    if (ndcZ < 0.0f || ndcZ > 1.0f) return false;
+
+    // NDC座標をスクリーン座標に変換する（左上原点）
+    outScreenPos.x = (ndcX * 0.5f + 0.5f) * screenWidth;
+    outScreenPos.y = (1.0f - (ndcY * 0.5f + 0.5f)) * screenHeight;
+    return true;
 }

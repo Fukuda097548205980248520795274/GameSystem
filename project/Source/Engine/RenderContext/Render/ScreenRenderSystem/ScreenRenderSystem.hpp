@@ -1,4 +1,5 @@
 #pragma once
+#include <unordered_set>
 #include "Matrix/Matrix4x4/Matrix4x4.hpp"
 #include "ECS/EntityECS/EntityECS.hpp"
 #include "Store/TextureStore/TextureData.hpp"
@@ -65,6 +66,25 @@ namespace Detail
         /// @return 
         Matrix4x4 CalculateGlobalWorldMatrix(Entity entity);
 
+        /// @brief グローバルなワールド行列を計算する（3D用）
+        /// @param entity 
+        /// @return 
+        Matrix4x4 CalculateGlobalWorldMatrix3D(Entity entity);
+
+        /// @brief 現在のアクティブカメラのビュー射影行列を取得する
+        /// @param outViewProjection 
+        /// @return 
+        bool TryGetCameraViewProjection(Matrix4x4& outViewProjection) const;
+
+        /// @brief 3Dワールド座標を2Dスクリーン座標（左上原点）へ投影する
+        /// @param worldPos 
+        /// @param viewProjection 
+        /// @param screenWidth 
+        /// @param screenHeight 
+        /// @param outScreenPos 
+        /// @return 
+        bool ProjectWorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProjection, float screenWidth, float screenHeight, Vector2& outScreenPos) const;
+
     private:
 
         /// @brief PSOエディタ
@@ -81,5 +101,8 @@ namespace Detail
 
         /// @brief インデックスバッファビュー
         D3D12_INDEX_BUFFER_VIEW quadIBView_{};
+
+        // 3Dスプライトの描画順序を制御するために、描画済みの3Dスプライトを保持するセット
+        std::unordered_set<Entity> culled3DSprites_;
     };
 }

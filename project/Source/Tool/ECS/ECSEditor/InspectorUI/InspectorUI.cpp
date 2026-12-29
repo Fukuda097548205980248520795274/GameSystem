@@ -737,6 +737,43 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::SameLine();
                 ImGui::Checkbox("上下反転 (FlipY)##スプライト", &sprite->flipY);
 
+
+                const bool has3D = registry_->HasComponent<Transform3DComponent>(entity);
+                const bool has2D = registry_->HasComponent<Transform2DComponent>(entity);
+
+                if (has3D)
+                {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("中央に揃える##スプライト"))
+                    {
+                        sprite->anchor = Vector2(0.5f, 0.5f);
+                    }
+                }
+
+                if (has3D && has2D)
+                {
+                    ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "※3Dと2Dの両方が付いているため3D座標を優先します");
+                }
+
+                if (!has3D)
+                {
+                    if (ImGui::Button("3Dに切替 (ワールド位置追従)", ImVec2(-1, 0)))
+                    {
+                        if (has2D) registry_->RemoveComponent<Transform2DComponent>(entity);
+                        registry_->AddComponent(entity, Transform3DComponent{});
+                        sprite->anchor = Vector2(0.5f, 0.5f); // レティクル向け初期値
+                    }
+                }
+                else
+                {
+                    if (ImGui::Button("2Dに切替 (画面固定)", ImVec2(-1, 0)))
+                    {
+                        registry_->RemoveComponent<Transform3DComponent>(entity);
+                        if (!has2D) registry_->AddComponent(entity, Transform2DComponent{});
+                    }
+                }
+
+
                 ImGui::Separator();
 
                 // スプライト関連コンポーネントの一括削除ボタン
