@@ -526,6 +526,13 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     RegisterComponentAccessors<SpotLightComponent>(scriptEngine, "SpotLightComponent");
 
 
+
+    // ShakeWaveType enum の登録（ShakeComponent 登録の直前に追加）
+    scriptEngine->RegisterEnum("ShakeWaveType");
+    scriptEngine->RegisterEnumValue("ShakeWaveType", "SmoothNoise", static_cast<int>(ShakeWaveType::SmoothNoise));
+    scriptEngine->RegisterEnumValue("ShakeWaveType", "Random", static_cast<int>(ShakeWaveType::Random));
+    scriptEngine->RegisterEnumValue("ShakeWaveType", "Sine", static_cast<int>(ShakeWaveType::Sine));
+
     // ShakeComponent の登録
     scriptEngine->RegisterObjectType("ShakeComponent", sizeof(ShakeComponent),
         asOBJ_VALUE | asGetTypeTraits<ShakeComponent>());
@@ -546,6 +553,12 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     scriptEngine->RegisterObjectProperty("ShakeComponent", "float intensity", asOFFSET(ShakeComponent, intensity));
     scriptEngine->RegisterObjectProperty("ShakeComponent", "float duration", asOFFSET(ShakeComponent, duration));
     scriptEngine->RegisterObjectProperty("ShakeComponent", "float elapsedTime", asOFFSET(ShakeComponent, elapsedTime));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "ShakeWaveType waveType", asOFFSET(ShakeComponent, waveType));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float frequency", asOFFSET(ShakeComponent, frequency));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float fadeInRatio", asOFFSET(ShakeComponent, fadeInRatio));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float fadeOutRatio", asOFFSET(ShakeComponent, fadeOutRatio));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "float curvePower", asOFFSET(ShakeComponent, curvePower));
+    scriptEngine->RegisterObjectProperty("ShakeComponent", "Vector3 axisScale", asOFFSET(ShakeComponent, axisScale));
 
     // メソッド登録
     scriptEngine->RegisterObjectMethod("ShakeComponent", "void Shake()",

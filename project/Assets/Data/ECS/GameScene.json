@@ -171,8 +171,18 @@
                     "savedVector3Properties": {}
                 },
                 "ShakeComponent": {
+                    "axisScale": [
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "curvePower": 2.0,
                     "duration": 0.5,
-                    "intensity": 1.0
+                    "fadeInRatio": 0.0,
+                    "fadeOutRatio": 1.0,
+                    "frequency": 25.0,
+                    "intensity": 3.0,
+                    "waveType": 0
                 },
                 "Transform3DComponent": {
                     "position": [

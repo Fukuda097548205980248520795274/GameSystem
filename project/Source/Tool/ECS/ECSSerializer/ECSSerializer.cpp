@@ -694,7 +694,13 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             auto* c = registry->GetComponent<ShakeComponent>(entity);
             entityJson["components"]["ShakeComponent"] = {
                 { "intensity", c->intensity },
-                { "duration", c->duration }
+                { "duration", c->duration },
+                { "waveType", static_cast<int>(c->waveType) },
+                { "frequency", c->frequency },
+                { "fadeInRatio", c->fadeInRatio },
+                { "fadeOutRatio", c->fadeOutRatio },
+                { "curvePower", c->curvePower },
+                { "axisScale",{ c->axisScale.x, c->axisScale.y, c->axisScale.z } }
             };
         }
 
@@ -1651,8 +1657,18 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         {
             ShakeComponent comp;
             const auto& cJson = componentsJson["ShakeComponent"];
-            comp.intensity = cJson["intensity"];
-            comp.duration = cJson["duration"];
+            comp.intensity = cJson.value("intensity", 1.0f);
+            comp.duration = cJson.value("duration", 0.5f);
+            comp.elapsedTime = comp.duration; // ロード直後に勝手に揺れないようにする
+            comp.waveType = static_cast<ShakeWaveType>(cJson.value("waveType", static_cast<int>(ShakeWaveType::SmoothNoise)));
+            comp.frequency = cJson.value("frequency", 20.0f);
+            comp.fadeInRatio = cJson.value("fadeInRatio", 0.0f);
+            comp.fadeOutRatio = cJson.value("fadeOutRatio", 1.0f);
+            comp.curvePower = cJson.value("curvePower", 2.0f);
+            if (cJson.contains("axisScale") && cJson["axisScale"].is_array() && cJson["axisScale"].size() == 3)
+            {
+                comp.axisScale = Vector3(cJson["axisScale"][0], cJson["axisScale"][1], cJson["axisScale"][2]);
+            }
             registry->AddComponent<ShakeComponent>(newId, comp);
         }
 

@@ -536,6 +536,9 @@
     <Filter Include="Source\Engine\RenderContext\Render\ScreenRenderSystem">
       <UniqueIdentifier>{bb6bb2c2-8e2b-4a8a-a10e-ed29aae1ddf8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Tool\ECS\ComponentECS\ShakeComponent">
+      <UniqueIdentifier>{271256b8-49e5-4641-a80a-5614a31d9128}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -939,6 +942,9 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\RenderContext\Render\ScreenRenderSystem\ScreenRenderSystem.cpp">
       <Filter>Source\Engine\RenderContext\Render\ScreenRenderSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\ECS\ComponentECS\ShakeComponent\ShakeComponent.cpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ShakeComponent</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1385,6 +1391,9 @@
     </ClInclude>
     <ClInclude Include="Source\Engine\RenderContext\Render\ScreenRenderSystem\ScreenRenderSystem.hpp">
       <Filter>Source\Engine\RenderContext\Render\ScreenRenderSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tool\ECS\ComponentECS\ShakeComponent\ShakeComponent.hpp">
+      <Filter>Source\Tool\ECS\ComponentECS\ShakeComponent</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

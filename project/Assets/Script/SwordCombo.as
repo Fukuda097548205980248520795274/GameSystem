@@ -48,12 +48,12 @@ class SwordCombo
     float threeKnockbackDistance_ = 2.5f;
 
     // 各段のカメラシェイク（強さ・持続時間）
-    float oneShakeIntensity_   = 0.12f;
-    float oneShakeDuration_    = 0.12f;
-    float twoShakeIntensity_   = 0.15f;
-    float twoShakeDuration_    = 0.14f;
-    float threeShakeIntensity_ = 0.30f;
-    float threeShakeDuration_  = 0.22f;
+    float oneShakeIntensity_   = 1.1f;
+    float oneShakeDuration_    = 0.24f;
+    float twoShakeIntensity_   = 1.15f;
+    float twoShakeDuration_    = 0.28f;
+    float threeShakeIntensity_ = 1.30f;
+    float threeShakeDuration_  = 0.44f;
 
 
     // ==========================================

@@ -513,19 +513,19 @@ void Engine::UpdateShake()
     // デルタタイムを取得
     float deltaTime = GetUnscaledDeltaTime();
 
-    // 各 ShakeComponent の経過時間を更新
+    // 各 ShakeComponent の経過時間とオフセットを更新
     for (auto& shake : data)
     {
-        // 経過時間が持続時間を超えていない場合、経過時間を更新
         if (shake.elapsedTime < shake.duration)
         {
             shake.elapsedTime += deltaTime;
 
-            // 経過時間が持続時間を超えた場合、持続時間に制限
             if (shake.elapsedTime > shake.duration)
             {
                 shake.elapsedTime = shake.duration;
             }
         }
+
+        shake.UpdateOffset();
     }
 }

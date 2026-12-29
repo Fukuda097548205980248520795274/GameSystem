@@ -387,6 +387,7 @@ private:
     /// @brief シェイクを更新する
     void UpdateShake();
 
+
 private:
 
 	/// @brief ロガー

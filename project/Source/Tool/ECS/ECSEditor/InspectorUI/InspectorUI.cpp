@@ -1339,10 +1339,68 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         // ShakeComponent
         DrawComponent<ShakeComponent>(entity, "シェイク", [this, engine](ShakeComponent* shake)
             {
-                ImGui::DragFloat("強さ", &shake->intensity, 0.01f, 0.0f, 100.0f);
-                ImGui::DragFloat("持続時間", &shake->duration, 0.01f, 0.0f, 100.0f);
+                // クイックプリセット
+                ImGui::Text("プリセット:");
+                if (ImGui::SmallButton("減衰(ヒット)"))
+                {
+                    shake->waveType = ShakeWaveType::SmoothNoise;
+                    shake->frequency = 25.0f;
+                    shake->fadeInRatio = 0.0f;
+                    shake->fadeOutRatio = 1.0f;
+                    shake->curvePower = 2.0f;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("増加(チャージ)"))
+                {
+                    shake->waveType = ShakeWaveType::SmoothNoise;
+                    shake->frequency = 18.0f;
+                    shake->fadeInRatio = 1.0f;
+                    shake->fadeOutRatio = 0.0f;
+                    shake->curvePower = 2.0f;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("山型(地震)"))
+                {
+                    shake->waveType = ShakeWaveType::SmoothNoise;
+                    shake->frequency = 12.0f;
+                    shake->fadeInRatio = 0.3f;
+                    shake->fadeOutRatio = 0.5f;
+                    shake->curvePower = 1.5f;
+                }
 
-                // シェイク開始ボタン
+                ImGui::Separator();
+
+                ImGui::DragFloat("強さ##シェイク", &shake->intensity, 0.01f, 0.0f, 100.0f);
+                ImGui::DragFloat("持続時間##シェイク", &shake->duration, 0.01f, 0.0f, 100.0f);
+
+                const char* waveTypes[] = { "滑らかノイズ (SmoothNoise)", "ランダム (Random)", "サイン波 (Sine)" };
+                int currentWave = static_cast<int>(shake->waveType);
+                if (ImGui::Combo("波形タイプ##シェイク", &currentWave, waveTypes, IM_ARRAYSIZE(waveTypes)))
+                {
+                    shake->waveType = static_cast<ShakeWaveType>(currentWave);
+                }
+
+                if (shake->waveType != ShakeWaveType::Random)
+                {
+                    ImGui::DragFloat("振動数 (Hz)##シェイク", &shake->frequency, 0.5f, 0.1f, 120.0f);
+                }
+
+                ImGui::SliderFloat("フェードイン割合##シェイク", &shake->fadeInRatio, 0.0f, 1.0f);
+                ImGui::SliderFloat("フェードアウト割合##シェイク", &shake->fadeOutRatio, 0.0f, 1.0f);
+                ImGui::DragFloat("カーブの強さ##シェイク", &shake->curvePower, 0.05f, 0.1f, 5.0f);
+                ImGui::DragFloat3("軸ごとの倍率##シェイク", &shake->axisScale.x, 0.05f, 0.0f, 10.0f);
+
+                // 強さの変化カーブを可視化
+                constexpr int kSampleCount = 48;
+                float samples[kSampleCount];
+                for (int i = 0; i < kSampleCount; ++i)
+                {
+                    float t = static_cast<float>(i) / static_cast<float>(kSampleCount - 1);
+                    samples[i] = shake->EvaluateEnvelope(t);
+                }
+                ImGui::PlotLines("強さカーブ##シェイク", samples, kSampleCount, 0, nullptr, 0.0f, 1.05f, ImVec2(-1, 50.0f));
+
+                // シェイク開始 / 停止ボタン
                 if (ImGui::Button("シェイクを開始", ImVec2(-1, 0))) { shake->Shake(); }
             });
 
