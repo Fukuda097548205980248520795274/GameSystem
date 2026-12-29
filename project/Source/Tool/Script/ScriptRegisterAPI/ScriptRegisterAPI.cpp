@@ -690,6 +690,33 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     scriptEngine->RegisterObjectProperty("AudioComponent", "bool allowOverlap", asOFFSET(AudioComponent, allowOverlap));
 
     RegisterComponentAccessors<AudioComponent>(scriptEngine, "AudioComponent");
+
+
+
+    // SpriteComponent の登録
+    scriptEngine->SetDefaultNamespace("Sprite");
+
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(Entity target, bool enabled)",
+        asFUNCTIONPR([](Entity target, bool enabled) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<SpriteComponent>(target))
+            {
+                registry->GetComponent<SpriteComponent>(target)->isEnabled = enabled;
+            }
+            }, (Entity, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetAlpha(Entity target, float alpha)",
+        asFUNCTIONPR([](Entity target, float alpha) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<MaterialComponent>(target))
+            {
+                if (alpha < 0.0f) alpha = 0.0f;
+                if (alpha > 1.0f) alpha = 1.0f;
+                registry->GetComponent<MaterialComponent>(target)->color.w = alpha; // Alpha成分
+            }
+            }, (Entity, float), void), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
 }
 
 /// @brief エンジンAPIをスクリプトエンジンに登録する

@@ -33,11 +33,42 @@ class PlayerCamera
 	// ロックオン中の追従の滑らかさ
 	float lockOnFollowSmoothness = 8.0f;
 
+
+	// レティクル用エンティティ（インスペクター等から設定）
+    Entity reticleEntity;
+
+    // ターゲットの足元からレティクルを表示する位置へのオフセット
+    Vector3 reticleOffset = Vector3(0.0f, 1.5f, 0.0f);
+
+    // レティクルの回転速度（不要なら 0.0f）
+    float reticleRotateSpeed = 2.0f;
+
+	// --- 演出パラメータ ---
+    float reticleNormalScale = 1.0f;       // 通常時のスケール
+    float reticleAppearStartScale = 2.0f;  // 出現開始時のスケール（大きめ）
+    float reticleAppearDuration = 0.15f;   // 出現にかかる時間（秒）
+
+    float reticleDisappearEndScale = 1.8f; // 消滅完了時のスケール（大きめ）
+    float reticleDisappearDuration = 0.2f; // 消滅にかかる時間（秒）
+
+
 	// ロックオン内部状態
 	private bool isLockOn_ = false;
 	private Entity lockOnTarget_;
 	private bool prevLockOnPressed_ = false;
 	private float lockOnTriggerThreshold_ = 0.3f;
+
+	// --- レティクル内部状態 ---
+    private bool isReticleShowing_ = false;
+    private bool reticleVisible_ = false;
+    private float reticleTimer_ = 0.0f;
+    private float reticleCurrentScale_ = 1.0f;
+    private float reticleCurrentAlpha_ = 0.0f;
+    private float reticleStartScale_ = 1.0f;
+    private float reticleStartAlpha_ = 0.0f;
+    private Entity lastLockOnTarget_;
+    private Vector3 lastReticlePos_ = Vector3(0.0f, 0.0f, 0.0f);
+    private bool hasLastReticlePos_ = false;
 
 
 
@@ -59,6 +90,24 @@ class PlayerCamera
         // ロックオン状態を初期化
         ClearLockOn();
 		prevLockOnPressed_ = false;
+
+		
+		// レティクルの内部状態を初期化して非表示にする
+        isReticleShowing_ = false;
+        reticleVisible_ = false;
+        reticleTimer_ = 0.0f;
+        reticleCurrentScale_ = reticleAppearStartScale;
+        reticleCurrentAlpha_ = 0.0f;
+        reticleStartScale_ = reticleAppearStartScale;
+        reticleStartAlpha_ = 0.0f;
+        lastLockOnTarget_ = Entity();
+        hasLastReticlePos_ = false;
+
+        if (reticleEntity != Entity())
+        {
+            Sprite::SetAlpha(reticleEntity, 0.0f);
+            Sprite::SetEnabled(reticleEntity, false);
+        }
 	}
 
 	void Update()
@@ -73,6 +122,9 @@ class PlayerCamera
 
         // ロックオン状態の更新
 		UpdateLockOn(playerTransform);
+
+		// レティクルの追尾更新
+        UpdateReticle(dt);
 
         // 上下角度（Pitch）のクランプ（反転防止）
         if (cameraPivot.phi < minPhi) cameraPivot.phi = minPhi;
@@ -255,6 +307,101 @@ class PlayerCamera
 
 		return foundAny;
 	}
+
+	// レティクルの更新処理
+	private void UpdateReticle(float dt)
+    {
+        if (reticleEntity == Entity())
+        {
+            return;
+        }
+
+        bool hasTarget = (isLockOn_ && lockOnTarget_ != Entity());
+
+        // 出現トリガー（ロックオン開始時・別ターゲットへの切り替え時）
+        if (hasTarget && (!isReticleShowing_ || lockOnTarget_ != lastLockOnTarget_))
+        {
+            isReticleShowing_ = true;
+            reticleVisible_ = true;
+            lastLockOnTarget_ = lockOnTarget_;
+            reticleTimer_ = 0.0f;
+            reticleStartScale_ = reticleAppearStartScale;
+            reticleStartAlpha_ = 0.0f;
+        }
+        // 消滅トリガー（ターゲット解除時）
+        else if (!hasTarget && isReticleShowing_)
+        {
+            isReticleShowing_ = false;
+            lastLockOnTarget_ = Entity();
+            reticleTimer_ = 0.0f;
+            // 出現途中で解除されても自然に繋がるよう現在値から開始する
+            reticleStartScale_ = reticleCurrentScale_;
+            reticleStartAlpha_ = reticleCurrentAlpha_;
+        }
+
+        // 完全に非表示なら何もしない
+        if (!reticleVisible_)
+        {
+            return;
+        }
+
+        // ロックオン中はターゲットの最新位置を更新する
+        if (hasTarget)
+        {
+            Transform3DComponent enemyTransform = GetTransform3DComponent(lockOnTarget_);
+            lastReticlePos_ = enemyTransform.position + reticleOffset;
+            hasLastReticlePos_ = true;
+        }
+
+        if (!hasLastReticlePos_)
+        {
+            return;
+        }
+
+        reticleTimer_ += dt;
+
+        if (isReticleShowing_)
+        {
+            // 出現演出：大きめから通常サイズへ縮小しつつ、不透明度を 0 -> 1 に上げる（EaseOutCubic）
+            float t = (reticleAppearDuration > 0.0f) ? (reticleTimer_ / reticleAppearDuration) : 1.0f;
+            if (t > 1.0f) t = 1.0f;
+            float inv = 1.0f - t;
+            float ease = 1.0f - inv * inv * inv;
+
+            reticleCurrentScale_ = reticleStartScale_ + (reticleNormalScale - reticleStartScale_) * ease;
+            reticleCurrentAlpha_ = reticleStartAlpha_ + (1.0f - reticleStartAlpha_) * ease;
+        }
+        else
+        {
+            // 消滅演出：拡大しながら不透明度を 0 に落とす（EaseOutQuad）
+            float t = (reticleDisappearDuration > 0.0f) ? (reticleTimer_ / reticleDisappearDuration) : 1.0f;
+            if (t >= 1.0f)
+            {
+                reticleCurrentScale_ = reticleDisappearEndScale;
+                reticleCurrentAlpha_ = 0.0f;
+                reticleVisible_ = false;
+                hasLastReticlePos_ = false;
+                Sprite::SetAlpha(reticleEntity, 0.0f);
+                Sprite::SetEnabled(reticleEntity, false);
+                return;
+            }
+            float inv = 1.0f - t;
+            float ease = 1.0f - inv * inv;
+
+            reticleCurrentScale_ = reticleStartScale_ + (reticleDisappearEndScale - reticleStartScale_) * ease;
+            reticleCurrentAlpha_ = reticleStartAlpha_ * (1.0f - ease);
+        }
+
+        // トランスフォームと透明度を反映
+        Transform3DComponent reticleTransform = GetTransform3DComponent(reticleEntity);
+        reticleTransform.position = lastReticlePos_;
+        reticleTransform.scale = Vector3(reticleCurrentScale_, reticleCurrentScale_, 1.0f);
+        reticleTransform.rotation.z += reticleRotateSpeed * dt;
+        SetTransform3DComponent(reticleEntity, reticleTransform);
+
+        Sprite::SetAlpha(reticleEntity, reticleCurrentAlpha_);
+        Sprite::SetEnabled(reticleEntity, true);
+    }
 
     // ターゲットがまだ有効かどうかを判定（距離内にいるか）
 	private bool IsTargetStillValid(const Vector3 &in playerPos, Entity target)

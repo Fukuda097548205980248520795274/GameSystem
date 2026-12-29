@@ -367,6 +367,9 @@ struct ConstantBufferComponent
 /// @brief トランスフォーム用定数バッファコンポーネント
 struct TransformConstantBufferComponent : public ConstantBufferComponent { TransformConstantBufferComponent(uint32_t handle) : ConstantBufferComponent(handle) {} };
 
+/// @brief スプライト用定数バッファコンポーネント
+struct SpriteTransformConstantBufferComponent : public ConstantBufferComponent { SpriteTransformConstantBufferComponent(uint32_t handle) : ConstantBufferComponent(handle) {} };
+
 /// @brief マテリアル用定数バッファコンポーネント
 struct MaterialConstantBufferComponent : public ConstantBufferComponent { MaterialConstantBufferComponent(uint32_t handle) : ConstantBufferComponent(handle) {} };
 

@@ -53,6 +53,7 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
     auto engine = Engine::GetInstance();
     auto renderContext = engine ? engine->GetRenderContext() : nullptr;
     auto modelStore = renderContext ? renderContext->GetModelStore() : nullptr;
+    auto textureStore = renderContext ? renderContext->GetTextureStore() : nullptr;
 
     // カメラの記録（有効なカメラコンポーネントを持つエンティティのみ記録）
     Entity currentCamera = kNullEntity;
@@ -224,6 +225,20 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             };
         }
 
+        // SpriteComponent
+        if (registry->HasComponent<SpriteComponent>(entity))
+        {
+            auto* c = registry->GetComponent<SpriteComponent>(entity);
+            entityJson["components"]["SpriteComponent"] = {
+                { "isEnabled", c->isEnabled },
+                { "priority", c->priority },
+                { "size",{ c->size.x, c->size.y } },
+                { "anchor",{ c->anchor.x, c->anchor.y } },
+                { "flipX", c->flipX },
+                { "flipY", c->flipY }
+            };
+        }
+
         // PrefabRenderComponent
         if (registry->HasComponent<PrefabRenderComponent>(entity))
         {
@@ -309,6 +324,10 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         if (registry->HasComponent<TransformConstantBufferComponent>(entity))
         {
             entityJson["components"]["TransformConstantBufferComponent"] = nlohmann::json::object();
+        }
+        if (registry->HasComponent<SpriteTransformConstantBufferComponent>(entity))
+        {
+            entityJson["components"]["SpriteTransformConstantBufferComponent"] = nlohmann::json::object();
         }
         if (registry->HasComponent<MaterialConstantBufferComponent>(entity))
         {
@@ -624,10 +643,18 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
 		// TextureComponent
         if (registry->HasComponent<TextureComponent>(entity))
         {
-			auto* c = registry->GetComponent<TextureComponent>(entity);
-			entityJson["components"]["TextureComponent"] = {
-				{"filePath", c->filePath}
-			};
+            auto* c = registry->GetComponent<TextureComponent>(entity);
+            std::string filePath = c->filePath;
+
+            // MeshDrawComponentを持たない場合、TextureStoreからファイルパスを取得する
+            if (filePath.empty() && textureStore && !registry->HasComponent<MeshDrawComponent>(entity))
+            {
+                filePath = textureStore->GetFilePath(c->handle);
+            }
+
+            entityJson["components"]["TextureComponent"] = {
+                { "filePath", filePath }
+            };
         }
 
 		// CubemapComponent
@@ -794,6 +821,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
     auto resourceStore = renderContext ? renderContext->GetResourceStore() : nullptr;
     auto uploadBufferAllocator = resourceStore ? resourceStore->GetUploadBufferAllocator() : nullptr;
     auto modelStore = renderContext ? renderContext->GetModelStore() : nullptr;
+    auto textureStore = renderContext ? renderContext->GetTextureStore() : nullptr;
     auto skeletonStore = renderContext ? renderContext->GetSkeletonStore() : nullptr;
     auto animationStore = renderContext ? renderContext->GetAnimationStore() : nullptr;
     auto skinInstanceStore = renderContext ? renderContext->GetSkinningInstanceStore() : nullptr;
@@ -972,6 +1000,26 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             registry->AddComponent<MeshDrawComponent>(newId, comp);
         }
 
+        // SpriteComponent の復元
+        if (componentsJson.contains("SpriteComponent"))
+        {
+            SpriteComponent comp;
+            const auto& cJson = componentsJson["SpriteComponent"];
+            comp.isEnabled = cJson.value("isEnabled", true);
+            comp.priority = cJson.value("priority", 0);
+            if (cJson.contains("size") && cJson["size"].is_array() && cJson["size"].size() == 2)
+            {
+                comp.size = Vector2(cJson["size"][0].get<float>(), cJson["size"][1].get<float>());
+            }
+            if (cJson.contains("anchor") && cJson["anchor"].is_array() && cJson["anchor"].size() == 2)
+            {
+                comp.anchor = Vector2(cJson["anchor"][0].get<float>(), cJson["anchor"][1].get<float>());
+            }
+            comp.flipX = cJson.value("flipX", false);
+            comp.flipY = cJson.value("flipY", false);
+            registry->AddComponent<SpriteComponent>(newId, comp);
+        }
+
 
         // PrefabRenderComponent の復元
         if (componentsJson.contains("PrefabRenderComponent"))
@@ -1060,6 +1108,13 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         {
             registry->AddComponent<TransformConstantBufferComponent>(newId, TransformConstantBufferComponent(
                 resourceStore->Create<ConstantBufferResource<TransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
+        }
+
+        // SpriteTransformConstantBufferComponent の再生成
+        if (componentsJson.contains("SpriteTransformConstantBufferComponent") && resourceStore && uploadBufferAllocator)
+        {
+            registry->AddComponent<SpriteTransformConstantBufferComponent>(newId, SpriteTransformConstantBufferComponent(
+                resourceStore->Create<ConstantBufferResource<Render2DTransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
         }
 
         // MaterialConstantBufferComponent の再生成
@@ -1530,10 +1585,30 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 		// TextureComponent の復元
         if (componentsJson.contains("TextureComponent"))
         {
-			TextureComponent comp(Detail::TextureHandle::Invalid());
-			comp.filePath = componentsJson["TextureComponent"]["filePath"];
-			comp.handle = engine ? engine->LoadTexture(comp.filePath) : Detail::TextureHandle::Invalid();
-			registry->AddComponent<TextureComponent>(newId, comp);
+            TextureComponent comp(Detail::TextureHandle::Invalid());
+            comp.filePath = componentsJson["TextureComponent"].value("filePath", "");
+
+            // ファイルパスが空でない場合、テクスチャをロードする
+            if (!comp.filePath.empty())
+            {
+                if (textureStore && heap && device && commandList)
+                {
+                    // 未ロードのメタデータスロットを再利用しつつ実データをGPUへアップロードしてロードする
+                    comp.handle = textureStore->Load(comp.filePath, heap, device, commandList);
+                }
+                else if (engine)
+                {
+                    comp.handle = engine->LoadTexture(comp.filePath);
+                }
+            }
+
+            // スプライト等（MeshDrawComponent 非所持）で無効なままならデフォルトテクスチャへフォールバック
+            if (!comp.handle.IsValid() && textureStore && !componentsJson.contains("MeshDrawComponent"))
+            {
+                comp.handle = textureStore->GetDefaultTextureHandle();
+            }
+
+            registry->AddComponent<TextureComponent>(newId, comp);
         }
 
 		// CubemapComponent の復元
@@ -1695,12 +1770,16 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             continue;
         }
 
-        // TextureComponent の filePath が空だった場合、モデル本来のマテリアルテクスチャを補完する
+        // TextureComponent の復元（MeshDrawComponent 所持時は、モデルのマテリアルに紐づくテクスチャを再ロードする）
         if (auto* texComp = registry->GetComponent<TextureComponent>(newId))
         {
             if (texComp->filePath.empty())
             {
                 texComp->handle = modelData->meshes[meshDrawComp->meshIndex].material.handle;
+                if (textureStore && heap && device && commandList && texComp->handle.IsValid())
+                {
+                    textureStore->EnsureLoaded(texComp->handle, heap, device, commandList);
+                }
             }
         }
 

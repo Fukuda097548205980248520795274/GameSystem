@@ -161,7 +161,8 @@
                     "savedBoolProperties": {},
                     "savedEntityProperties": {
                         "plaeyerEntity": 0,
-                        "playerEntity": 0
+                        "playerEntity": 0,
+                        "reticleEntity": 14
                     },
                     "savedFloatProperties": {},
                     "savedIntProperties": {},
@@ -523,7 +524,7 @@
                     "psoName": "Default_Prefab3D"
                 },
                 "TextureComponent": {
-                    "filePath": ""
+                    "filePath": "./Cooked/Texture/white2x2.dds"
                 },
                 "Transform3DComponent": {
                     "position": [
@@ -638,6 +639,73 @@
                 }
             },
             "id": 13
+        },
+        {
+            "components": {
+                "HierarchyComponent": {
+                    "children": [],
+                    "parent": 4294967295
+                },
+                "MaterialComponent": {
+                    "color": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "MaterialConstantBufferComponent": {},
+                "PSOComponent": {
+                    "psoName": "Default_Render2D"
+                },
+                "SpriteComponent": {
+                    "anchor": [
+                        0.5,
+                        0.5
+                    ],
+                    "flipX": false,
+                    "flipY": false,
+                    "isEnabled": false,
+                    "priority": 0,
+                    "size": [
+                        128.0,
+                        128.0
+                    ]
+                },
+                "SpriteTransformConstantBufferComponent": {},
+                "TextureComponent": {
+                    "filePath": "./Assets/Texture/reticle.png"
+                },
+                "Transform3DComponent": {
+                    "position": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "UVTransformComponent": {
+                    "offset": [
+                        0.0,
+                        0.0
+                    ],
+                    "radian": 0.0,
+                    "scale": [
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "id": 14
         }
     ]
 }

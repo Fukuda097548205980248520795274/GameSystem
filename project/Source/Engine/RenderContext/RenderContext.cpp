@@ -446,6 +446,11 @@ void Detail::RenderContext::BindRegistryCallbacks(RegistryECS* registry)
         {
             if (resourceStore_) resourceStore_->Release(comp.handle);
         });
+    registry->SetOnRemoveComponentCallback<SpriteTransformConstantBufferComponent>(
+        [this](Entity, const SpriteTransformConstantBufferComponent& comp)
+        {
+            if (resourceStore_) resourceStore_->Release(comp.handle);
+        });
     registry->SetOnRemoveComponentCallback<MaterialConstantBufferComponent>(
         [this](Entity, const MaterialConstantBufferComponent& comp)
         {

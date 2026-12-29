@@ -115,7 +115,7 @@ void Detail::ScreenRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
         auto material = registry->GetComponent<MaterialComponent>(entity);
         auto uvTransform = registry->GetComponent<UVTransformComponent>(entity);
         auto texture = registry->GetComponent<TextureComponent>(entity);
-        auto transformCB = registry->GetComponent<TransformConstantBufferComponent>(entity);
+        auto transformCB = registry->GetComponent<SpriteTransformConstantBufferComponent>(entity);
         auto materialCB = registry->GetComponent<MaterialConstantBufferComponent>(entity);
         if (!spriteComp || !psoComp || !material || !uvTransform || !texture || !transformCB || !materialCB) continue;
 
@@ -242,10 +242,12 @@ bool Detail::ScreenRenderSystem::AttachTextureToEntity(Entity rootEntity, Textur
     registry->AddComponent(rootEntity, PSOComponent("Default_Render2D"));
     registry->AddComponent(rootEntity, MaterialComponent());
     registry->AddComponent(rootEntity, UVTransformComponent());
-    registry->AddComponent(rootEntity, TextureComponent(textureHandle));
 
-    // GPUデータ用のコンスタントバッファ
-    registry->AddComponent(rootEntity, TransformConstantBufferComponent(
+    TextureComponent textureComp(textureHandle);
+    textureComp.filePath = textureStore->GetFilePath(textureHandle);
+    registry->AddComponent(rootEntity, textureComp);
+
+    registry->AddComponent(rootEntity, SpriteTransformConstantBufferComponent(
         resourceStore->Create<ConstantBufferResource<Render2DTransformDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
     registry->AddComponent(rootEntity, MaterialConstantBufferComponent(
         resourceStore->Create<ConstantBufferResource<UnLightingMaterialDataForGPU>>(uploadBufferAllocator, maxBufferCount)));
@@ -284,8 +286,8 @@ void Detail::ScreenRenderSystem::DetachTexturesFromEntity(Entity rootEntity)
         registry->RemoveComponent<UVTransformComponent>(rootEntity);
     if (registry->HasComponent<TextureComponent>(rootEntity))
         registry->RemoveComponent<TextureComponent>(rootEntity);
-    if (registry->HasComponent<TransformConstantBufferComponent>(rootEntity))
-        registry->RemoveComponent<TransformConstantBufferComponent>(rootEntity);
+    if (registry->HasComponent<SpriteTransformConstantBufferComponent>(rootEntity))
+        registry->RemoveComponent<SpriteTransformConstantBufferComponent>(rootEntity);
     if (registry->HasComponent<MaterialConstantBufferComponent>(rootEntity))
         registry->RemoveComponent<MaterialConstantBufferComponent>(rootEntity);
 }
@@ -394,7 +396,7 @@ void Detail::ScreenRenderSystem::UpdateTransform(int32_t frameIndex)
         auto spriteComp = registry->GetComponent<SpriteComponent>(entity);
         if (!spriteComp || !spriteComp->isEnabled) continue;
 
-        auto transformCB = registry->GetComponent<TransformConstantBufferComponent>(entity);
+        auto transformCB = registry->GetComponent<SpriteTransformConstantBufferComponent>(entity);
         if (!transformCB) continue;
 
         Render2DTransformDataForGPU data;
