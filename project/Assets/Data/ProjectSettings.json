@@ -1,13 +1,13 @@
 {
     "scenes": [
         {
-            "filePath": "./Assets/Data/Scenes/NewScene.json",
-            "name": "NewScene"
-        },
-        {
             "filePath": "./Assets/Data/Scenes/GameScene.json",
             "name": "GameScene"
+        },
+        {
+            "filePath": "./Assets/Data/Scenes/TitleScene.json",
+            "name": "TitleScene"
         }
     ],
-    "startupScene": "GameScene"
+    "startupScene": "TitleScene"
 }

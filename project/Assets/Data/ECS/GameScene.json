@@ -338,6 +338,7 @@
                 },
                 "RenderComponent": {
                     "isEnabled": true,
+                    "passPriority": 0,
                     "priority": 0
                 },
                 "TextureComponent": {
@@ -443,6 +444,7 @@
                     "filePath": "./Assets/Model/Player/Player.obj"
                 },
                 "PrefabRenderComponent": {
+                    "passPriority": 0,
                     "priority": 0
                 },
                 "ScriptComponent": {
@@ -676,6 +678,7 @@
                     "flipX": false,
                     "flipY": false,
                     "isEnabled": false,
+                    "passPriority": 0,
                     "priority": 0,
                     "size": [
                         128.0,

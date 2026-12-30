@@ -539,6 +539,9 @@
     <Filter Include="Source\Tool\ECS\ComponentECS\ShakeComponent">
       <UniqueIdentifier>{271256b8-49e5-4641-a80a-5614a31d9128}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Tool\Script\ScriptRegisterAPI\SaveDataAPI">
+      <UniqueIdentifier>{7ed4c25e-b6db-412e-834d-1247fdadd2a6}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Engine.cpp">
@@ -945,6 +948,9 @@
     </ClCompile>
     <ClCompile Include="Source\Tool\ECS\ComponentECS\ShakeComponent\ShakeComponent.cpp">
       <Filter>Source\Tool\ECS\ComponentECS\ShakeComponent</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tool\Script\ScriptRegisterAPI\SaveDataAPI\SaveDataAPI.cpp">
+      <Filter>Source\Tool\Script\ScriptRegisterAPI\SaveDataAPI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -28,6 +28,13 @@ void Detail::SceneEditor::CreateNewScene(const std::string& sceneName)
 {
     if (sceneName.empty()) return;
 
+    // 同名のシーンが既に存在する場合は作成しない
+    if (sceneManager_->HasScene(sceneName))
+    {
+        Engine::GetInstance()->Log(LogLevel::Warning, "同名のシーンが既に存在します : " + sceneName);
+        return;
+    }
+
     auto engine = Engine::GetInstance();
     auto registry = engine->GetRegistryECS();
 
@@ -122,7 +129,7 @@ void Detail::SceneEditor::DrawUI()
     else
     {
         std::string displayName = sceneManager_->IsDirty() ? (currentScene + " *") : currentScene;
-        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", currentScene.c_str());
+        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", displayName.c_str());
     }
 
     ImGui::Spacing();
@@ -151,6 +158,7 @@ void Detail::SceneEditor::DrawUI()
     // ポップアップを開くトリガー（IDスタックを揃えるためトップレベルで実行）
     if (isOpenNewSceneModal_)
     {
+        newSceneNameBuf_[0] = '\0'; // 入力バッファをクリア
         ImGui::OpenPopup("シーン名を設定");
         isOpenNewSceneModal_ = false;
     }
@@ -160,48 +168,44 @@ void Detail::SceneEditor::DrawUI()
         isOpenSaveConfirmModal_ = false;
     }
 
-    // 保存確認モーダル
-    if (ImGui::BeginPopupModal("保存確認", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+    // 新規シーン作成モーダル
+    if (ImGui::BeginPopupModal("シーン名を設定", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::Text("現在のシーン '%s' は作成中です。", currentScene.c_str());
-        ImGui::Text("切り替える前に保存しますか？");
+        ImGui::Text("新しいシーンの名前を入力してください。");
+        ImGui::Spacing();
+
+        // 入力テキストボックス
+        bool enterPressed = ImGui::InputText("##NewSceneName", newSceneNameBuf_, sizeof(newSceneNameBuf_), ImGuiInputTextFlags_EnterReturnsTrue);
+
+        std::string inputName(newSceneNameBuf_);
+        bool isEmpty = inputName.empty();
+        bool isDuplicate = !isEmpty && sceneManager_->HasScene(inputName);
+
+        // バリデーションエラー表示
+        if (isDuplicate)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "同じ名前のシーンが既に存在します。");
+        }
+
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
 
-        auto executePendingAction = [this]()
-            {
-                if (pendingAction_ == PendingSceneAction::LoadScene)
-                {
-                    LoadScene(pendingSceneName_);
-                }
-                else if (pendingAction_ == PendingSceneAction::CreateNewScene)
-                {
-                    isOpenNewSceneModal_ = true;
-                }
-                pendingAction_ = PendingSceneAction::None;
-                pendingSceneName_.clear();
-            };
+        // 空文字または重複時は作成ボタンを無効化
+        ImGui::BeginDisabled(isEmpty || isDuplicate);
+        if (ImGui::Button("作成", ImVec2(120, 0)) || (enterPressed && !isEmpty && !isDuplicate))
+        {
+            CreateNewScene(inputName);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
 
-        if (ImGui::Button("保存して切り替え", ImVec2(140, 0)))
-        {
-            SaveCurrentScene();
-            executePendingAction();
-            ImGui::CloseCurrentPopup();
-        }
         ImGui::SameLine();
-        if (ImGui::Button("保存せずに切り替え", ImVec2(140, 0)))
+        if (ImGui::Button("キャンセル", ImVec2(120, 0)))
         {
-            executePendingAction();
             ImGui::CloseCurrentPopup();
         }
-        ImGui::SameLine();
-        if (ImGui::Button("キャンセル", ImVec2(100, 0)))
-        {
-            pendingAction_ = PendingSceneAction::None;
-            pendingSceneName_.clear();
-            ImGui::CloseCurrentPopup();
-        }
+
         ImGui::EndPopup();
     }
 

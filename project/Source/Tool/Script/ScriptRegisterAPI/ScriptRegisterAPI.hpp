@@ -51,5 +51,9 @@ namespace Detail
         /// @brief コンボ関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine 
         void RegisterComboAPI(asIScriptEngine* scriptEngine, std::unordered_map<Entity, std::string>& comboInputTriggers);
+
+        /// @brief セーブデータ関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterSaveDataAPI(asIScriptEngine* scriptEngine);
     }
 }

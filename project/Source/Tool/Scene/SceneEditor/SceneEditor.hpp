@@ -78,5 +78,8 @@ namespace Detail
 
         // @brief 新規シーン作成モーダルが開いているかどうか
         bool isOpenNewSceneModal_ = false;
+
+        // 新規シーン名の入力バッファ
+        char newSceneNameBuf_[128] = "";
     };
 }

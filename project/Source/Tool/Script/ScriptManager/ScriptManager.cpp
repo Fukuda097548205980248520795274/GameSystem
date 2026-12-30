@@ -694,6 +694,9 @@ void Detail::ScriptManager::RegisterEngineAPI()
 
     // Combo API の登録
     ScriptRegisterAPI::RegisterComboAPI(scriptEngine_, comboInputTriggers_);
+
+    // Save API の登録
+    ScriptRegisterAPI::RegisterSaveDataAPI(scriptEngine_);
 }
 
 /// @brief 事前定義されたスクリプトファイルをエクスポートする
