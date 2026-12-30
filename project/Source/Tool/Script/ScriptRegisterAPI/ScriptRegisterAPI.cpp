@@ -744,6 +744,14 @@ void Detail::ScriptRegisterAPI::RegisterEngineAPI(asIScriptEngine* scriptEngine)
             },
             (const std::string&), void), asCALL_CDECL);
 
+    // ゲームを終了する関数の登録
+    scriptEngine->RegisterGlobalFunction("void QuitGame()",
+        asFUNCTIONPR([]()
+            {
+                Engine::GetInstance()->CloseWindow();
+            },
+            (), void), asCALL_CDECL);
+
     // DeltaTime 関数の登録（タイムスケール適用済み）
     scriptEngine->RegisterGlobalFunction("float GetDeltaTime()",
         asFUNCTIONPR([]() -> float
