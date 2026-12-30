@@ -148,11 +148,11 @@ void Detail::RenderSystem::ExecuteDepthPrePass(ID3D12GraphicsCommandList* comman
 
 /// @brief すべての3D描画を実行する
 /// @param commandList 
-/// @param priority 
-void Detail::RenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority)
+/// @param passPriority 
+void Detail::RenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int passPriority)
 {
-	// priority が負の値の場合は何もしない
-	if (priority < 0)return;
+	// passPriority が負の値の場合は何もしない
+	if (passPriority < 0)return;
 
 	auto engine = Engine::GetInstance();
 	if (!engine) return;
@@ -191,24 +191,24 @@ void Detail::RenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, in
 	int32_t frameIndex = engine->GetFrameIndex();
 
 	// priority に基づいてソートするためのペアのベクターを作成
-	std::vector<std::pair<Entity, int>> sortedPasses;
-	for (Entity entity : entities)
-	{
-		auto pass = registry->GetComponent<RenderComponent>(entity);
-		if (pass && pass->isEnabled && pass->priority == priority)
-		{
-			sortedPasses.push_back({ entity, pass->priority });
-		}
-	}
+    std::vector<std::pair<Entity, int>> sortedEntities;
+    for (Entity entity : entities)
+    {
+        auto pass = registry->GetComponent<RenderComponent>(entity);
+        if (pass && pass->isEnabled && pass->passPriority == passPriority)
+        {
+            sortedEntities.push_back({ entity, pass->priority });
+        }
+    }
 
-	// ソートされたレンダーパスが空の場合は何もしない
-	if (sortedPasses.empty()) return;
+    // 描画対象が空の場合は何もしない
+    if (sortedEntities.empty()) return;
 
-	// priority に基づいて昇順でソート（数値が小さいほど先に描画）
-	std::sort(sortedPasses.begin(), sortedPasses.end(), [](const auto& a, const auto& b) {return a.second < b.second;});
+    // 同一パス内の priority に基づいて昇順で安定ソート（数値が小さいほど先に描画）
+    std::stable_sort(sortedEntities.begin(), sortedEntities.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
 
-	// ソートされたレンダーパスを実行する
-	for (const auto& [entity, priority] : sortedPasses)
+    // ソートされた順に描画を実行する
+    for (const auto& [entity, priority] : sortedEntities)
 	{
 		// 必要なコンポーネントを取得
 		auto meshDrawComp = registry->GetComponent<MeshDrawComponent>(entity);

@@ -120,25 +120,31 @@ struct RenderPassComponent
 /// @brief 描画コンポーネント
 struct RenderComponent
 {
-	RenderComponent() : isEnabled(true), priority(0) {}
+	RenderComponent() : isEnabled(true), priority(0), passPriority(0) {}
 
-	/// @brief 3D描画の有効/無効フラグ
-	bool isEnabled;
+    /// @brief 3D描画の有効/無効フラグ
+    bool isEnabled;
 
-	// 描画順序（数値が小さいほど先に描画）
-	int priority;
+    /// @brief 同一パス内での描画順序（数値が小さいほど先に描画）
+    int priority;
+
+    /// @brief 描画対象のレンダーパス優先度
+    int passPriority;
 };
 
 /// @brief スプライト描画コンポーネント
 struct SpriteComponent
 {
-    SpriteComponent() : isEnabled(true), priority(0), size(100.0f, 100.0f), anchor(0.0f, 0.0f), flipX(false), flipY(false) {}
+    SpriteComponent() : isEnabled(true), priority(0), passPriority(0), size(100.0f, 100.0f), anchor(0.0f, 0.0f), flipX(false), flipY(false) {}
 
     /// @brief 2D描画の有効/無効フラグ
     bool isEnabled;
 
-    /// @brief 描画順序（数値が小さいほど先に描画）
+    /// @brief 同一パス内での描画順序（数値が小さいほど先に描画）
     int priority;
+
+    /// @brief 描画対象のレンダーパス優先度
+    int passPriority;
 
     /// @brief 描画サイズ（ピクセル単位）
     Vector2 size;
@@ -158,8 +164,11 @@ struct PrefabRenderComponent
 {
     PrefabRenderComponent() : priority(0) {}
 
-    // 描画順序（数値が小さいほど先に描画）
+    /// @brief 同一パス内での描画順序（数値が小さいほど先に描画）
     int priority = 0;
+
+    /// @brief 描画対象のレンダーパス優先度
+    int passPriority = 0;
 };
 
 // @brief プレハブのインスタンスを示すコンポーネント

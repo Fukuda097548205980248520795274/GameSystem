@@ -202,7 +202,8 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             auto* c = registry->GetComponent<RenderComponent>(entity);
             entityJson["components"]["RenderComponent"] = {
                 { "isEnabled", c->isEnabled },
-                { "priority", c->priority }
+                { "priority", c->priority },
+                { "passPriority", c->passPriority }
             };
         }
 
@@ -232,6 +233,7 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
             entityJson["components"]["SpriteComponent"] = {
                 { "isEnabled", c->isEnabled },
                 { "priority", c->priority },
+                { "passPriority", c->passPriority },
                 { "size",{ c->size.x, c->size.y } },
                 { "anchor",{ c->anchor.x, c->anchor.y } },
                 { "flipX", c->flipX },
@@ -244,7 +246,8 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         {
             auto* c = registry->GetComponent<PrefabRenderComponent>(entity);
             entityJson["components"]["PrefabRenderComponent"] = {
-                { "priority", c->priority }
+                { "priority", c->priority },
+                { "passPriority", c->passPriority },
             };
         }
 
@@ -977,6 +980,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             const auto& cJson = componentsJson["RenderComponent"];
             comp.isEnabled = cJson.value("isEnabled", true);
             comp.priority = cJson.value("priority", 0);
+            comp.passPriority = cJson.value("passPriority", 0);
             registry->AddComponent<RenderComponent>(newId, comp);
         }
 
@@ -1013,6 +1017,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             const auto& cJson = componentsJson["SpriteComponent"];
             comp.isEnabled = cJson.value("isEnabled", true);
             comp.priority = cJson.value("priority", 0);
+            comp.passPriority = cJson.value("passPriority", 0);
             if (cJson.contains("size") && cJson["size"].is_array() && cJson["size"].size() == 2)
             {
                 comp.size = Vector2(cJson["size"][0].get<float>(), cJson["size"][1].get<float>());
@@ -1033,6 +1038,7 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
             PrefabRenderComponent comp;
             const auto& cJson = componentsJson["PrefabRenderComponent"];
             comp.priority = cJson.value("priority", 0);
+            comp.passPriority = cJson.value("passPriority", 0);
             registry->AddComponent<PrefabRenderComponent>(newId, comp);
         }
 

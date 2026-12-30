@@ -703,6 +703,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         DrawComponent<RenderComponent>(entity, "描画", [this, engine](RenderComponent* render)
             {
                 ImGui::Checkbox("描画##描画", &render->isEnabled);
+                ImGui::DragInt("描画パス##描画", &render->passPriority, 1);
                 ImGui::DragInt("描画順##描画", &render->priority, 1);
             });
 
@@ -711,6 +712,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         DrawComponent<SpriteComponent>(entity, "スプライト", [this, engine, entity, &shouldDetachSprite](SpriteComponent* sprite)
             {
                 ImGui::Checkbox("描画##スプライト", &sprite->isEnabled);
+                ImGui::DragInt("描画パス##スプライト", &sprite->passPriority, 1);
                 ImGui::DragInt("描画順##スプライト", &sprite->priority, 1);
 
                 ImGui::DragFloat2("サイズ##スプライト", &sprite->size.x, 1.0f, 0.0f, 10000.0f);
@@ -796,6 +798,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
         DrawComponent<PrefabRenderComponent>(entity, "プレハブ (雛形)", [this, engine, entity](PrefabRenderComponent* prefab)
             {
                 ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "プレハブ雛形（実行時は直接動作しません）");
+                ImGui::DragInt("描画パス##プレハブ", &prefab->passPriority, 1);
                 ImGui::DragInt("描画順##プレハブ", &prefab->priority, 1);
 
                 if (ImGui::Button("シーンにインスタンス化", ImVec2(-1, 0)))
@@ -900,6 +903,14 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                 
             }, false);
+
+        // PostEffectComponent
+        DrawComponent<PostEffectComponent>(entity, "ポストエフェクト", [this, engine](PostEffectComponent* postEffect)
+            {
+                ImGui::Checkbox("描画##ポストエフェクト", &postEffect->isEnabled);
+                ImGui::DragInt("描画パス##ポストエフェクト", &postEffect->passPriority, 1);
+                ImGui::DragInt("描画順##ポストエフェクト", &postEffect->priority, 1);
+            });
 
         // SkyboxComponent
         DrawComponent<SkyboxComponent>(entity, "スカイボックス", [this, engine](SkyboxComponent* skybox)

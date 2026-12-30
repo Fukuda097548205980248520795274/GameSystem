@@ -48,6 +48,15 @@ void Detail::MultiPass::Initialize(ID3D12Device* device, DXHeap* heap, DXSwapCha
     postEffectSystem_ = std::make_unique<PostEffectSystem>(renderTargetPool_.get());
 }
 
+/// @brief レンダーパスの結果を追加する
+/// @param resource 
+void Detail::MultiPass::AddPassResult(OffscreenResource* resource)
+{
+    if (!resource) return;
+    passResults_.push_back(resource);
+    currentResource_ = resource;
+}
+
 /// @brief クリア
 /// @param commandList 
 /// @param frameIndex
@@ -57,6 +66,7 @@ void Detail::MultiPass::Clear(ID3D12GraphicsCommandList* commandList, int frameI
 
 	// 初期に戻ったので、現在のリソースをクリア
 	currentResource_ = nullptr;
+    passResults_.clear();
 
 	// デプスステンシルのクリア
 	depthResource_->ClearDepthStencil(commandList, frameIndex);
@@ -76,6 +86,8 @@ void Detail::MultiPass::EndFrame(ID3D12GraphicsCommandList* commandList, int fra
 
     // 現在のリソースをクリア
 	sourceResource_ = nullptr;
+    currentResource_ = nullptr;
+    passResults_.clear();
 }
 
 /// @brief スワップチェインのRTVリソースにオフクリーンリソースを書き込む
@@ -83,23 +95,36 @@ void Detail::MultiPass::EndFrame(ID3D12GraphicsCommandList* commandList, int fra
 /// @param frameIndex
 void Detail::MultiPass::RenderSwapChain(ID3D12GraphicsCommandList* commandList, int frameIndex)
 {
-	// リソースが存在しない場合は処理を行わない
-	if (!currentResource_)return;
+    // nullptrチェック
+    assert(commandList);
 
-	// nullptrチェック
-	assert(commandList);
+    // パス結果が空の場合は、ダミーリソースを描画して終了
+    if (passResults_.empty())
+    {
+        if (!currentResource_) return;
 
-	// PSOの設定
-	swapChainCopyPSO_->Register(commandList);
+        swapChainCopyPSO_->Register(commandList);
+        currentResource_->RegisterGraphics(commandList, 0, frameIndex);
+        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        commandList->DrawInstanced(3, 1, 0, 0);
+        return;
+    }
 
-	// テクスチャ
-	currentResource_->RegisterGraphics(commandList, 0, frameIndex);
+    // PSOの設定
+    swapChainCopyPSO_->Register(commandList);
 
-	// 形状は三角形
-	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    // 形状は三角形
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-	// 頂点は3つ
-	commandList->DrawInstanced(3, 1, 0, 0);
+    // priority が小さい順（登録順）にスワップチェインへ書き込む
+    for (OffscreenResource* resource : passResults_)
+    {
+        if (!resource) continue;
+
+        // テクスチャをバインドしてフルスクリーン三角形を描画
+        resource->RegisterGraphics(commandList, 0, frameIndex);
+        commandList->DrawInstanced(3, 1, 0, 0);
+    }
 }
 
 /// @brief レンダーパスを実行する

@@ -43,8 +43,8 @@ namespace Detail
 
 		/// @brief すべての3D描画を実行する
 		/// @param commandList 
-		/// @param priority 
-		void ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority);
+		/// @param passPriority 
+		void ExecuteAll(ID3D12GraphicsCommandList* commandList, int passPriority);
 
         /// @brief エンティティにモデルをアタッチする
         /// @param rootEntity 

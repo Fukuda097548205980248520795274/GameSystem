@@ -60,10 +60,10 @@ Entity Detail::ScreenRenderSystem::CreateSpriteEntity(TextureHandle textureHandl
 
 /// @brief すべての2D描画を実行する
 /// @param commandList 
-/// @param priority 
-void Detail::ScreenRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int priority)
+/// @param passPriority 
+void Detail::ScreenRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList, int passPriority)
 {
-    if (priority < 0) return;
+    if (passPriority < 0) return;
 
     auto engine = Engine::GetInstance();
     if (!engine) return;
@@ -87,28 +87,31 @@ void Detail::ScreenRenderSystem::ExecuteAll(ID3D12GraphicsCommandList* commandLi
     const auto& entities = spriteArray->GetEntities();
     int32_t frameIndex = engine->GetFrameIndex();
 
-    // 該当priorityの有効なスプライトを収集する
-    std::vector<Entity> targetEntities;
+    // 該当 passPriority の有効なスプライトを収集する
+    std::vector<std::pair<Entity, int>> sortedEntities;
     for (Entity entity : entities)
     {
         auto sprite = registry->GetComponent<SpriteComponent>(entity);
 
         // 3Dスプライトの描画順序を制御するために、描画済みの3Dスプライトを保持するセットを使用して、描画済みの3Dスプライトは描画しないようにする
-        if (sprite && sprite->isEnabled && sprite->priority == priority &&culled3DSprites_.find(entity) == culled3DSprites_.end())
+        if (sprite && sprite->isEnabled && sprite->passPriority == passPriority && culled3DSprites_.find(entity) == culled3DSprites_.end())
         {
-            targetEntities.push_back(entity);
+            sortedEntities.push_back({ entity, sprite->priority });
         }
     }
 
     // 描画対象がなければ終了する
-    if (targetEntities.empty()) return;
+    if (sortedEntities.empty()) return;
 
+    // 同一パス内の priority に基づいて昇順で安定ソート（数値が小さいほど先に描画）
+    std::stable_sort(sortedEntities.begin(), sortedEntities.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
 
     // 全スプライト共通の単位矩形バッファをバインドする
     commandList->IASetVertexBuffers(0, 1, &quadVBView_);
     commandList->IASetIndexBuffer(&quadIBView_);
 
-    for (Entity entity : targetEntities)
+
+    for (const auto& [entity, priority] : sortedEntities)
     {
         auto spriteComp = registry->GetComponent<SpriteComponent>(entity);
         auto psoComp = registry->GetComponent<PSOComponent>(entity);

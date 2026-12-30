@@ -80,8 +80,9 @@ void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList
         }
     }
 
-    // priority に基づいて昇順でソート（数値が小さいほど先に描画）
-    std::sort(sortedPasses.begin(), sortedPasses.end(), [](const auto& a, const auto& b) {return a.second < b.second;});
+
+    // priority に基づいて昇順で安定ソート（数値が小さいほど先に描画）
+    std::stable_sort(sortedPasses.begin(), sortedPasses.end(),[](const auto& a, const auto& b) { return a.second < b.second; });
 
     bool isDrawSkybox = false;
 
@@ -140,7 +141,7 @@ void Detail::RenderPassSystem::ExecuteAll(ID3D12GraphicsCommandList* commandList
         }
 
         // MultiPass クラスへ今回の描画結果リソースを渡す
-        multiPass->SetCurrentResource(resultResource);
+        multiPass->AddPassResult(resultResource);
     }
 }
 

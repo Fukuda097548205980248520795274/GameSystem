@@ -93,6 +93,14 @@ namespace Detail
         /// @return 
         PostEffectSystem* GetPostEffectSystem() const { return postEffectSystem_.get(); }
 
+        /// @brief レンダーパスの結果を追加する
+        /// @param resource 
+        void AddPassResult(OffscreenResource* resource);
+
+        /// @brief レンダーパスの結果を取得する
+        /// @return 
+        const std::vector<OffscreenResource*>& GetPassResults() const { return passResults_; }
+
 
 	private:
 
@@ -115,6 +123,9 @@ namespace Detail
 
 		// 最新のパスの結果
 		OffscreenResource* currentResource_ = nullptr;
+
+        // レンダーパスの結果を保持するベクター
+        std::vector<OffscreenResource*> passResults_;
 
 
 	private:
