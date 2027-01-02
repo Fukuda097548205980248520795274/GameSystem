@@ -105,6 +105,49 @@ namespace Detail
         std::string GetEntityDisplayName(Entity entity) const;
 
 
+    private:
+
+        // @brief コンポーネントカテゴリ
+        enum class ComponentCategory
+        {
+            // タグ・プレハブ等
+            Core,
+
+            // 3D/2Dトランスフォーム・ピボット
+            Transform,
+
+            // コライダー・重力
+            Physics,
+
+            // モデル・スプライト・カメラ・ライト・描画
+            Rendering,
+
+            // スクリプト・入力・AI・コンボ
+            Logic,
+
+            // オーディオ・シェイク・ワールドタイム
+            Effect,
+
+            // 階層・ジョイント階層
+            Hierarchy,
+
+            // オーディオ
+            Audio,
+
+            // 入力
+            Input
+        };
+
+        /// @brief カテゴリごとのアクセントカラーを取得
+        /// @param category 
+        /// @return 
+        static ImVec4 GetCategoryAccentColor(ComponentCategory category);
+
+        /// @brief 検索フィルタに一致するか判定（大文字小文字を無視）
+        /// @param label 
+        /// @return 
+        bool MatchesInspectorFilter(const char* label) const;
+
         /// @brief コンポーネントのUI描画と右クリック削除メニューを共通化する
         /// @tparam T 
         /// @tparam UIFunc 
@@ -113,14 +156,40 @@ namespace Detail
         /// @param uiFunc 
         /// @param canRemove 
         template<typename T, typename UIFunc>
-        void DrawComponent(Entity entity, const char* label, UIFunc uiFunc, bool canRemove = true)
+        void DrawComponent(Entity entity, const char* label, UIFunc uiFunc, bool canRemove = true, ComponentCategory category = ComponentCategory::Core, bool defaultOpen = true)
         {
             if (!registry_->HasComponent<T>(entity)) return;
+            if (!MatchesInspectorFilter(label)) return;
 
-            bool isOpen = ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen);
+            const ImVec4 accent = GetCategoryAccentColor(category);
+
+            // 一括展開 / 折りたたみコマンドが発行されていれば適用
+            if (inspectorExpandCommand_ != 0)
+            {
+                ImGui::SetNextItemOpen(inspectorExpandCommand_ > 0, ImGuiCond_Always);
+            }
+
+            // ヘッダー背景をカテゴリ色でうっすら着色
+            ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(accent.x * 0.30f, accent.y * 0.30f, accent.z * 0.30f, 0.85f));
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(accent.x * 0.42f, accent.y * 0.42f, accent.z * 0.42f, 0.95f));
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(accent.x * 0.52f, accent.y * 0.52f, accent.z * 0.52f, 1.00f));
+
+            ImGuiTreeNodeFlags flags = defaultOpen ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+            bool isOpen = ImGui::CollapsingHeader(label, flags);
+
+            ImGui::PopStyleColor(3);
+
+            // ヘッダー左端にアクセントバーを描画（コンポーネント本体であることを明示）
+            ImVec2 headerMin = ImGui::GetItemRectMin();
+            ImVec2 headerMax = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                headerMin,
+                ImVec2(headerMin.x + 4.0f, headerMax.y),
+                ImGui::ColorConvertFloat4ToU32(accent));
+
             bool isRemoved = false;
 
-            // 直前のアイテム（CollapsingHeader）に対する右クリックメニュー
+            // 右クリック削除メニュー
             if (canRemove && ImGui::BeginPopupContextItem())
             {
                 if (ImGui::MenuItem("コンポーネントを削除"))
@@ -130,16 +199,33 @@ namespace Detail
                 ImGui::EndPopup();
             }
 
-            // 削除されていない場合のみ中身を描画する
+            // 中身の描画（少しインデントして左側に薄いガイド線を引く）
             if (isOpen && !isRemoved)
             {
                 if (auto component = registry_->GetComponent<T>(entity))
                 {
+                    const float bodyStartY = ImGui::GetCursorScreenPos().y;
+                    const float lineX = headerMin.x + 2.0f;
+
+                    ImGui::Indent(8.0f);
+                    ImGui::Spacing();
+
                     uiFunc(component);
+
+                    ImGui::Spacing();
+                    ImGui::Unindent(8.0f);
+
+                    const float bodyEndY = ImGui::GetCursorScreenPos().y;
+                    ImGui::GetWindowDrawList()->AddLine(
+                        ImVec2(lineX, bodyStartY),
+                        ImVec2(lineX, bodyEndY - 2.0f),
+                        ImGui::ColorConvertFloat4ToU32(ImVec4(accent.x, accent.y, accent.z, 0.35f)),
+                        2.0f);
                 }
             }
 
-            // 描画の後に削除を実行する
+            ImGui::Spacing();
+
             if (isRemoved)
             {
                 registry_->RemoveComponent<T>(entity);
@@ -163,6 +249,12 @@ namespace Detail
 
         // @brief バックアップ用のカメラエンティティ
         Entity backupCameraEntity_ = kNullEntity;
+
+        // インスペクター用の検索フィルタ・一括開閉コマンド
+        char inspectorFilter_[128] = {};
+
+        // 1: すべて展開, -1: すべて折りたたむ, 0: なし
+        int inspectorExpandCommand_ = 0;
 
 
 

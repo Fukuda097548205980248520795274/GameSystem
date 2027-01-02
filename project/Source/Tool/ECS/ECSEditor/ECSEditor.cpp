@@ -404,3 +404,40 @@ std::string Detail::ECSEditor::GetEntityDisplayName(Entity entity) const
 
     return label;
 }
+
+
+
+/// @brief カテゴリごとのアクセントカラーを取得
+/// @param category 
+/// @return 
+ImVec4 Detail::ECSEditor::GetCategoryAccentColor(ComponentCategory category)
+{
+    switch (category)
+    {
+    case ComponentCategory::Core:      return ImVec4(0.55f, 0.58f, 0.65f, 1.0f);
+    case ComponentCategory::Transform: return ImVec4(0.28f, 0.68f, 0.90f, 1.0f); // 水色
+    case ComponentCategory::Physics:   return ImVec4(0.35f, 0.80f, 0.45f, 1.0f); // 緑
+    case ComponentCategory::Rendering: return ImVec4(0.88f, 0.62f, 0.25f, 1.0f); // オレンジ
+    case ComponentCategory::Logic:     return ImVec4(0.72f, 0.45f, 0.90f, 1.0f); // 紫
+    case ComponentCategory::Effect:    return ImVec4(0.90f, 0.42f, 0.55f, 1.0f); // ピンク
+    case ComponentCategory::Hierarchy: return ImVec4(0.50f, 0.55f, 0.55f, 1.0f); // グレー
+    case ComponentCategory::Audio:     return ImVec4(0.90f, 0.75f, 0.30f, 1.0f); // 黄色
+    case ComponentCategory::Input:     return ImVec4(0.40f, 0.75f, 0.90f, 1.0f); // 水
+    default:                           return ImVec4(0.50f, 0.50f, 0.50f, 1.0f);
+    }
+}
+
+/// @brief 検索フィルタに一致するか判定（大文字小文字を無視）
+/// @param label 
+/// @return 
+bool Detail::ECSEditor::MatchesInspectorFilter(const char* label) const
+{
+    if (inspectorFilter_[0] == '\0') return true;
+
+    std::string target(label);
+    std::string filter(inspectorFilter_);
+    auto toLower = [](unsigned char c) { return static_cast<char>(std::tolower(c)); };
+    std::transform(target.begin(), target.end(), target.begin(), toLower);
+    std::transform(filter.begin(), filter.end(), filter.begin(), toLower);
+    return target.find(filter) != std::string::npos;
+}

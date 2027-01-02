@@ -391,6 +391,32 @@ namespace
         
         return true;
     }
+
+
+    /// @brief エンティティの表示名を取得する（TagComponent があればそれを優先）
+    /// CollapsingHeader
+    bool BeginSubItemSection(const char* label, bool* enabledCheckbox = nullptr, bool defaultOpen = false)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.22f, 0.24f, 0.28f, 0.45f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.28f, 0.31f, 0.36f, 0.70f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.32f, 0.36f, 0.42f, 0.85f));
+
+        if (enabledCheckbox)
+        {
+            ImGui::Checkbox("##SubItemEnabled", enabledCheckbox);
+            ImGui::SameLine();
+        }
+
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
+        if (defaultOpen) flags |= ImGuiTreeNodeFlags_DefaultOpen;
+
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 2.0f));
+        bool opened = ImGui::TreeNodeEx(label, flags);
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor(3);
+
+        return opened;
+    }
 }
 
 
@@ -403,16 +429,38 @@ void Detail::ECSEditor::DrawInspector()
 
     if (selectedEntity_ == kNullEntity)
     {
-        ImGui::Text("Entityが選択されていません。");
+        ImGui::TextDisabled("Entityが選択されていません。");
         ImGui::End();
         return;
     }
 
-    ImGui::Text("選択中 Entity ID: %u", selectedEntity_);
+    // --- 上部固定ヘッダー：選択エンティティ名＋ID ---
+    ImGui::TextColored(ImVec4(0.85f, 0.92f, 1.0f, 1.0f), "%s", GetEntityDisplayName(selectedEntity_).c_str());
+    ImGui::SameLine();
+    ImGui::TextDisabled("(ID: %u)", selectedEntity_);
+
+    // --- 検索フィルタ＆一括展開/折りたたみバー ---
+    const float btnWidth = 46.0f;
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float filterWidth = std::max(80.0f, ImGui::GetContentRegionAvail().x - (btnWidth * 2.0f + spacing * 2.0f));
+
+    ImGui::SetNextItemWidth(filterWidth);
+    ImGui::InputTextWithHint("##InspectorFilter", "コンポーネント検索...", inspectorFilter_, sizeof(inspectorFilter_));
+
+    ImGui::SameLine();
+    if (ImGui::Button("全開", ImVec2(btnWidth, 0))) { inspectorExpandCommand_ = 1; }
+    ImGui::SameLine();
+    if (ImGui::Button("全閉", ImVec2(btnWidth, 0))) { inspectorExpandCommand_ = -1; }
+
     ImGui::Separator();
 
-    // 選択中のエンティティをルートとして再帰的にコンポーネントを描画
+    // スクロール可能なコンポーネント領域（上部バーを固定したままスクロール可能）
+    ImGui::BeginChild("##InspectorScrollArea", ImVec2(0, 0), false);
+
     DrawEntityComponents(selectedEntity_);
+
+    // コマンドは1フレーム適用したらリセット
+    inspectorExpandCommand_ = 0;
 
     // インスペクターの空き領域へのアセット直接ドロップ受付
     ImVec2 remainSize = ImGui::GetContentRegionAvail();
@@ -421,34 +469,25 @@ void Detail::ECSEditor::DrawInspector()
 
     if (ImGui::BeginDragDropTarget())
     {
-        // モデルを直接ドロップしたら一気にモデル系コンポーネント・子ノードを構築
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MODEL_HANDLE"))
         {
             IM_ASSERT(payload->DataSize == sizeof(Detail::ModelHandle));
-            Detail::ModelHandle droppedHandle = *(const Detail::ModelHandle*)payload->Data;
-            AssignModelToEntity(selectedEntity_, droppedHandle);
+            AssignModelToEntity(selectedEntity_, *(const Detail::ModelHandle*)payload->Data);
         }
-
-        // スクリプトを直接ドロップしたら ScriptComponent を追加
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCRIPT_HANDLE"))
         {
-            // スクリプトを直接ドロップしたら ScriptComponent を追加
             IM_ASSERT(payload->DataSize == sizeof(Detail::ScriptHandle));
-            Detail::ScriptHandle droppedHandle = *(const Detail::ScriptHandle*)payload->Data;
-            AssignScriptToEntity(selectedEntity_, droppedHandle);
+            AssignScriptToEntity(selectedEntity_, *(const Detail::ScriptHandle*)payload->Data);
         }
-
-        // テクスチャを直接ドロップしたらスプライト系コンポーネントを一括構築
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("TEXTURE_HANDLE"))
         {
             IM_ASSERT(payload->DataSize == sizeof(Detail::TextureHandle));
-            Detail::TextureHandle droppedHandle = *(const Detail::TextureHandle*)payload->Data;
-            AssignSpriteToEntity(selectedEntity_, droppedHandle);
+            AssignSpriteToEntity(selectedEntity_, *(const Detail::TextureHandle*)payload->Data);
         }
-
         ImGui::EndDragDropTarget();
     }
 
+    ImGui::EndChild();
     ImGui::End();
 
 #endif
@@ -515,13 +554,16 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                 // 変数の自動露出（UnityのPublic変数表示）
                 DrawScriptPropertiesUI(engine, script->handle, script->scriptObject, script, ("ScriptProps_" + std::to_string(entity)).c_str());
-            });
+            }, true, ComponentCategory::Core);
 
 
         // ColliderComponent
         DrawComponent<ColliderComponent>(entity, "コライダー", [](ColliderComponent* collider)
             {
-                if (ImGui::Button("+ コライダーを追加", ImVec2(-1, 0)))
+                // ヘッダー行：件数表示＋追加ボタン
+                ImGui::TextDisabled("登録数: %zu", collider->colliders.size());
+                ImGui::SameLine();
+                if (ImGui::SmallButton("+ コライダーを追加"))
                 {
                     collider->AddCollider();
                 }
@@ -532,7 +574,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     return;
                 }
 
-                ImGui::Separator();
+                ImGui::Spacing();
 
                 struct LayerEntry { const char* name; uint32_t bit; };
                 constexpr LayerEntry kLayers[] = {
@@ -547,13 +589,14 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 const char* shapeNames[] = { "Sphere", "AABB", "OBB", "Capsule", "Segment", "Ray", "Line" };
 
                 int removeIndex = -1;
+                // 1つだけのときはデフォルト展開、複数あるときは一覧性重視で折りたたむ
+                const bool defaultOpenEntry = (collider->colliders.size() == 1);
 
                 for (size_t i = 0; i < collider->colliders.size(); ++i)
                 {
                     ColliderEntry& entry = collider->colliders[i];
                     ImGui::PushID(static_cast<int>(i));
 
-                    // 現在の形状タイプインデックスを取得
                     int currentShapeIndex = 0;
                     std::visit([&](const auto& shape)
                         {
@@ -567,15 +610,21 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             else if constexpr (std::is_same_v<T, LineShape>)    currentShapeIndex = 6;
                         }, entry.localShape);
 
-                    std::string headerLabel = entry.name.empty() ? ("Collider_" + std::to_string(i)) : entry.name;
-                    headerLabel += " [" + std::string(shapeNames[currentShapeIndex]) + "]";
-                    if (!entry.isEnabled) headerLabel += " (無効)";
-                    else if (entry.isTrigger) headerLabel += " (Trigger)";
-                    headerLabel += "###ColliderHeader";
+                    std::string subLabel = "#" + std::to_string(i) + " ";
+                    subLabel += entry.name.empty() ? ("Collider_" + std::to_string(i)) : entry.name;
+                    subLabel += "  [" + std::string(shapeNames[currentShapeIndex]) + "]";
+                    if (entry.isTrigger) subLabel += " (Trigger)";
+                    subLabel += "###ColliderSubItem";
 
-                    if (ImGui::CollapsingHeader(headerLabel.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+                    bool changed = false;
+                    bool prevEnabled = entry.isEnabled;
+
+                    // ★ CollapsingHeader ではなく専用のサブ項目UIを使用
+                    if (BeginSubItemSection(subLabel.c_str(), &entry.isEnabled, defaultOpenEntry))
                     {
-                        bool changed = false;
+                        if (prevEnabled != entry.isEnabled) changed = true;
+
+                        ImGui::Spacing();
 
                         // 名前・削除ボタン
                         char nameBuf[128];
@@ -590,32 +639,31 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             entry.name = nameBuf;
                         }
                         ImGui::SameLine();
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.22f, 0.22f, 1.0f));
                         if (ImGui::Button("削除##Collider", ImVec2(deleteBtnWidth, 0)))
                         {
                             removeIndex = static_cast<int>(i);
                         }
+                        ImGui::PopStyleColor();
 
                         // --- クイックプリセット ---
-                        ImGui::Text("プリセット:");
-                        if (ImGui::SmallButton("Player##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::PlayerBody);   changed = true; }
+                        ImGui::TextDisabled("プリセット:");
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("PlayerAtk##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::PlayerAttack); changed = true; }
+                        if (ImGui::SmallButton("Player##CP")) { entry.ApplyPreset(ColliderPreset::PlayerBody);   changed = true; }
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("Enemy##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::EnemyBody);    changed = true; }
+                        if (ImGui::SmallButton("PlayerAtk##CP")) { entry.ApplyPreset(ColliderPreset::PlayerAttack); changed = true; }
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("EnemyAtk##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::EnemyAttack);  changed = true; }
+                        if (ImGui::SmallButton("Enemy##CP")) { entry.ApplyPreset(ColliderPreset::EnemyBody);    changed = true; }
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("Env##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::Environment);  changed = true; }
+                        if (ImGui::SmallButton("EnemyAtk##CP")) { entry.ApplyPreset(ColliderPreset::EnemyAttack);  changed = true; }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Env##CP")) { entry.ApplyPreset(ColliderPreset::Environment);  changed = true; }
 
-                        ImGui::Separator();
-
-                        // 基本フラグとオフセット
-                        changed |= ImGui::Checkbox("有効 (Is Enabled)##Collider", &entry.isEnabled);
-                        ImGui::SameLine();
+                        // トリガー・オフセット
                         changed |= ImGui::Checkbox("トリガー (Is Trigger)##Collider", &entry.isTrigger);
-                        changed |= ImGui::DragFloat3("オフセット (Offset)##Collider", &entry.offset.x, 0.05f);
+                        changed |= ImGui::DragFloat3("オフセット##Collider", &entry.offset.x, 0.05f);
 
-                        // 自身のレイヤー（単一選択コンボ）
+                        // 自身のレイヤー
                         std::string currentLayerName = "Custom";
                         for (const auto& layerEntry : kLayers)
                         {
@@ -625,7 +673,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                                 break;
                             }
                         }
-                        if (ImGui::BeginCombo("レイヤー (Layer)##Collider", currentLayerName.c_str()))
+                        if (ImGui::BeginCombo("レイヤー##Collider", currentLayerName.c_str()))
                         {
                             for (const auto& layerEntry : kLayers)
                             {
@@ -640,7 +688,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             ImGui::EndCombo();
                         }
 
-                        // 衝突対象マスク（チェックボックス）
+                        // 衝突対象マスク
                         if (ImGui::TreeNode("衝突マスク (Mask)##Collider"))
                         {
                             if (ImGui::SmallButton("全て選択##Collider")) { entry.mask = CollisionLayer::All;  changed = true; }
@@ -664,10 +712,8 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             ImGui::TreePop();
                         }
 
-                        ImGui::Separator();
-
-                        // 形状タイプのコンボボックス
-                        if (ImGui::Combo("形状 (Shape Type)##Collider", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
+                        // 形状タイプ
+                        if (ImGui::Combo("形状##Collider", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
                         {
                             switch (currentShapeIndex)
                             {
@@ -682,22 +728,16 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                             changed = true;
                         }
 
-                        // 形状ごとのパラメータ編集
+                        // 形状パラメータ
                         std::visit([&](auto& shape)
                             {
                                 using T = std::decay_t<decltype(shape)>;
-
                                 if constexpr (std::is_same_v<T, SphereShape>)
                                 {
                                     changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
                                     changed |= ImGui::DragFloat("Radius##Collider", &shape.radius, 0.05f, 0.01f, 1000.0f);
                                 }
-                                else if constexpr (std::is_same_v<T, AABBShape>)
-                                {
-                                    changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
-                                    changed |= ImGui::DragFloat3("Half Size##Collider", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
-                                }
-                                else if constexpr (std::is_same_v<T, OBBShape>)
+                                else if constexpr (std::is_same_v<T, AABBShape> || std::is_same_v<T, OBBShape>)
                                 {
                                     changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
                                     changed |= ImGui::DragFloat3("Half Size##Collider", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
@@ -715,10 +755,17 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                                 }
                             }, entry.localShape);
 
-                        if (changed)
-                        {
-                            entry.worldShape = entry.localShape;
-                        }
+                        ImGui::Spacing();
+                        ImGui::TreePop();
+                    }
+                    else if (prevEnabled != entry.isEnabled)
+                    {
+                        changed = true;
+                    }
+
+                    if (changed)
+                    {
+                        entry.worldShape = entry.localShape;
                     }
 
                     ImGui::PopID();
@@ -728,8 +775,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 {
                     collider->RemoveCollider(static_cast<size_t>(removeIndex));
                 }
-            }
-        );
+            }, true, ComponentCategory::Physics);
 
 
         // BlendComponent
@@ -743,14 +789,14 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 {
                     blend->blendMode = static_cast<BlendMode>(currentMode);
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // RenderPassComponent
         DrawComponent<RenderPassComponent>(entity, "描画パス", [this, engine](RenderPassComponent* renderPass)
             {
                 ImGui::Checkbox("描画##描画パス", &renderPass->isEnabled);
                 ImGui::DragInt("描画順##描画パス", &renderPass->priority, 1);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // RenderComponent
         DrawComponent<RenderComponent>(entity, "描画", [this, engine](RenderComponent* render)
@@ -758,7 +804,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Checkbox("描画##描画", &render->isEnabled);
                 ImGui::DragInt("描画パス##描画", &render->passPriority, 1);
                 ImGui::DragInt("描画順##描画", &render->priority, 1);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // SpriteComponent
         bool shouldDetachSprite = false;
@@ -840,7 +886,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     shouldDetachSprite = true;
                 }
                 ImGui::PopStyleColor(3);
-            }, false);
+            }, false, ComponentCategory::Rendering);
 
         if (shouldDetachSprite)
         {
@@ -861,7 +907,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         selectedEntity_ = engine->InstantiatePrefab(entity);
                     }
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // PrefabRenderInstanceComponent（誤削除を防ぐため canRemove = false）
         DrawComponent<PrefabRenderInstanceComponent>(entity, "プレハブインスタンス", [this](PrefabRenderInstanceComponent* instance)
@@ -879,7 +925,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         selectedEntity_ = instance->sourcePrefab;
                     }
                 }
-            }, false);
+            }, false, ComponentCategory::Rendering);
 
         // InstanceCountComponent
         DrawComponent<InstanceCountComponent>(entity, "インスタンス数", [entity, engine](InstanceCountComponent* instanceCount)
@@ -953,9 +999,13 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", resizeErrorMsg.c_str());
                     }
                 }
+                else
+                {
+                    ImGui::Text("インスタンス数の変更は実行中にはできません。");
+                }
 
                 
-            }, false);
+            }, false, ComponentCategory::Rendering);
 
         // PostEffectComponent
         DrawComponent<PostEffectComponent>(entity, "ポストエフェクト", [this, engine](PostEffectComponent* postEffect)
@@ -963,13 +1013,13 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Checkbox("描画##ポストエフェクト", &postEffect->isEnabled);
                 ImGui::DragInt("描画パス##ポストエフェクト", &postEffect->passPriority, 1);
                 ImGui::DragInt("描画順##ポストエフェクト", &postEffect->priority, 1);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // SkyboxComponent
         DrawComponent<SkyboxComponent>(entity, "スカイボックス", [this, engine](SkyboxComponent* skybox)
             {
                 ImGui::Checkbox("描画##スカイボックス", &skybox->isEnabled);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // Transform3DComponent
         DrawComponent<Transform3DComponent>(entity, "3Dトランスフォーム", [this, engine](Transform3DComponent* transform)
@@ -977,7 +1027,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat3("位置##トランスフォーム3D", &transform->position.x, 0.01f);
                 ImGui::DragFloat3("回転##トランスフォーム3D", &transform->rotation.x, 0.01f);
                 ImGui::DragFloat3("大きさ##トランスフォーム3D", &transform->scale.x, 0.1f);
-            });
+            }, true, ComponentCategory::Transform);
 
         // Transform2DComponent
         DrawComponent<Transform2DComponent>(entity, "2Dトランスフォーム", [this, engine](Transform2DComponent* transform)
@@ -985,7 +1035,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat2("位置##トランスフォーム2D", &transform->position.x, 0.01f);
                 ImGui::DragFloat("回転##トランスフォーム2D", &transform->rotation, 0.01f);
                 ImGui::DragFloat2("大きさ##トランスフォーム2D", &transform->scale.x, 0.1f);
-            });
+            }, true, ComponentCategory::Transform);
 
         // CameraComponent
         DrawComponent<CameraComponent>(entity, "カメラ", [this, engine](CameraComponent* camera)
@@ -1010,7 +1060,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     ImGui::DragFloat("平行投影サイズ", &camera->orthographicSize, 0.01f);
                     ImGui::DragFloat("遠平面距離", &camera->farPlane, 0.01f);
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // PivotPointComponent
         DrawComponent<PivotPointComponent>(entity, "ピボットポイント", [this, engine](PivotPointComponent* pivot)
@@ -1023,13 +1073,13 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 // 球面座標からデカルト座標への変換結果を表示
                 Vector3 cartesian = pivot->GetSphericalCoordinates();
                 ImGui::Text("デカルト座標: (%.2f, %.2f, %.2f)", cartesian.x, cartesian.y, cartesian.z);
-            });
+            }, true, ComponentCategory::Transform);
 
         // MaterialComponent
         DrawComponent<MaterialComponent>(entity, "マテリアル", [this, engine](MaterialComponent* material)
             {
                 ImGui::ColorEdit4("色##マテリアル", &material->color.x);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // AnimationComponent
         DrawComponent<AnimationComponent>(entity, "アニメーション", [this, engine](AnimationComponent* animation)
@@ -1067,7 +1117,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 {
 
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // TextureComponent
         DrawComponent<TextureComponent>(entity, "テクスチャ", [this, engine](TextureComponent* texture)
@@ -1099,7 +1149,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     }
                     ImGui::EndDragDropTarget();
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // CubemapComponent
         DrawComponent<CubemapComponent>(entity, "キューブマップ", [this, engine](CubemapComponent* cubemap)
@@ -1131,7 +1181,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     }
                     ImGui::EndDragDropTarget();
                 }
-            });
+            }, true, ComponentCategory::Rendering);
 
         // ModelComponent
         bool shouldDetachModel = false;
@@ -1163,7 +1213,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     shouldDetachModel = true;
                 }
                 ImGui::PopStyleColor(3);
-            }, false);
+            }, false, ComponentCategory::Rendering);
 
         if (shouldDetachModel)
         {
@@ -1176,7 +1226,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat2("オフセット##UV", &uvTransform->offset.x, 0.1f);
                 ImGui::DragFloat("回転##UV", &uvTransform->radian, 0.01f);
                 ImGui::DragFloat2("大きさ##UV", &uvTransform->scale.x, 0.1f);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // DirectionalLightComponent
         DrawComponent<DirectionalLightComponent>(entity, "平行光源", [this, engine](DirectionalLightComponent* directionalLight)
@@ -1189,7 +1239,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 }
                 ImGui::ColorEdit3("色##平行光源", &directionalLight->color.x);
                 ImGui::DragFloat("強さ##平行光源", &directionalLight->intensity, 0.1f);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // PointLightComponent
         DrawComponent<PointLightComponent>(entity, "ポイントライト", [this, engine](PointLightComponent* pointLight)
@@ -1200,7 +1250,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat("強さ##ポイントライト", &pointLight->intensity, 0.1f);
                 ImGui::DragFloat("半径##ポイントライト", &pointLight->radius, 0.1f);
                 ImGui::DragFloat("減衰##ポイントライト", &pointLight->decay, 0.1f);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // SpotLightComponent
         DrawComponent<SpotLightComponent>(entity, "スポットライト", [this, engine](SpotLightComponent* spotLight)
@@ -1218,7 +1268,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat("減衰##スポットライト", &spotLight->decay, 0.1f);
                 ImGui::DragFloat("角度##スポットライト", &spotLight->cosAngle, 0.01f);
                 ImGui::DragFloat("減衰開始角度##スポットライト", &spotLight->cosFalloffStart, 0.01f);
-            });
+            }, true, ComponentCategory::Rendering);
 
         // AudioComponent
         DrawComponent<AudioComponent>(entity, "オーディオ", [this, engine, entity](AudioComponent* audio)
@@ -1279,7 +1329,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         }
                     }
                 }
-            });
+            }, true, ComponentCategory::Audio);
 
         // InputComponent
         DrawComponent<InputComponent>(entity, "入力", [this, engine](InputComponent* input)
@@ -1390,7 +1440,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat2("視点入力##入力", &input->cameraInput.x, 0.01f);
                 ImGui::Checkbox("アクション押下##入力", &input->isActionPressed);
                 ImGui::Checkbox("アクショントリガー##入力", &input->isActionTriggered);
-            });
+            }, true, ComponentCategory::Input);
 
         // WorldTimeComponent
         DrawComponent<WorldTimeComponent>(entity, "ワールドタイム", [this, engine](WorldTimeComponent* worldTime)
@@ -1398,7 +1448,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::DragFloat("一日の長さ（秒）", &worldTime->dayLengthSeconds, 1.0f, 1.0f, 86400.0f);
                 ImGui::DragFloat("時間スケール", &worldTime->timeScale, 0.01f, 0.0f, 10.0f);
                 ImGui::Checkbox("一時停止", &worldTime->isPaused);
-            });
+            }, true, ComponentCategory::Effect);
 
         // ShakeComponent
         DrawComponent<ShakeComponent>(entity, "シェイク", [this, engine](ShakeComponent* shake)
@@ -1466,7 +1516,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                 // シェイク開始 / 停止ボタン
                 if (ImGui::Button("シェイクを開始", ImVec2(-1, 0))) { shake->Shake(); }
-            });
+            }, true, ComponentCategory::Effect);
 
         // GravityComponent
         DrawComponent<GravityComponent>(entity, "重力・接地", [](GravityComponent* grav)
@@ -1481,7 +1531,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                 ImGui::Text("接地状態 (isGrounded): %s", grav->isGrounded ? "TRUE" : "FALSE");
                 ImGui::Text("垂直速度 (velocityY): %.2f", grav->velocityY);
                 ImGui::Text("床法線: (%.2f, %.2f, %.2f)", grav->groundNormal.x, grav->groundNormal.y, grav->groundNormal.z);
-            });
+            }, true, ComponentCategory::Physics);
 
         // BehaviorTreeComponent
         DrawComponent<BehaviorTreeComponent>(entity, "ビヘイビアツリー (AI)", [this, engine , entity](BehaviorTreeComponent* bt)
@@ -1841,7 +1891,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         s_renameError.clear();
                     }
                 }
-            });
+            }, true, ComponentCategory::Logic);
 
         // ComboTreeComponent
         DrawComponent<ComboTreeComponent>(entity, "コンボツリー", [this, engine, entity](ComboTreeComponent* ct)
@@ -2202,7 +2252,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         s_renameError.clear();
                     }
                 }
-            });
+            }, true, ComponentCategory::Logic);
 
         // HierarchyComponent
         DrawComponent<HierarchyComponent>(entity, "階層", [this, engine](HierarchyComponent* hierarchy)
@@ -2218,7 +2268,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         DrawEntityComponents(child);
                     }
                 }
-            });
+            }, true, ComponentCategory::Hierarchy);
 
         // JointHierarchyComponent
         DrawComponent<JointHierarchyComponent>(entity, "ジョイント階層", [this, engine](JointHierarchyComponent* jointHierarchy)
@@ -2233,7 +2283,7 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                         DrawEntityComponents(child);
                     }
                 }
-            });
+            }, true, ComponentCategory::Hierarchy);
 
 
         ImGui::Separator();
@@ -2244,148 +2294,158 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
         if (ImGui::BeginPopup("コンポーネント"))
         {
-            if (!registry_->HasComponent<TagComponent>(entity) && ImGui::MenuItem("タグ"))
-                registry_->AddComponent<TagComponent>(entity, TagComponent{});
-
-            if (!registry_->HasComponent<Transform3DComponent>(entity) && ImGui::MenuItem("3Dトランスフォーム"))
-                registry_->AddComponent<Transform3DComponent>(entity, Transform3DComponent{});
-
-            if (!registry_->HasComponent<Transform2DComponent>(entity) && ImGui::MenuItem("2Dトランスフォーム"))
-                registry_->AddComponent<Transform2DComponent>(entity, Transform2DComponent{});
-
-            if (!registry_->HasComponent<CameraComponent>(entity) && ImGui::MenuItem("カメラ"))
-                registry_->AddComponent<CameraComponent>(entity, CameraComponent{});
-
-            if (ImGui::BeginMenu("モデル (Model 一括設定)"))
+            if (ImGui::BeginMenu("基本・移動"))
             {
-                auto modelStore = engine ? engine->GetRenderContext()->GetModelStore() : nullptr;
-
-                if (modelStore)
+                if (!registry_->HasComponent<TagComponent>(entity) && ImGui::MenuItem("タグ"))
+                    registry_->AddComponent<TagComponent>(entity, TagComponent{});
+                if (!registry_->HasComponent<Transform3DComponent>(entity) && ImGui::MenuItem("3Dトランスフォーム"))
+                    registry_->AddComponent<Transform3DComponent>(entity, Transform3DComponent{});
+                if (!registry_->HasComponent<Transform2DComponent>(entity) && ImGui::MenuItem("2Dトランスフォーム"))
+                    registry_->AddComponent<Transform2DComponent>(entity, Transform2DComponent{});
+                if (!registry_->HasComponent<PivotPointComponent>(entity) && ImGui::MenuItem("ピボットポイント"))
+                    registry_->AddComponent<PivotPointComponent>(entity, PivotPointComponent{});
+                if (!registry_->HasComponent<PrefabRenderComponent>(entity) &&
+                    !registry_->HasComponent<PrefabRenderInstanceComponent>(entity) &&
+                    ImGui::MenuItem("プレハブ (雛形)"))
                 {
-                    size_t modelCount = modelStore->GetModelCount();
-                    bool hasAnyModel = false;
-
-                    for (uint32_t i = 0; i < static_cast<uint32_t>(modelCount); ++i)
-                    {
-                        ModelHandle handle = modelStore->GetHandleByIndex(i);
-                        if (!handle.IsValid()) continue;
-
-                        std::string filePath = modelStore->GetFilePath(handle);
-                        if (filePath.empty()) continue;
-
-                        hasAnyModel = true;
-
-                        std::filesystem::path fsPath(filePath);
-                        std::string folderName = fsPath.parent_path().filename().string();
-                        std::string fileName = fsPath.filename().string();
-                        std::string label = folderName.empty() ? fileName : (folderName + "/" + fileName);
-
-                        if (!modelStore->IsLoaded(handle))
-                        {
-                            label += " [未ロード]";
-                        }
-                        label += "##AddModel_" + std::to_string(i);
-
-                        if (ImGui::MenuItem(label.c_str()))
-                        {
-                            AssignModelToEntity(entity, handle);
-                            ImGui::CloseCurrentPopup();
-                        }
-                    }
-
-                    if (!hasAnyModel)
-                    {
-                        ImGui::TextDisabled("モデルアセットがありません");
-                    }
+                    registry_->AddComponent<PrefabRenderComponent>(entity, PrefabRenderComponent{});
                 }
-
                 ImGui::EndMenu();
             }
 
-            if (ImGui::BeginMenu("スプライト (Sprite 一括設定)"))
+            if (ImGui::BeginMenu("物理・判定"))
             {
-                auto textureStore = engine ? engine->GetRenderContext()->GetTextureStore() : nullptr;
-
-                if (textureStore)
-                {
-                    if (ImGui::MenuItem("デフォルト (白矩形)##AddSprite_Default"))
-                    {
-                        AssignSpriteToEntity(entity, textureStore->GetDefaultTextureHandle());
-                        ImGui::CloseCurrentPopup();
-                    }
-                    ImGui::Separator();
-
-                    size_t texCount = textureStore->GetTextureCount();
-                    bool hasAnyTexture = false;
-
-                    for (uint32_t i = 0; i < static_cast<uint32_t>(texCount); ++i)
-                    {
-                        TextureHandle handle = textureStore->GetHandleByIndex(i);
-                        if (!handle.IsValid()) continue;
-                        if (textureStore->GetType(handle) != TextureType::Texture2D) continue;
-
-                        std::string filePath = textureStore->GetFilePath(handle);
-                        if (filePath.empty()) continue;
-
-                        hasAnyTexture = true;
-                        std::string fileName = std::filesystem::path(filePath).filename().string();
-                        std::string label = fileName + "##AddSprite_" + std::to_string(i);
-
-                        if (ImGui::MenuItem(label.c_str()))
-                        {
-                            AssignSpriteToEntity(entity, handle);
-                            ImGui::CloseCurrentPopup();
-                        }
-                    }
-
-                    if (!hasAnyTexture)
-                    {
-                        ImGui::TextDisabled("2Dテクスチャがありません");
-                    }
-                }
-
+                if (!registry_->HasComponent<ColliderComponent>(entity) && ImGui::MenuItem("コライダー"))
+                    registry_->AddComponent<ColliderComponent>(entity, ColliderComponent{});
+                if (!registry_->HasComponent<GravityComponent>(entity) && ImGui::MenuItem("重力・接地"))
+                    registry_->AddComponent<GravityComponent>(entity, GravityComponent{});
                 ImGui::EndMenu();
             }
 
-            if (!registry_->HasComponent<PrefabRenderComponent>(entity) &&
-                !registry_->HasComponent<PrefabRenderInstanceComponent>(entity) &&
-                ImGui::MenuItem("プレハブ (雛形)"))
+            if (ImGui::BeginMenu("ロジック・AI"))
             {
-                registry_->AddComponent<PrefabRenderComponent>(entity, PrefabRenderComponent{});
+                if (!registry_->HasComponent<ScriptComponent>(entity) && ImGui::MenuItem("スクリプト"))
+                    registry_->AddComponent<ScriptComponent>(entity, ScriptComponent{});
+                if (!registry_->HasComponent<InputComponent>(entity) && ImGui::MenuItem("入力"))
+                    registry_->AddComponent<InputComponent>(entity, InputComponent{});
+                if (!registry_->HasComponent<BehaviorTreeComponent>(entity) && ImGui::MenuItem("ビヘイビアツリー (AI)"))
+                    registry_->AddComponent<BehaviorTreeComponent>(entity, BehaviorTreeComponent{});
+                if (!registry_->HasComponent<ComboTreeComponent>(entity) && ImGui::MenuItem("コンボツリー"))
+                    registry_->AddComponent<ComboTreeComponent>(entity, ComboTreeComponent{});
+                ImGui::EndMenu();
             }
 
-            if (!registry_->HasComponent<ColliderComponent>(entity) && ImGui::MenuItem("コライダー"))
-                registry_->AddComponent<ColliderComponent>(entity, ColliderComponent{});
+            if (ImGui::BeginMenu("描画・カメラ"))
+            {
+                if (!registry_->HasComponent<CameraComponent>(entity) && ImGui::MenuItem("カメラ"))
+                    registry_->AddComponent<CameraComponent>(entity, CameraComponent{});
+                if (!registry_->HasComponent<MaterialComponent>(entity) && ImGui::MenuItem("マテリアル"))
+                    registry_->AddComponent<MaterialComponent>(entity, MaterialComponent{});
 
-            if (!registry_->HasComponent<PivotPointComponent>(entity) && ImGui::MenuItem("ピボットポイント"))
-                registry_->AddComponent<PivotPointComponent>(entity, PivotPointComponent{});
+                if (ImGui::BeginMenu("モデル (Model 一括設定)"))
+                {
+                    auto modelStore = engine ? engine->GetRenderContext()->GetModelStore() : nullptr;
 
-            if (!registry_->HasComponent<MaterialComponent>(entity) && ImGui::MenuItem("マテリアル"))
-                registry_->AddComponent<MaterialComponent>(entity, MaterialComponent{});
+                    if (modelStore)
+                    {
+                        size_t modelCount = modelStore->GetModelCount();
+                        bool hasAnyModel = false;
 
-            if (!registry_->HasComponent<ScriptComponent>(entity) && ImGui::MenuItem("スクリプト"))
-                registry_->AddComponent<ScriptComponent>(entity, ScriptComponent{});
+                        for (uint32_t i = 0; i < static_cast<uint32_t>(modelCount); ++i)
+                        {
+                            ModelHandle handle = modelStore->GetHandleByIndex(i);
+                            if (!handle.IsValid()) continue;
 
-            if (!registry_->HasComponent<InputComponent>(entity) && ImGui::MenuItem("入力"))
-                registry_->AddComponent<InputComponent>(entity, InputComponent{});
+                            std::string filePath = modelStore->GetFilePath(handle);
+                            if (filePath.empty()) continue;
 
-            if (!registry_->HasComponent<AudioComponent>(entity) && ImGui::MenuItem("オーディオ"))
-                registry_->AddComponent<AudioComponent>(entity, AudioComponent{});
+                            hasAnyModel = true;
 
-            if (!registry_->HasComponent<GravityComponent>(entity) && ImGui::MenuItem("重力・接地"))
-                registry_->AddComponent<GravityComponent>(entity, GravityComponent{});
+                            std::filesystem::path fsPath(filePath);
+                            std::string folderName = fsPath.parent_path().filename().string();
+                            std::string fileName = fsPath.filename().string();
+                            std::string label = folderName.empty() ? fileName : (folderName + "/" + fileName);
 
-            if (!registry_->HasComponent<WorldTimeComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
-                registry_->AddComponent<WorldTimeComponent>(entity, WorldTimeComponent{});
+                            if (!modelStore->IsLoaded(handle))
+                            {
+                                label += " [未ロード]";
+                            }
+                            label += "##AddModel_" + std::to_string(i);
 
-            if (!registry_->HasComponent<ShakeComponent>(entity) && ImGui::MenuItem("シェイク"))
-                registry_->AddComponent<ShakeComponent>(entity, ShakeComponent{});
+                            if (ImGui::MenuItem(label.c_str()))
+                            {
+                                AssignModelToEntity(entity, handle);
+                                ImGui::CloseCurrentPopup();
+                            }
+                        }
 
-            if (!registry_->HasComponent<BehaviorTreeComponent>(entity) && ImGui::MenuItem("ビヘイビアツリー (AI)"))
-                registry_->AddComponent<BehaviorTreeComponent>(entity, BehaviorTreeComponent{});
+                        if (!hasAnyModel)
+                        {
+                            ImGui::TextDisabled("モデルアセットがありません");
+                        }
+                    }
 
-            if (!registry_->HasComponent<ComboTreeComponent>(entity) && ImGui::MenuItem("コンボツリー"))
-                registry_->AddComponent<ComboTreeComponent>(entity, ComboTreeComponent{});
+                    ImGui::EndMenu();
+                }
+
+                if (ImGui::BeginMenu("スプライト (Sprite 一括設定)"))
+                {
+                    auto textureStore = engine ? engine->GetRenderContext()->GetTextureStore() : nullptr;
+
+                    if (textureStore)
+                    {
+                        if (ImGui::MenuItem("デフォルト (白矩形)##AddSprite_Default"))
+                        {
+                            AssignSpriteToEntity(entity, textureStore->GetDefaultTextureHandle());
+                            ImGui::CloseCurrentPopup();
+                        }
+                        ImGui::Separator();
+
+                        size_t texCount = textureStore->GetTextureCount();
+                        bool hasAnyTexture = false;
+
+                        for (uint32_t i = 0; i < static_cast<uint32_t>(texCount); ++i)
+                        {
+                            TextureHandle handle = textureStore->GetHandleByIndex(i);
+                            if (!handle.IsValid()) continue;
+                            if (textureStore->GetType(handle) != TextureType::Texture2D) continue;
+
+                            std::string filePath = textureStore->GetFilePath(handle);
+                            if (filePath.empty()) continue;
+
+                            hasAnyTexture = true;
+                            std::string fileName = std::filesystem::path(filePath).filename().string();
+                            std::string label = fileName + "##AddSprite_" + std::to_string(i);
+
+                            if (ImGui::MenuItem(label.c_str()))
+                            {
+                                AssignSpriteToEntity(entity, handle);
+                                ImGui::CloseCurrentPopup();
+                            }
+                        }
+
+                        if (!hasAnyTexture)
+                        {
+                            ImGui::TextDisabled("2Dテクスチャがありません");
+                        }
+                    }
+
+                    ImGui::EndMenu();
+                }
+                
+                ImGui::EndMenu();
+            }
+
+            if (ImGui::BeginMenu("演出・サウンド"))
+            {
+                if (!registry_->HasComponent<AudioComponent>(entity) && ImGui::MenuItem("オーディオ"))
+                    registry_->AddComponent<AudioComponent>(entity, AudioComponent{});
+                if (!registry_->HasComponent<ShakeComponent>(entity) && ImGui::MenuItem("シェイク"))
+                    registry_->AddComponent<ShakeComponent>(entity, ShakeComponent{});
+                if (!registry_->HasComponent<WorldTimeComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
+                    registry_->AddComponent<WorldTimeComponent>(entity, WorldTimeComponent{});
+                ImGui::EndMenu();
+            }
 
             ImGui::EndPopup();
         }
