@@ -519,31 +519,21 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
 
         // ColliderComponent
-        DrawComponent<ColliderComponent>(entity, "コライダー", [this, engine, entity](ColliderComponent* collider)
+        DrawComponent<ColliderComponent>(entity, "コライダー", [](ColliderComponent* collider)
             {
-                bool changed = false;
+                if (ImGui::Button("+ コライダーを追加", ImVec2(-1, 0)))
+                {
+                    collider->AddCollider();
+                }
 
-                // --- クイックプリセット ---
-                ImGui::Text("プリセット:");
-                if (ImGui::SmallButton("Player")) { collider->ApplyPreset(ColliderPreset::PlayerBody);   changed = true; }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("PlayerAtk")) { collider->ApplyPreset(ColliderPreset::PlayerAttack); changed = true; }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Enemy")) { collider->ApplyPreset(ColliderPreset::EnemyBody);    changed = true; }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("EnemyAtk")) { collider->ApplyPreset(ColliderPreset::EnemyAttack);  changed = true; }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Env")) { collider->ApplyPreset(ColliderPreset::Environment);  changed = true; }
+                if (collider->colliders.empty())
+                {
+                    ImGui::TextDisabled("コライダーがありません");
+                    return;
+                }
 
                 ImGui::Separator();
 
-                // 基本フラグとオフセット
-                changed |= ImGui::Checkbox("有効 (Is Enabled)", &collider->isEnabled);
-                ImGui::SameLine();
-                changed |= ImGui::Checkbox("トリガー (Is Trigger)", &collider->isTrigger);
-                changed |= ImGui::DragFloat3("オフセット (Offset)", &collider->offset.x, 0.05f);
-
-                // --- レイヤー / マスク設定 ---
                 struct LayerEntry { const char* name; uint32_t bit; };
                 constexpr LayerEntry kLayers[] = {
                     { "Default",      CollisionLayer::Default },
@@ -554,126 +544,189 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
                     { "Environment",  CollisionLayer::Environment },
                     { "Interactable", CollisionLayer::Interactable },
                 };
-
-                // 自身のレイヤー（単一選択コンボ）
-                std::string currentLayerName = "Custom";
-                for (const auto& entry : kLayers)
-                {
-                    if (collider->layer == entry.bit)
-                    {
-                        currentLayerName = entry.name;
-                        break;
-                    }
-                }
-                if (ImGui::BeginCombo("レイヤー (Layer)", currentLayerName.c_str()))
-                {
-                    for (const auto& entry : kLayers)
-                    {
-                        bool isSelected = (collider->layer == entry.bit);
-                        if (ImGui::Selectable(entry.name, isSelected))
-                        {
-                            collider->layer = entry.bit;
-                            changed = true;
-                        }
-                        if (isSelected) ImGui::SetItemDefaultFocus();
-                    }
-                    ImGui::EndCombo();
-                }
-
-                // 衝突対象マスク（チェックボックス）
-                if (ImGui::TreeNode("衝突マスク (Mask)"))
-                {
-                    if (ImGui::SmallButton("全て選択")) { collider->mask = CollisionLayer::All;  changed = true; }
-                    ImGui::SameLine();
-                    if (ImGui::SmallButton("全て解除")) { collider->mask = CollisionLayer::None; changed = true; }
-
-                    for (int i = 0; i < IM_ARRAYSIZE(kLayers); ++i)
-                    {
-                        bool hit = (collider->mask & kLayers[i].bit) != 0;
-                        if (ImGui::Checkbox(kLayers[i].name, &hit))
-                        {
-                            if (hit) collider->mask |= kLayers[i].bit;
-                            else     collider->mask &= ~kLayers[i].bit;
-                            changed = true;
-                        }
-                        if (i % 2 == 0 && i + 1 < IM_ARRAYSIZE(kLayers))
-                        {
-                            ImGui::SameLine(180.0f);
-                        }
-                    }
-                    ImGui::TreePop();
-                }
-
-                ImGui::Separator();
-
-                // --- 形状タイプ ---
                 const char* shapeNames[] = { "Sphere", "AABB", "OBB", "Capsule", "Segment", "Ray", "Line" };
-                int currentShapeIndex = 0;
-                std::visit([&](const auto& shape)
-                    {
-                        using T = std::decay_t<decltype(shape)>;
-                        if constexpr (std::is_same_v<T, SphereShape>)       currentShapeIndex = 0;
-                        else if constexpr (std::is_same_v<T, AABBShape>)    currentShapeIndex = 1;
-                        else if constexpr (std::is_same_v<T, OBBShape>)     currentShapeIndex = 2;
-                        else if constexpr (std::is_same_v<T, CapsuleShape>) currentShapeIndex = 3;
-                        else if constexpr (std::is_same_v<T, SegmentShape>) currentShapeIndex = 4;
-                        else if constexpr (std::is_same_v<T, RayShape>)     currentShapeIndex = 5;
-                        else if constexpr (std::is_same_v<T, LineShape>)    currentShapeIndex = 6;
-                    }, collider->localShape);
 
-                // 形状タイプのコンボボックス
-                if (ImGui::Combo("形状 (Shape Type)", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
+                int removeIndex = -1;
+
+                for (size_t i = 0; i < collider->colliders.size(); ++i)
                 {
-                    switch (currentShapeIndex)
+                    ColliderEntry& entry = collider->colliders[i];
+                    ImGui::PushID(static_cast<int>(i));
+
+                    // 現在の形状タイプインデックスを取得
+                    int currentShapeIndex = 0;
+                    std::visit([&](const auto& shape)
+                        {
+                            using T = std::decay_t<decltype(shape)>;
+                            if constexpr (std::is_same_v<T, SphereShape>)       currentShapeIndex = 0;
+                            else if constexpr (std::is_same_v<T, AABBShape>)    currentShapeIndex = 1;
+                            else if constexpr (std::is_same_v<T, OBBShape>)     currentShapeIndex = 2;
+                            else if constexpr (std::is_same_v<T, CapsuleShape>) currentShapeIndex = 3;
+                            else if constexpr (std::is_same_v<T, SegmentShape>) currentShapeIndex = 4;
+                            else if constexpr (std::is_same_v<T, RayShape>)     currentShapeIndex = 5;
+                            else if constexpr (std::is_same_v<T, LineShape>)    currentShapeIndex = 6;
+                        }, entry.localShape);
+
+                    std::string headerLabel = entry.name.empty() ? ("Collider_" + std::to_string(i)) : entry.name;
+                    headerLabel += " [" + std::string(shapeNames[currentShapeIndex]) + "]";
+                    if (!entry.isEnabled) headerLabel += " (無効)";
+                    else if (entry.isTrigger) headerLabel += " (Trigger)";
+                    headerLabel += "###ColliderHeader";
+
+                    if (ImGui::CollapsingHeader(headerLabel.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
                     {
-                    case 0: collider->localShape = SphereShape{};  break;
-                    case 1: collider->localShape = AABBShape{};    break;
-                    case 2: collider->localShape = OBBShape{};     break;
-                    case 3: collider->localShape = CapsuleShape{}; break;
-                    case 4: collider->localShape = SegmentShape{}; break;
-                    case 5: collider->localShape = RayShape{};     break;
-                    case 6: collider->localShape = LineShape{};    break;
+                        bool changed = false;
+
+                        // 名前・削除ボタン
+                        char nameBuf[128];
+                        strncpy_s(nameBuf, entry.name.c_str(), sizeof(nameBuf) - 1);
+                        nameBuf[sizeof(nameBuf) - 1] = '\0';
+
+                        const float deleteBtnWidth = 60.0f;
+                        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+                        ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x - deleteBtnWidth - spacing));
+                        if (ImGui::InputText("##ColliderName", nameBuf, sizeof(nameBuf)))
+                        {
+                            entry.name = nameBuf;
+                        }
+                        ImGui::SameLine();
+                        if (ImGui::Button("削除##Collider", ImVec2(deleteBtnWidth, 0)))
+                        {
+                            removeIndex = static_cast<int>(i);
+                        }
+
+                        // --- クイックプリセット ---
+                        ImGui::Text("プリセット:");
+                        if (ImGui::SmallButton("Player##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::PlayerBody);   changed = true; }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("PlayerAtk##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::PlayerAttack); changed = true; }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Enemy##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::EnemyBody);    changed = true; }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("EnemyAtk##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::EnemyAttack);  changed = true; }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Env##ColliderPreset")) { entry.ApplyPreset(ColliderPreset::Environment);  changed = true; }
+
+                        ImGui::Separator();
+
+                        // 基本フラグとオフセット
+                        changed |= ImGui::Checkbox("有効 (Is Enabled)##Collider", &entry.isEnabled);
+                        ImGui::SameLine();
+                        changed |= ImGui::Checkbox("トリガー (Is Trigger)##Collider", &entry.isTrigger);
+                        changed |= ImGui::DragFloat3("オフセット (Offset)##Collider", &entry.offset.x, 0.05f);
+
+                        // 自身のレイヤー（単一選択コンボ）
+                        std::string currentLayerName = "Custom";
+                        for (const auto& layerEntry : kLayers)
+                        {
+                            if (entry.layer == layerEntry.bit)
+                            {
+                                currentLayerName = layerEntry.name;
+                                break;
+                            }
+                        }
+                        if (ImGui::BeginCombo("レイヤー (Layer)##Collider", currentLayerName.c_str()))
+                        {
+                            for (const auto& layerEntry : kLayers)
+                            {
+                                bool isSelected = (entry.layer == layerEntry.bit);
+                                if (ImGui::Selectable(layerEntry.name, isSelected))
+                                {
+                                    entry.layer = layerEntry.bit;
+                                    changed = true;
+                                }
+                                if (isSelected) ImGui::SetItemDefaultFocus();
+                            }
+                            ImGui::EndCombo();
+                        }
+
+                        // 衝突対象マスク（チェックボックス）
+                        if (ImGui::TreeNode("衝突マスク (Mask)##Collider"))
+                        {
+                            if (ImGui::SmallButton("全て選択##Collider")) { entry.mask = CollisionLayer::All;  changed = true; }
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("全て解除##Collider")) { entry.mask = CollisionLayer::None; changed = true; }
+
+                            for (int l = 0; l < IM_ARRAYSIZE(kLayers); ++l)
+                            {
+                                bool hit = (entry.mask & kLayers[l].bit) != 0;
+                                if (ImGui::Checkbox(kLayers[l].name, &hit))
+                                {
+                                    if (hit) entry.mask |= kLayers[l].bit;
+                                    else     entry.mask &= ~kLayers[l].bit;
+                                    changed = true;
+                                }
+                                if (l % 2 == 0 && l + 1 < IM_ARRAYSIZE(kLayers))
+                                {
+                                    ImGui::SameLine(180.0f);
+                                }
+                            }
+                            ImGui::TreePop();
+                        }
+
+                        ImGui::Separator();
+
+                        // 形状タイプのコンボボックス
+                        if (ImGui::Combo("形状 (Shape Type)##Collider", &currentShapeIndex, shapeNames, IM_ARRAYSIZE(shapeNames)))
+                        {
+                            switch (currentShapeIndex)
+                            {
+                            case 0: entry.localShape = SphereShape{};  break;
+                            case 1: entry.localShape = AABBShape{};    break;
+                            case 2: entry.localShape = OBBShape{};     break;
+                            case 3: entry.localShape = CapsuleShape{}; break;
+                            case 4: entry.localShape = SegmentShape{}; break;
+                            case 5: entry.localShape = RayShape{};     break;
+                            case 6: entry.localShape = LineShape{};    break;
+                            }
+                            changed = true;
+                        }
+
+                        // 形状ごとのパラメータ編集
+                        std::visit([&](auto& shape)
+                            {
+                                using T = std::decay_t<decltype(shape)>;
+
+                                if constexpr (std::is_same_v<T, SphereShape>)
+                                {
+                                    changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
+                                    changed |= ImGui::DragFloat("Radius##Collider", &shape.radius, 0.05f, 0.01f, 1000.0f);
+                                }
+                                else if constexpr (std::is_same_v<T, AABBShape>)
+                                {
+                                    changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
+                                    changed |= ImGui::DragFloat3("Half Size##Collider", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
+                                }
+                                else if constexpr (std::is_same_v<T, OBBShape>)
+                                {
+                                    changed |= ImGui::DragFloat3("Center##Collider", &shape.center.x, 0.05f);
+                                    changed |= ImGui::DragFloat3("Half Size##Collider", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
+                                }
+                                else if constexpr (std::is_same_v<T, CapsuleShape>)
+                                {
+                                    changed |= ImGui::DragFloat3("Start##Collider", &shape.start.x, 0.05f);
+                                    changed |= ImGui::DragFloat3("Diff##Collider", &shape.diff.x, 0.05f);
+                                    changed |= ImGui::DragFloat("Radius##Collider", &shape.radius, 0.05f, 0.01f, 1000.0f);
+                                }
+                                else if constexpr (std::is_same_v<T, SegmentShape> || std::is_same_v<T, RayShape> || std::is_same_v<T, LineShape>)
+                                {
+                                    changed |= ImGui::DragFloat3("Start##Collider", &shape.start.x, 0.05f);
+                                    changed |= ImGui::DragFloat3("Diff##Collider", &shape.diff.x, 0.05f);
+                                }
+                            }, entry.localShape);
+
+                        if (changed)
+                        {
+                            entry.worldShape = entry.localShape;
+                        }
                     }
-                    changed = true;
+
+                    ImGui::PopID();
                 }
 
-                // 形状ごとのパラメータ編集
-                std::visit([&](auto& shape)
-                    {
-                        using T = std::decay_t<decltype(shape)>;
-
-                        if constexpr (std::is_same_v<T, SphereShape>)
-                        {
-                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
-                            changed |= ImGui::DragFloat("Radius", &shape.radius, 0.05f, 0.01f, 1000.0f);
-                        }
-                        else if constexpr (std::is_same_v<T, AABBShape>)
-                        {
-                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
-                            changed |= ImGui::DragFloat3("Half Size", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
-                        }
-                        else if constexpr (std::is_same_v<T, OBBShape>)
-                        {
-                            changed |= ImGui::DragFloat3("Center", &shape.center.x, 0.05f);
-                            changed |= ImGui::DragFloat3("Half Size", &shape.radius.x, 0.05f, 0.01f, 1000.0f);
-                        }
-                        else if constexpr (std::is_same_v<T, CapsuleShape>)
-                        {
-                            changed |= ImGui::DragFloat3("Start", &shape.start.x, 0.05f);
-                            changed |= ImGui::DragFloat3("Diff", &shape.diff.x, 0.05f);
-                            changed |= ImGui::DragFloat("Radius", &shape.radius, 0.05f, 0.01f, 1000.0f);
-                        }
-                        else if constexpr (std::is_same_v<T, SegmentShape> || std::is_same_v<T, RayShape> || std::is_same_v<T, LineShape>)
-                        {
-                            changed |= ImGui::DragFloat3("Start", &shape.start.x, 0.05f);
-                            changed |= ImGui::DragFloat3("Diff", &shape.diff.x, 0.05f);
-                        }
-                    }, collider->localShape);
-
-                // --- 形状のワールド変換 ---
-                if (changed)
+                if (removeIndex >= 0)
                 {
-                    collider->worldShape = collider->localShape;
+                    collider->RemoveCollider(static_cast<size_t>(removeIndex));
                 }
             }
         );
@@ -1413,6 +1466,21 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
                 // シェイク開始 / 停止ボタン
                 if (ImGui::Button("シェイクを開始", ImVec2(-1, 0))) { shake->Shake(); }
+            });
+
+        // GravityComponent
+        DrawComponent<GravityComponent>(entity, "重力・接地", [](GravityComponent* grav)
+            {
+                ImGui::Checkbox("重力有効 (Use Gravity)", &grav->useGravity);
+                ImGui::DragFloat("重力加速度", &grav->gravity, 0.5f, -200.0f, 0.0f);
+                ImGui::DragFloat("最大落下速度", &grav->maxFallSpeed, 0.5f, 0.0f, 200.0f);
+                ImGui::DragFloat("坂の限界 (cos)", &grav->maxSlopeCos, 0.01f, 0.0f, 1.0f);
+                ImGui::DragFloat("下り坂吸着速度", &grav->groundStickSpeed, 0.2f, 0.0f, 50.0f);
+
+                ImGui::Separator();
+                ImGui::Text("接地状態 (isGrounded): %s", grav->isGrounded ? "TRUE" : "FALSE");
+                ImGui::Text("垂直速度 (velocityY): %.2f", grav->velocityY);
+                ImGui::Text("床法線: (%.2f, %.2f, %.2f)", grav->groundNormal.x, grav->groundNormal.y, grav->groundNormal.z);
             });
 
         // BehaviorTreeComponent
@@ -2303,6 +2371,9 @@ void Detail::ECSEditor::DrawEntityComponents(Entity entity)
 
             if (!registry_->HasComponent<AudioComponent>(entity) && ImGui::MenuItem("オーディオ"))
                 registry_->AddComponent<AudioComponent>(entity, AudioComponent{});
+
+            if (!registry_->HasComponent<GravityComponent>(entity) && ImGui::MenuItem("重力・接地"))
+                registry_->AddComponent<GravityComponent>(entity, GravityComponent{});
 
             if (!registry_->HasComponent<WorldTimeComponent>(entity) && ImGui::MenuItem("ワールドタイム"))
                 registry_->AddComponent<WorldTimeComponent>(entity, WorldTimeComponent{});

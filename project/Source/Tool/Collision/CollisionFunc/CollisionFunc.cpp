@@ -114,20 +114,17 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
     const float e1[3] = { obb1.radius.x, obb1.radius.y, obb1.radius.z };
     const float e2[3] = { obb2.radius.x, obb2.radius.y, obb2.radius.z };
 
-    // 相対回転行列 R[i][j] = obb1.oriented[i]・obb2.oriented[j]
-    float R[3][3];
-    float AbsR[3][3];
+    float r[3][3];
+    float absR[3][3];
     for (int i = 0; i < 3; ++i)
     {
         for (int j = 0; j < 3; ++j)
         {
-            R[i][j] = Dot(obb1.oriented[i], obb2.oriented[j]);
-            // 平行軸による数値誤差・ゼロベクトル問題を回避するイプシロン加算
-            AbsR[i][j] = std::fabs(R[i][j]) + kEpsilon;
+            r[i][j] = Dot(obb1.oriented[i], obb2.oriented[j]);
+            absR[i][j] = std::fabs(r[i][j]) + kEpsilon;
         }
     }
 
-    // obb1 のローカル空間での中心間ベクトル t
     Vector3 diff = obb2.center - obb1.center;
     const float t[3] = {
         Dot(diff, obb1.oriented[0]),
@@ -135,68 +132,72 @@ CollisionResult CollisionCheckFunc(const OBBShape& obb1, const OBBShape& obb2)
         Dot(diff, obb1.oriented[2])
     };
 
-    float ra, rb;
+    float minOverlap = (std::numeric_limits<float>::max)();
+    Vector3 bestAxis = { 0.0f, 1.0f, 0.0f };
+
+    // 軸テスト（isEdgeAxis が true のときは面軸より選ばれにくくする）
+    auto testAxis = [&](const Vector3& axis, float dist, float ra, float rb, bool isEdgeAxis) -> bool
+        {
+            float lenSq = axis.LengthSq();
+            // 外積軸はほぼ平行な場合の誤差増幅を防ぐため閾値を大きめにとる
+            const float parallelThreshold = isEdgeAxis ? 1e-4f : kEpsilon;
+            if (lenSq < parallelThreshold) return true;
+
+            float absDist = std::fabs(dist);
+            float sum = ra + rb;
+            if (absDist > sum) return false; // 分離軸あり
+
+            float invLen = 1.0f / std::sqrt(lenSq);
+            float overlap = (sum - absDist) * invLen;
+
+            // 外積軸（エッジ同士）は面軸よりわずかにペナルティを与えて法線のブレを防ぐ
+            const float compareOverlap = isEdgeAxis ? (overlap * 1.02f + 1e-4f) : overlap;
+
+            if (compareOverlap < minOverlap)
+            {
+                minOverlap = overlap;
+                bestAxis = (dist > 0.0f) ? (axis * -invLen) : (axis * invLen);
+            }
+            return true;
+        };
 
     // OBB1 の各軸 (A0, A1, A2)
     for (int i = 0; i < 3; ++i)
     {
-        ra = e1[i];
-        rb = e2[0] * AbsR[i][0] + e2[1] * AbsR[i][1] + e2[2] * AbsR[i][2];
-        if (std::fabs(t[i]) > ra + rb) return result;
+        float ra = e1[i];
+        float rb = e2[0] * absR[i][0] + e2[1] * absR[i][1] + e2[2] * absR[i][2];
+        if (!testAxis(obb1.oriented[i], t[i], ra, rb, false)) return result;
     }
 
     // OBB2 の各軸 (B0, B1, B2)
     for (int i = 0; i < 3; ++i)
     {
-        ra = e1[0] * AbsR[0][i] + e1[1] * AbsR[1][i] + e1[2] * AbsR[2][i];
-        rb = e2[i];
-        if (std::fabs(t[0] * R[0][i] + t[1] * R[1][i] + t[2] * R[2][i]) > ra + rb) return result;
+        float ra = e1[0] * absR[0][i] + e1[1] * absR[1][i] + e1[2] * absR[2][i];
+        float rb = e2[i];
+        float dist = t[0] * r[0][i] + t[1] * r[1][i] + t[2] * r[2][i];
+        if (!testAxis(obb2.oriented[i], dist, ra, rb, false)) return result;
     }
 
+    // 外積軸 (Ai x Bj)
+    for (int i = 0; i < 3; ++i)
+    {
+        for (int j = 0; j < 3; ++j)
+        {
+            Vector3 axis = Cross(obb1.oriented[i], obb2.oriented[j]);
+            int i1 = (i + 1) % 3, i2 = (i + 2) % 3;
+            int j1 = (j + 1) % 3, j2 = (j + 2) % 3;
 
-    // 外積軸 (A0 x B0, B1, B2)
-    ra = e1[1] * AbsR[2][0] + e1[2] * AbsR[1][0];
-    rb = e2[1] * AbsR[0][2] + e2[2] * AbsR[0][1];
-    if (std::fabs(t[2] * R[1][0] - t[1] * R[2][0]) > ra + rb) return result;
+            float ra = e1[i1] * absR[i2][j] + e1[i2] * absR[i1][j];
+            float rb = e2[j1] * absR[i][j2] + e2[j2] * absR[i][j1];
+            float dist = t[i2] * r[i1][j] - t[i1] * r[i2][j];
 
-    ra = e1[1] * AbsR[2][1] + e1[2] * AbsR[1][1];
-    rb = e2[0] * AbsR[0][2] + e2[2] * AbsR[0][0];
-    if (std::fabs(t[2] * R[1][1] - t[1] * R[2][1]) > ra + rb) return result;
-
-    ra = e1[1] * AbsR[2][2] + e1[2] * AbsR[1][2];
-    rb = e2[0] * AbsR[0][1] + e2[1] * AbsR[0][0];
-    if (std::fabs(t[2] * R[1][2] - t[1] * R[2][2]) > ra + rb) return result;
-
-
-    // 外積軸 (A1 x B0, B1, B2)
-    ra = e1[0] * AbsR[2][0] + e1[2] * AbsR[0][0];
-    rb = e2[1] * AbsR[1][2] + e2[2] * AbsR[1][1];
-    if (std::fabs(t[0] * R[2][0] - t[2] * R[0][0]) > ra + rb) return result;
-
-    ra = e1[0] * AbsR[2][1] + e1[2] * AbsR[0][1];
-    rb = e2[0] * AbsR[1][2] + e2[2] * AbsR[1][0];
-    if (std::fabs(t[0] * R[2][1] - t[2] * R[0][1]) > ra + rb) return result;
-
-    ra = e1[0] * AbsR[2][2] + e1[2] * AbsR[0][2];
-    rb = e2[0] * AbsR[1][1] + e2[1] * AbsR[1][0];
-    if (std::fabs(t[0] * R[2][2] - t[2] * R[0][2]) > ra + rb) return result;
-
-
-    // 外積軸 (A2 x B0, B1, B2)
-    ra = e1[0] * AbsR[1][0] + e1[1] * AbsR[0][0];
-    rb = e2[1] * AbsR[2][2] + e2[2] * AbsR[2][1];
-    if (std::fabs(t[1] * R[0][0] - t[0] * R[1][0]) > ra + rb) return result;
-
-    ra = e1[0] * AbsR[1][1] + e1[1] * AbsR[0][1];
-    rb = e2[0] * AbsR[2][2] + e2[2] * AbsR[2][0];
-    if (std::fabs(t[1] * R[0][1] - t[0] * R[1][1]) > ra + rb) return result;
-
-    ra = e1[0] * AbsR[1][2] + e1[1] * AbsR[0][2];
-    rb = e2[0] * AbsR[2][1] + e2[1] * AbsR[2][0];
-    if (std::fabs(t[1] * R[0][2] - t[0] * R[1][2]) > ra + rb) return result;
+            if (!testAxis(axis, dist, ra, rb, true)) return result;
+        }
+    }
 
     result.isHit = true;
-
+    result.normal = bestAxis;
+    result.penetration = minOverlap;
     return result;
 }
 

@@ -512,7 +512,7 @@ bool Detail::RenderSystem::AttachModelToEntity(Entity rootEntity, ModelHandle mo
                 registry->AddComponent(entity, meshDrawComp);
 
                 registry->AddComponent(entity, PSOComponent("Default_Render3D"));
-                registry->AddComponent(entity, MaterialComponent());
+                registry->AddComponent(entity, MaterialComponent(modelData->meshes[meshIdx].material.baseColor));
                 registry->AddComponent(entity, UVTransformComponent());
                 registry->AddComponent(entity, TextureComponent(modelData->meshes[meshIdx].material.handle));
 

@@ -285,6 +285,32 @@ namespace
         auto hits = collision->OverlapShape(registry, query, layerMask, GetActiveEntity());
         return CreateEntityArray(hits);
     }
+
+
+    /// @brief 指定エンティティの ColliderComponent を取得する
+    ColliderComponent* GetColliderComponent(Entity entity)
+    {
+        if (entity == kNullEntity) return nullptr;
+        auto* engine = Engine::GetInstance();
+        auto* registry = engine ? engine->GetRegistryECS() : nullptr;
+        if (!registry || !registry->HasComponent<ColliderComponent>(entity)) return nullptr;
+        return registry->GetComponent<ColliderComponent>(entity);
+    }
+
+    /// @brief インデックス指定で ColliderEntry を取得する
+    ColliderEntry* GetColliderEntry(Entity entity, int index)
+    {
+        if (index < 0) return nullptr;
+        auto* col = GetColliderComponent(entity);
+        return col ? col->GetCollider(static_cast<size_t>(index)) : nullptr;
+    }
+
+    /// @brief 名前指定で ColliderEntry を取得する
+    ColliderEntry* GetColliderEntryByName(Entity entity, const std::string& name)
+    {
+        auto* col = GetColliderComponent(entity);
+        return col ? col->FindCollider(name) : nullptr;
+    }
 }
 
 /// @brief 数学APIをスクリプトエンジンに登録する
@@ -525,6 +551,19 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
     scriptEngine->RegisterObjectProperty("SpotLightComponent", "float cosFalloffStart", asOFFSET(SpotLightComponent, cosFalloffStart));
     RegisterComponentAccessors<SpotLightComponent>(scriptEngine, "SpotLightComponent");
 
+    // GravityComponent の登録
+    scriptEngine->RegisterObjectType("GravityComponent", sizeof(GravityComponent),
+        asOBJ_VALUE | asOBJ_POD | asGetTypeTraits<GravityComponent>());
+    scriptEngine->RegisterObjectProperty("GravityComponent", "bool useGravity", asOFFSET(GravityComponent, useGravity));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "bool isGrounded", asOFFSET(GravityComponent, isGrounded));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "float gravity", asOFFSET(GravityComponent, gravity));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "float velocityY", asOFFSET(GravityComponent, velocityY));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "float maxFallSpeed", asOFFSET(GravityComponent, maxFallSpeed));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "float maxSlopeCos", asOFFSET(GravityComponent, maxSlopeCos));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "float groundStickSpeed", asOFFSET(GravityComponent, groundStickSpeed));
+    scriptEngine->RegisterObjectProperty("GravityComponent", "Vector3 groundNormal", asOFFSET(GravityComponent, groundNormal));
+    RegisterComponentAccessors<GravityComponent>(scriptEngine, "GravityComponent");
+
 
 
     // ShakeWaveType enum の登録（ShakeComponent 登録の直前に追加）
@@ -568,118 +607,6 @@ void Detail::ScriptRegisterAPI::RegisterComponentAPI(asIScriptEngine* scriptEngi
 
     // GetShakeComponent / SetShakeComponent の登録
     RegisterComponentAccessors<ShakeComponent>(scriptEngine, "ShakeComponent");
-
-
-    // シェイクAPI用の名前空間を設定
-    scriptEngine->SetDefaultNamespace("Shake");
-
-    // 振動開始（現在の設定値で再生：自身 / 指定エンティティ）
-    scriptEngine->RegisterGlobalFunction("void Start()",
-        asFUNCTIONPR([]() {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ShakeComponent>(entity))
-                registry->GetComponent<ShakeComponent>(entity)->Shake();
-            }, (), void), asCALL_CDECL);
-
-    scriptEngine->RegisterGlobalFunction("void Start(Entity target)",
-        asFUNCTIONPR([](Entity target) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
-                registry->GetComponent<ShakeComponent>(target)->Shake();
-            }, (Entity), void), asCALL_CDECL);
-
-    // 振動開始（強さ・持続時間を指定して再生：自身 / 指定エンティティ）
-    scriptEngine->RegisterGlobalFunction("void Start(float intensity, float duration)",
-        asFUNCTIONPR([](float intensity, float duration) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ShakeComponent>(entity))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(entity);
-                shake->intensity = intensity;
-                shake->duration = duration;
-                shake->Shake();
-            }
-            }, (float, float), void), asCALL_CDECL);
-
-    scriptEngine->RegisterGlobalFunction("void Start(Entity target, float intensity, float duration)",
-        asFUNCTIONPR([](Entity target, float intensity, float duration) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(target);
-                shake->intensity = intensity;
-                shake->duration = duration;
-                shake->Shake();
-            }
-            }, (Entity, float, float), void), asCALL_CDECL);
-
-    // 振動停止（自身 / 指定エンティティ）
-    scriptEngine->RegisterGlobalFunction("void Stop()",
-        asFUNCTIONPR([]() {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ShakeComponent>(entity))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(entity);
-                shake->elapsedTime = shake->duration;
-            }
-            }, (), void), asCALL_CDECL);
-
-    scriptEngine->RegisterGlobalFunction("void Stop(Entity target)",
-        asFUNCTIONPR([](Entity target) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(target);
-                shake->elapsedTime = shake->duration;
-            }
-            }, (Entity), void), asCALL_CDECL);
-
-    // 振動中かどうか（自身 / 指定エンティティ）
-    scriptEngine->RegisterGlobalFunction("bool IsShaking()",
-        asFUNCTIONPR([]() -> bool {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ShakeComponent>(entity))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(entity);
-                return shake->elapsedTime < shake->duration;
-            }
-            return false;
-            }, (), bool), asCALL_CDECL);
-
-    scriptEngine->RegisterGlobalFunction("bool IsShaking(Entity target)",
-        asFUNCTIONPR([](Entity target) -> bool {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
-            {
-                auto* shake = registry->GetComponent<ShakeComponent>(target);
-                return shake->elapsedTime < shake->duration;
-            }
-            return false;
-            }, (Entity), bool), asCALL_CDECL);
-
-    // 振動オフセット取得（自身 / 指定エンティティ）
-    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset()",
-        asFUNCTIONPR([]() -> Vector3 {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ShakeComponent>(entity))
-                return registry->GetComponent<ShakeComponent>(entity)->GetShakeOffset();
-            return Vector3(0.0f, 0.0f, 0.0f);
-            }, (), Vector3), asCALL_CDECL);
-
-    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target)",
-        asFUNCTIONPR([](Entity target) -> Vector3 {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
-                return registry->GetComponent<ShakeComponent>(target)->GetShakeOffset();
-            return Vector3(0.0f, 0.0f, 0.0f);
-            }, (Entity), Vector3), asCALL_CDECL);
-
-    scriptEngine->SetDefaultNamespace("");
 
 
     // AudioComponent の登録（非POD型のため asOBJ_POD は付けない）
@@ -1004,99 +931,455 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
 
     scriptEngine->SetDefaultNamespace("Collider");
 
-    // 有効・無効の切り替え（自身 / 指定エンティティ）
+    // コライダー数取得
+    scriptEngine->RegisterGlobalFunction("int GetCount()",
+        asFUNCTIONPR([]() -> int {
+            auto* col = GetColliderComponent(GetActiveEntity());
+            return col ? static_cast<int>(col->colliders.size()) : 0;
+            }, (), int), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("int GetCount(Entity target)",
+        asFUNCTIONPR([](Entity target) -> int {
+            auto* col = GetColliderComponent(target);
+            return col ? static_cast<int>(col->colliders.size()) : 0;
+            }, (Entity), int), asCALL_CDECL);
+
+    // 名前による存在確認・インデックス検索
+    scriptEngine->RegisterGlobalFunction("bool HasCollider(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> bool {
+            return GetColliderEntryByName(GetActiveEntity(), name) != nullptr;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool HasCollider(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> bool {
+            return GetColliderEntryByName(target, name) != nullptr;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("int FindIndex(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> int {
+            auto* col = GetColliderComponent(GetActiveEntity());
+            return col ? col->FindColliderIndex(name) : -1;
+            }, (const std::string&), int), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("int FindIndex(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> int {
+            auto* col = GetColliderComponent(target);
+            return col ? col->FindColliderIndex(name) : -1;
+            }, (Entity, const std::string&), int), asCALL_CDECL);
+
+    // インデックスから名前取得
+    scriptEngine->RegisterGlobalFunction("string GetName(int index)",
+        asFUNCTIONPR([](int index) -> std::string {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->name : "";
+            }, (int), std::string), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("string GetName(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> std::string {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->name : "";
+            }, (Entity, int), std::string), asCALL_CDECL);
+
+    // 全コライダー一括の有効・無効
+    scriptEngine->RegisterGlobalFunction("void SetAllEnabled(bool enabled)",
+        asFUNCTIONPR([](bool enabled) {
+            if (auto* col = GetColliderComponent(GetActiveEntity()))
+                for (auto& entry : col->colliders)
+                    entry.isEnabled = enabled;
+            }, (bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetAllEnabled(Entity target, bool enabled)",
+        asFUNCTIONPR([](Entity target, bool enabled) {
+            if (auto* col = GetColliderComponent(target))
+                for (auto& entry : col->colliders)
+                    entry.isEnabled = enabled;
+            }, (Entity, bool), void), asCALL_CDECL);
+
+    // --- 有効・無効（省略時は先頭0番 / インデックス指定 / 名前指定） ---
+
     scriptEngine->RegisterGlobalFunction("void SetEnabled(bool enabled)",
         asFUNCTIONPR([](bool enabled) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                registry->GetComponent<ColliderComponent>(entity)->isEnabled = enabled;
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0)) entry->isEnabled = enabled;
             }, (bool), void), asCALL_CDECL);
 
     scriptEngine->RegisterGlobalFunction("void SetEnabled(Entity target, bool enabled)",
         asFUNCTIONPR([](Entity target, bool enabled) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
-                registry->GetComponent<ColliderComponent>(target)->isEnabled = enabled;
+            if (auto* entry = GetColliderEntry(target, 0)) entry->isEnabled = enabled;
             }, (Entity, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(int index, bool enabled)",
+        asFUNCTIONPR([](int index, bool enabled) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index)) entry->isEnabled = enabled;
+            }, (int, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(Entity target, int index, bool enabled)",
+        asFUNCTIONPR([](Entity target, int index, bool enabled) {
+            if (auto* entry = GetColliderEntry(target, index)) entry->isEnabled = enabled;
+            }, (Entity, int, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(const string &in name, bool enabled)",
+        asFUNCTIONPR([](const std::string& name, bool enabled) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name)) entry->isEnabled = enabled;
+            }, (const std::string&, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(Entity target, const string &in name, bool enabled)",
+        asFUNCTIONPR([](Entity target, const std::string& name, bool enabled) {
+            if (auto* entry = GetColliderEntryByName(target, name)) entry->isEnabled = enabled;
+            }, (Entity, const std::string&, bool), void), asCALL_CDECL);
 
     scriptEngine->RegisterGlobalFunction("bool IsEnabled()",
         asFUNCTIONPR([]() -> bool {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                return registry->GetComponent<ColliderComponent>(entity)->isEnabled;
-            return false;
+            auto* entry = GetColliderEntry(GetActiveEntity(), 0);
+            return entry ? entry->isEnabled : false;
             }, (), bool), asCALL_CDECL);
 
     scriptEngine->RegisterGlobalFunction("bool IsEnabled(Entity target)",
         asFUNCTIONPR([](Entity target) -> bool {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
-                return registry->GetComponent<ColliderComponent>(target)->isEnabled;
-            return false;
+            auto* entry = GetColliderEntry(target, 0);
+            return entry ? entry->isEnabled : false;
             }, (Entity), bool), asCALL_CDECL);
 
-    // トリガー・オフセット設定（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled(int index)",
+        asFUNCTIONPR([](int index) -> bool {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->isEnabled : false;
+            }, (int), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> bool {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->isEnabled : false;
+            }, (Entity, int), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> bool {
+            auto* entry = GetColliderEntryByName(GetActiveEntity(), name);
+            return entry ? entry->isEnabled : false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> bool {
+            auto* entry = GetColliderEntryByName(target, name);
+            return entry ? entry->isEnabled : false;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    // --- トリガー設定・取得 ---
+
     scriptEngine->RegisterGlobalFunction("void SetTrigger(bool isTrigger)",
         asFUNCTIONPR([](bool isTrigger) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                registry->GetComponent<ColliderComponent>(entity)->isTrigger = isTrigger;
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0)) entry->isTrigger = isTrigger;
             }, (bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(Entity target, bool isTrigger)",
+        asFUNCTIONPR([](Entity target, bool isTrigger) {
+            if (auto* entry = GetColliderEntry(target, 0)) entry->isTrigger = isTrigger;
+            }, (Entity, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(int index, bool isTrigger)",
+        asFUNCTIONPR([](int index, bool isTrigger) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index)) entry->isTrigger = isTrigger;
+            }, (int, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(Entity target, int index, bool isTrigger)",
+        asFUNCTIONPR([](Entity target, int index, bool isTrigger) {
+            if (auto* entry = GetColliderEntry(target, index)) entry->isTrigger = isTrigger;
+            }, (Entity, int, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(const string &in name, bool isTrigger)",
+        asFUNCTIONPR([](const std::string& name, bool isTrigger) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name)) entry->isTrigger = isTrigger;
+            }, (const std::string&, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetTrigger(Entity target, const string &in name, bool isTrigger)",
+        asFUNCTIONPR([](Entity target, const std::string& name, bool isTrigger) {
+            if (auto* entry = GetColliderEntryByName(target, name)) entry->isTrigger = isTrigger;
+            }, (Entity, const std::string&, bool), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger()",
+        asFUNCTIONPR([]() -> bool {
+            auto* entry = GetColliderEntry(GetActiveEntity(), 0);
+            return entry ? entry->isTrigger : false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            auto* entry = GetColliderEntry(target, 0);
+            return entry ? entry->isTrigger : false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger(int index)",
+        asFUNCTIONPR([](int index) -> bool {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->isTrigger : false;
+            }, (int), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> bool {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->isTrigger : false;
+            }, (Entity, int), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> bool {
+            auto* entry = GetColliderEntryByName(GetActiveEntity(), name);
+            return entry ? entry->isTrigger : false;
+            }, (const std::string&), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsTrigger(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> bool {
+            auto* entry = GetColliderEntryByName(target, name);
+            return entry ? entry->isTrigger : false;
+            }, (Entity, const std::string&), bool), asCALL_CDECL);
+
+    // --- オフセット設定・取得 ---
 
     scriptEngine->RegisterGlobalFunction("void SetOffset(const Vector3 &in offset)",
         asFUNCTIONPR([](const Vector3& offset) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                registry->GetComponent<ColliderComponent>(entity)->offset = offset;
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0)) entry->offset = offset;
             }, (const Vector3&), void), asCALL_CDECL);
 
     scriptEngine->RegisterGlobalFunction("void SetOffset(Entity target, const Vector3 &in offset)",
         asFUNCTIONPR([](Entity target, const Vector3& offset) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
-                registry->GetComponent<ColliderComponent>(target)->offset = offset;
+            if (auto* entry = GetColliderEntry(target, 0)) entry->offset = offset;
             }, (Entity, const Vector3&), void), asCALL_CDECL);
 
-    // レイヤー・マスク操作
+    scriptEngine->RegisterGlobalFunction("void SetOffset(int index, const Vector3 &in offset)",
+        asFUNCTIONPR([](int index, const Vector3& offset) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index)) entry->offset = offset;
+            }, (int, const Vector3&), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetOffset(Entity target, int index, const Vector3 &in offset)",
+        asFUNCTIONPR([](Entity target, int index, const Vector3& offset) {
+            if (auto* entry = GetColliderEntry(target, index)) entry->offset = offset;
+            }, (Entity, int, const Vector3&), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetOffset(const string &in name, const Vector3 &in offset)",
+        asFUNCTIONPR([](const std::string& name, const Vector3& offset) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name)) entry->offset = offset;
+            }, (const std::string&, const Vector3&), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetOffset(Entity target, const string &in name, const Vector3 &in offset)",
+        asFUNCTIONPR([](Entity target, const std::string& name, const Vector3& offset) {
+            if (auto* entry = GetColliderEntryByName(target, name)) entry->offset = offset;
+            }, (Entity, const std::string&, const Vector3&), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset()",
+        asFUNCTIONPR([]() -> Vector3 {
+            auto* entry = GetColliderEntry(GetActiveEntity(), 0);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target)",
+        asFUNCTIONPR([](Entity target) -> Vector3 {
+            auto* entry = GetColliderEntry(target, 0);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (Entity), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(int index)",
+        asFUNCTIONPR([](int index) -> Vector3 {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (int), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> Vector3 {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (Entity, int), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> Vector3 {
+            auto* entry = GetColliderEntryByName(GetActiveEntity(), name);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (const std::string&), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> Vector3 {
+            auto* entry = GetColliderEntryByName(target, name);
+            return entry ? entry->offset : Vector3(0.0f, 0.0f, 0.0f);
+            }, (Entity, const std::string&), Vector3), asCALL_CDECL);
+
+    // --- レイヤー設定・取得 ---
+
     scriptEngine->RegisterGlobalFunction("void SetLayer(uint layer)",
         asFUNCTIONPR([](uint32_t layer) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                registry->GetComponent<ColliderComponent>(entity)->layer = layer;
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0)) entry->layer = layer;
             }, (uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetLayer(Entity target, uint layer)",
+        asFUNCTIONPR([](Entity target, uint32_t layer) {
+            if (auto* entry = GetColliderEntry(target, 0)) entry->layer = layer;
+            }, (Entity, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetLayer(int index, uint layer)",
+        asFUNCTIONPR([](int index, uint32_t layer) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index)) entry->layer = layer;
+            }, (int, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetLayer(Entity target, int index, uint layer)",
+        asFUNCTIONPR([](Entity target, int index, uint32_t layer) {
+            if (auto* entry = GetColliderEntry(target, index)) entry->layer = layer;
+            }, (Entity, int, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetLayer(const string &in name, uint layer)",
+        asFUNCTIONPR([](const std::string& name, uint32_t layer) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name)) entry->layer = layer;
+            }, (const std::string&, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetLayer(Entity target, const string &in name, uint layer)",
+        asFUNCTIONPR([](Entity target, const std::string& name, uint32_t layer) {
+            if (auto* entry = GetColliderEntryByName(target, name)) entry->layer = layer;
+            }, (Entity, const std::string&, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer()",
+        asFUNCTIONPR([]() -> uint32_t {
+            auto* entry = GetColliderEntry(GetActiveEntity(), 0);
+            return entry ? entry->layer : 0;
+            }, (), uint32_t), asCALL_CDECL);
 
     scriptEngine->RegisterGlobalFunction("uint GetLayer(Entity target)",
         asFUNCTIONPR([](Entity target) -> uint32_t {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
-                return registry->GetComponent<ColliderComponent>(target)->layer;
-            return 0;
+            auto* entry = GetColliderEntry(target, 0);
+            return entry ? entry->layer : 0;
             }, (Entity), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer(int index)",
+        asFUNCTIONPR([](int index) -> uint32_t {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->layer : 0;
+            }, (int), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> uint32_t {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->layer : 0;
+            }, (Entity, int), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> uint32_t {
+            auto* entry = GetColliderEntryByName(GetActiveEntity(), name);
+            return entry ? entry->layer : 0;
+            }, (const std::string&), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetLayer(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> uint32_t {
+            auto* entry = GetColliderEntryByName(target, name);
+            return entry ? entry->layer : 0;
+            }, (Entity, const std::string&), uint32_t), asCALL_CDECL);
+
+    // --- マスク設定・取得 ---
 
     scriptEngine->RegisterGlobalFunction("void SetMask(uint mask)",
         asFUNCTIONPR([](uint32_t mask) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            Entity entity = GetActiveEntity();
-            if (registry && registry->HasComponent<ColliderComponent>(entity))
-                registry->GetComponent<ColliderComponent>(entity)->mask = mask;
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0)) entry->mask = mask;
             }, (uint32_t), void), asCALL_CDECL);
 
-    // 形状サイズ変更（球・ボックス）
+    scriptEngine->RegisterGlobalFunction("void SetMask(Entity target, uint mask)",
+        asFUNCTIONPR([](Entity target, uint32_t mask) {
+            if (auto* entry = GetColliderEntry(target, 0)) entry->mask = mask;
+            }, (Entity, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetMask(int index, uint mask)",
+        asFUNCTIONPR([](int index, uint32_t mask) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index)) entry->mask = mask;
+            }, (int, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetMask(Entity target, int index, uint mask)",
+        asFUNCTIONPR([](Entity target, int index, uint32_t mask) {
+            if (auto* entry = GetColliderEntry(target, index)) entry->mask = mask;
+            }, (Entity, int, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetMask(const string &in name, uint mask)",
+        asFUNCTIONPR([](const std::string& name, uint32_t mask) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name)) entry->mask = mask;
+            }, (const std::string&, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetMask(Entity target, const string &in name, uint mask)",
+        asFUNCTIONPR([](Entity target, const std::string& name, uint32_t mask) {
+            if (auto* entry = GetColliderEntryByName(target, name)) entry->mask = mask;
+            }, (Entity, const std::string&, uint32_t), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask()",
+        asFUNCTIONPR([]() -> uint32_t {
+            auto* entry = GetColliderEntry(GetActiveEntity(), 0);
+            return entry ? entry->mask : 0;
+            }, (), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask(Entity target)",
+        asFUNCTIONPR([](Entity target) -> uint32_t {
+            auto* entry = GetColliderEntry(target, 0);
+            return entry ? entry->mask : 0;
+            }, (Entity), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask(int index)",
+        asFUNCTIONPR([](int index) -> uint32_t {
+            auto* entry = GetColliderEntry(GetActiveEntity(), index);
+            return entry ? entry->mask : 0;
+            }, (int), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask(Entity target, int index)",
+        asFUNCTIONPR([](Entity target, int index) -> uint32_t {
+            auto* entry = GetColliderEntry(target, index);
+            return entry ? entry->mask : 0;
+            }, (Entity, int), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask(const string &in name)",
+        asFUNCTIONPR([](const std::string& name) -> uint32_t {
+            auto* entry = GetColliderEntryByName(GetActiveEntity(), name);
+            return entry ? entry->mask : 0;
+            }, (const std::string&), uint32_t), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("uint GetMask(Entity target, const string &in name)",
+        asFUNCTIONPR([](Entity target, const std::string& name) -> uint32_t {
+            auto* entry = GetColliderEntryByName(target, name);
+            return entry ? entry->mask : 0;
+            }, (Entity, const std::string&), uint32_t), asCALL_CDECL);
+
+    // --- 形状サイズ変更（球） ---
+
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(float radius)",
+        asFUNCTIONPR([](float radius) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), 0))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
+                    sphere->radius = radius;
+            }, (float), void), asCALL_CDECL);
+
     scriptEngine->RegisterGlobalFunction("void SetSphereRadius(Entity target, float radius)",
         asFUNCTIONPR([](Entity target, float radius) {
-            auto registry = Engine::GetInstance()->GetRegistryECS();
-            if (registry && target != kNullEntity && registry->HasComponent<ColliderComponent>(target))
-            {
-                auto* col = registry->GetComponent<ColliderComponent>(target);
-                if (auto* sphere = std::get_if<SphereShape>(&col->localShape))
+            if (auto* entry = GetColliderEntry(target, 0))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
                     sphere->radius = radius;
-            }
             }, (Entity, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(int index, float radius)",
+        asFUNCTIONPR([](int index, float radius) {
+            if (auto* entry = GetColliderEntry(GetActiveEntity(), index))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
+                    sphere->radius = radius;
+            }, (int, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(Entity target, int index, float radius)",
+        asFUNCTIONPR([](Entity target, int index, float radius) {
+            if (auto* entry = GetColliderEntry(target, index))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
+                    sphere->radius = radius;
+            }, (Entity, int, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(const string &in name, float radius)",
+        asFUNCTIONPR([](const std::string& name, float radius) {
+            if (auto* entry = GetColliderEntryByName(GetActiveEntity(), name))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
+                    sphere->radius = radius;
+            }, (const std::string&, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void SetSphereRadius(Entity target, const string &in name, float radius)",
+        asFUNCTIONPR([](Entity target, const std::string& name, float radius) {
+            if (auto* entry = GetColliderEntryByName(target, name))
+                if (auto* sphere = std::get_if<SphereShape>(&entry->localShape))
+                    sphere->radius = radius;
+            }, (Entity, const std::string&, float), void), asCALL_CDECL);
+
+    // --- 即時範囲判定・ダメージ・ノックバック ---
 
     // 即時範囲判定：球（攻撃判定・索敵などに使用）
     scriptEngine->RegisterGlobalFunction("array<Entity>@ OverlapSphere(const Vector3 &in center, float radius, uint layerMask = 0xFFFFFFFF)",
@@ -1123,6 +1406,246 @@ void Detail::ScriptRegisterAPI::RegisterCollisionAPI(asIScriptEngine* scriptEngi
             if (!scriptSystem) return false;
             return scriptSystem->CallVector3ArgVoidMethod(target, "OnKnockback", impulse);
             }, (Entity, const Vector3&), bool), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief 重力関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterGravityAPI(asIScriptEngine* scriptEngine)
+{
+    // 安全に操作できる Gravity 名前空間
+    scriptEngine->SetDefaultNamespace("Gravity");
+
+    // Entity を指定せずに 地面に接地しているかどうかを取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("bool IsGrounded()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+                return registry->GetComponent<GravityComponent>(entity)->isGrounded;
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    // Entity を指定して 地面に接地しているかどうかを取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("bool IsGrounded(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<GravityComponent>(target))
+                return registry->GetComponent<GravityComponent>(target)->isGrounded;
+            return false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    // Entity を指定して 地面の法線ベクトルを取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("Vector3 GetGroundNormal()",
+        asFUNCTIONPR([]() -> Vector3 {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+                return registry->GetComponent<GravityComponent>(entity)->groundNormal;
+            return Vector3(0.0f, 1.0f, 0.0f);
+            }, (), Vector3), asCALL_CDECL);
+
+    // Entity を指定して Y 方向の速度を取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("float GetVelocityY()",
+        asFUNCTIONPR([]() -> float {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+                return registry->GetComponent<GravityComponent>(entity)->velocityY;
+            return 0.0f;
+            }, (), float), asCALL_CDECL);
+
+    // Entity を指定して Y 方向の速度を取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("void SetVelocityY(float velocityY)",
+        asFUNCTIONPR([](float velocityY) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+            {
+                auto* grav = registry->GetComponent<GravityComponent>(entity);
+                grav->velocityY = velocityY;
+                if (velocityY > 0.0f) grav->isGrounded = false;
+            }
+            }, (float), void), asCALL_CDECL);
+
+    // Entity を指定して Y 方向の速度を設定する関数の登録
+    scriptEngine->RegisterGlobalFunction("void AddVelocityY(float deltaY)",
+        asFUNCTIONPR([](float deltaY) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+            {
+                auto* grav = registry->GetComponent<GravityComponent>(entity);
+                grav->velocityY += deltaY;
+                if (grav->velocityY > 0.0f) grav->isGrounded = false;
+            }
+            }, (float), void), asCALL_CDECL);
+
+    // Entity を指定して Y 方向の速度を加算する関数の登録
+    scriptEngine->RegisterGlobalFunction("void AddVelocityY(Entity target, float deltaY)",
+        asFUNCTIONPR([](Entity target, float deltaY) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<GravityComponent>(target))
+            {
+                auto* grav = registry->GetComponent<GravityComponent>(target);
+                grav->velocityY += deltaY;
+                if (grav->velocityY > 0.0f) grav->isGrounded = false;
+            }
+            }, (Entity, float), void), asCALL_CDECL);
+
+    // ジャンプ処理を行う関数の登録
+    scriptEngine->RegisterGlobalFunction("bool Jump(float jumpPower)",
+        asFUNCTIONPR([](float jumpPower) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+            {
+                auto* grav = registry->GetComponent<GravityComponent>(entity);
+                if (grav->isGrounded)
+                {
+                    grav->velocityY = jumpPower;
+                    grav->isGrounded = false;
+                    return true;
+                }
+            }
+            return false;
+            }, (float), bool), asCALL_CDECL);
+
+    // GravityComponent が有効かどうかを設定する関数の登録
+    scriptEngine->RegisterGlobalFunction("void SetEnabled(bool enabled)",
+        asFUNCTIONPR([](bool enabled) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+                registry->GetComponent<GravityComponent>(entity)->useGravity = enabled;
+            }, (bool), void), asCALL_CDECL);
+
+    // GravityComponent が有効かどうかを取得する関数の登録
+    scriptEngine->RegisterGlobalFunction("bool IsEnabled()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<GravityComponent>(entity))
+                return registry->GetComponent<GravityComponent>(entity)->useGravity;
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->SetDefaultNamespace("");
+}
+
+/// @brief シェイク関連のAPIをスクリプトエンジンに登録する
+/// @param scriptEngine 
+void Detail::ScriptRegisterAPI::RegisterShakeAPI(asIScriptEngine* scriptEngine)
+{
+    // シェイクAPI用の名前空間を設定
+    scriptEngine->SetDefaultNamespace("Shake");
+
+    // 振動開始（現在の設定値で再生：自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Start()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+                registry->GetComponent<ShakeComponent>(entity)->Shake();
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Start(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+                registry->GetComponent<ShakeComponent>(target)->Shake();
+            }, (Entity), void), asCALL_CDECL);
+
+    // 振動開始（強さ・持続時間を指定して再生：自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Start(float intensity, float duration)",
+        asFUNCTIONPR([](float intensity, float duration) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                shake->intensity = intensity;
+                shake->duration = duration;
+                shake->Shake();
+            }
+            }, (float, float), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Start(Entity target, float intensity, float duration)",
+        asFUNCTIONPR([](Entity target, float intensity, float duration) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                shake->intensity = intensity;
+                shake->duration = duration;
+                shake->Shake();
+            }
+            }, (Entity, float, float), void), asCALL_CDECL);
+
+    // 振動停止（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("void Stop()",
+        asFUNCTIONPR([]() {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                shake->elapsedTime = shake->duration;
+            }
+            }, (), void), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("void Stop(Entity target)",
+        asFUNCTIONPR([](Entity target) {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                shake->elapsedTime = shake->duration;
+            }
+            }, (Entity), void), asCALL_CDECL);
+
+    // 振動中かどうか（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("bool IsShaking()",
+        asFUNCTIONPR([]() -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(entity);
+                return shake->elapsedTime < shake->duration;
+            }
+            return false;
+            }, (), bool), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("bool IsShaking(Entity target)",
+        asFUNCTIONPR([](Entity target) -> bool {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+            {
+                auto* shake = registry->GetComponent<ShakeComponent>(target);
+                return shake->elapsedTime < shake->duration;
+            }
+            return false;
+            }, (Entity), bool), asCALL_CDECL);
+
+    // 振動オフセット取得（自身 / 指定エンティティ）
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset()",
+        asFUNCTIONPR([]() -> Vector3 {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            Entity entity = GetActiveEntity();
+            if (registry && registry->HasComponent<ShakeComponent>(entity))
+                return registry->GetComponent<ShakeComponent>(entity)->GetShakeOffset();
+            return Vector3(0.0f, 0.0f, 0.0f);
+            }, (), Vector3), asCALL_CDECL);
+
+    scriptEngine->RegisterGlobalFunction("Vector3 GetOffset(Entity target)",
+        asFUNCTIONPR([](Entity target) -> Vector3 {
+            auto registry = Engine::GetInstance()->GetRegistryECS();
+            if (registry && target != kNullEntity && registry->HasComponent<ShakeComponent>(target))
+                return registry->GetComponent<ShakeComponent>(target)->GetShakeOffset();
+            return Vector3(0.0f, 0.0f, 0.0f);
+            }, (Entity), Vector3), asCALL_CDECL);
 
     scriptEngine->SetDefaultNamespace("");
 }

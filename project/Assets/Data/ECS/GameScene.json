@@ -141,7 +141,7 @@
                     "farPlane": 800.0,
                     "fov": 0.3499999940395355,
                     "nearPlane": 0.029999999329447746,
-                    "orthographicSize": 10.0,
+                    "orthographicSize": 5.0,
                     "projectionMode": 0
                 },
                 "PivotPointComponent": {
@@ -408,24 +408,29 @@
                     ]
                 },
                 "ColliderComponent": {
-                    "isEnabled": true,
-                    "isTrigger": false,
-                    "layer": 4,
-                    "mask": 43,
-                    "offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "shape": {
-                        "center": [
-                            0.0,
-                            0.0,
-                            0.0
-                        ],
-                        "radius": 1.0
-                    },
-                    "shapeType": "Sphere"
+                    "colliders": [
+                        {
+                            "isEnabled": true,
+                            "isTrigger": false,
+                            "layer": 4,
+                            "mask": 43,
+                            "name": "Collider_0",
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "shape": {
+                                "center": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "radius": 1.0
+                            },
+                            "shapeType": "Sphere"
+                        }
+                    ]
                 },
                 "HierarchyComponent": {
                     "children": [

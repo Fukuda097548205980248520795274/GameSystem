@@ -1,32 +1,29 @@
 class Enemy
 {
+    // 敵のHP
     int hp_ = 100;
 
     // ノックバックにかける時間（秒）
     float knockbackDuration_ = 0.2f;
 
-    // ノックバック内部状態
+    // ノックバック内部状態（差分移動用）
     private float knockbackTimer_ = 0.0f;
-    private Vector3 knockbackStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
-    private Vector3 knockbackEndPos_   = Vector3(0.0f, 0.0f, 0.0f);
+    private Vector3 knockbackImpulse_ = Vector3(0.0f, 0.0f, 0.0f);
+    private float prevEasing_ = 0.0f;
 
     Enemy()
     {
     }
 
-    // 初期化処理
     void Initialize()
     {
     }
 
-    // 毎フレームの更新処理
     void Update()
     {
-        // ノックバックの更新処理
         UpdateKnockback();
     }
 
-    // ダメージ処理
     void TakeDamage(int amount)
     {
         hp_ -= amount;
@@ -38,32 +35,44 @@ class Enemy
         }
     }
 
-    // 攻撃側から呼ばれるノックバック処理（impulse = 方向 × 距離）
+    // 攻撃側から呼ばれるノックバック処理（x, z = 水平移動量 / y > 0 なら軽い打ち上げ）
     void OnKnockback(const Vector3 &in impulse)
     {
-        Transform3DComponent tf = GetTransform3DComponent();
-        knockbackStartPos_ = tf.position;
-        knockbackEndPos_   = tf.position + impulse;
-        knockbackTimer_    = knockbackDuration_;
+        // ノックバックのインパルスを設定
+        knockbackImpulse_ = Vector3(impulse.x, 0.0f, impulse.z);
+        prevEasing_ = 0.0f;
+        knockbackTimer_ = knockbackDuration_;
+
+        // y方向の打ち上げは即座に加算する
+        if (impulse.y > 0.0f)
+        {
+            Gravity::AddVelocityY(impulse.y);
+        }
     }
 
-    // ノックバックの更新処理
     private void UpdateKnockback()
     {
         if (knockbackTimer_ <= 0.0f) { return; }
 
-        // ノックバックの補間処理
+        // デルタタイムを取得
         float dt = GetDeltaTime();
+        if (dt <= 0.0f) { return; }
+
+        // ノックバックタイマーを減算
         knockbackTimer_ -= dt;
         if (knockbackTimer_ < 0.0f) { knockbackTimer_ = 0.0f; }
 
-        // EaseOutQuad（最初は速く、徐々に減速して止まる）
+        // ノックバックの進行度を計算（0.0～1.0）
         float t = (knockbackDuration_ > 0.0f) ? (1.0f - (knockbackTimer_ / knockbackDuration_)) : 1.0f;
         float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
-        // ノックバックの位置を補間して更新
+        // ノックバックの差分移動量を計算
+        float deltaEasing = easing - prevEasing_;
+        prevEasing_ = easing;
+
+        // ノックバックの差分移動を適用
         Transform3DComponent tf = GetTransform3DComponent();
-        tf.position = (1.0f - easing) * knockbackStartPos_ + easing * knockbackEndPos_;
+        tf.position += knockbackImpulse_ * deltaEasing;
         SetTransform3DComponent(tf);
     }
 }

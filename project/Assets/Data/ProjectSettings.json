@@ -9,5 +9,5 @@
             "name": "TitleScene"
         }
     ],
-    "startupScene": "TitleScene"
+    "startupScene": "GameScene"
 }

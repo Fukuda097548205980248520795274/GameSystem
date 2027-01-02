@@ -322,108 +322,185 @@ namespace
 
 /// @brief 更新処理
 /// @param registry 
-void Detail::CollisionSystem::Update(RegistryECS* registry)
+/// @param deltaTime 
+void Detail::CollisionSystem::Update(RegistryECS* registry, float deltaTime)
 {
     events_.clear();
     currCollisions_.clear();
 
+    // 重力の適用（dt > 0 の時だけ進める）
+    std::unordered_map<Entity, float> stickOffsets;
+    ApplyGravity(registry, deltaTime, stickOffsets);
+
     // 全コライダーのワールド形状を更新
     UpdateWorldShapes(registry);
 
-    // ColliderComponent を持つエンティティ一覧を取得
     auto* colliderArray = registry->GetComponentArray<ColliderComponent>();
+    if (!colliderArray) return;
+
     const auto& entities = colliderArray->GetEntities();
     auto& colliders = colliderArray->GetData();
     const size_t count = entities.size();
 
-    // 総当たりで衝突判定（i < j で重複チェックを防止）
+    // エンティティペアごとの衝突判定ループ（同一エンティティ内のコライダー同士は判定しない）
     for (size_t i = 0; i < count; ++i)
     {
-        const ColliderComponent& colA = colliders[i];
-        if (!colA.isEnabled) continue;
-
         Entity entityA = entities[i];
-
-        // プレハブ（雛形）はスキップ
         if (registry->HasComponent<PrefabRenderComponent>(entityA)) continue;
+
+        auto& entriesA = colliders[i].colliders;
+        if (entriesA.empty()) continue;
 
         for (size_t j = i + 1; j < count; ++j)
         {
-            const ColliderComponent& colB = colliders[j];
-            if (!colB.isEnabled) continue;
-
             Entity entityB = entities[j];
-
-            // プレハブ（雛形）はスキップ
             if (registry->HasComponent<PrefabRenderComponent>(entityB)) continue;
 
-            // レイヤー＆マスクによるフィルタリング
-            if (((colA.layer & colB.mask) == 0) || ((colB.layer & colA.mask) == 0))
+            auto& entriesB = colliders[j].colliders;
+            if (entriesB.empty()) continue;
+
+            for (auto& entryA : entriesA)
             {
-                continue;
-            }
+                if (!entryA.isEnabled) continue;
 
-            // std::variant を DispatchCollision へディスパッチ
-            CollisionResult result = std::visit([](const auto& shapeA, const auto& shapeB) -> CollisionResult
+                for (auto& entryB : entriesB)
                 {
-                    return DispatchCollision(shapeA, shapeB);
-                },
-                colA.worldShape,
-                colB.worldShape
-            );
+                    if (!entryB.isEnabled) continue;
 
-            // 衝突していればイベントを発行
-            if (result.isHit)
-            {
-                Entity entityB = entities[j];
-                EntityPair pair = MakePair(entityA, entityB);
-                currCollisions_.insert(pair);
+                    // マスクとレイヤーの判定
+                    if (((entryA.layer & entryB.mask) == 0) || ((entryB.layer & entryA.mask) == 0)) continue;
 
-                bool isTrigger = colA.isTrigger || colB.isTrigger;
+                    // ワールド形状同士の衝突判定
+                    CollisionResult result = std::visit([](const auto& shapeA, const auto& shapeB) -> CollisionResult
+                        {
+                            return DispatchCollision(shapeA, shapeB);
+                        },
+                        entryA.worldShape,
+                        entryB.worldShape
+                    );
 
-                // 前フレームに存在しなければ Enter、存在すれば Stay
-                if (prevCollisions_.find(pair) == prevCollisions_.end())
-                {
-                    EmitEvent(pair.first, pair.second, CollisionEventType::Enter, isTrigger);
-                }
-                else
-                {
-                    EmitEvent(pair.first, pair.second, CollisionEventType::Stay, isTrigger);
+                    if (!result.isHit) continue;
+
+                    const bool isTrigger = entryA.isTrigger || entryB.isTrigger;
+
+                    // 押し戻し＆接地・天井更新（非トリガーの環境判定は全サブコライダーで実行）
+                    if (!isTrigger)
+                    {
+                        const bool aIsEnv = (entryA.layer & CollisionLayer::Environment) != 0;
+                        const bool bIsEnv = (entryB.layer & CollisionLayer::Environment) != 0;
+
+                        if (aIsEnv != bIsEnv)
+                        {
+                            Entity dynamicEntity = aIsEnv ? entityB : entityA;
+                            Vector3 normal = aIsEnv ? (result.normal * -1.0f) : result.normal;
+                            float depth = result.penetration;
+
+                            auto* tf = registry->GetComponent<Transform3DComponent>(dynamicEntity);
+                            auto* grav = registry->GetComponent<GravityComponent>(dynamicEntity);
+                            const float maxSlopeCos = grav ? grav->maxSlopeCos : 0.7071f;
+
+                            if (tf)
+                            {
+                                bool moved = false;
+
+                                if (normal.y >= maxSlopeCos)
+                                {
+                                    // 【床・坂】penetration == 0 でも接地として扱う
+                                    if (depth > 0.0f)
+                                    {
+                                        tf->position.y += depth / normal.y;
+                                        moved = true;
+                                    }
+                                    if (grav)
+                                    {
+                                        grav->isGrounded = true;
+                                        grav->groundNormal = normal;
+                                        if (grav->velocityY < 0.0f) grav->velocityY = 0.0f;
+                                    }
+                                }
+                                else if (normal.y > -maxSlopeCos)
+                                {
+                                    // 【壁・登れない急坂】水平方向にめり込みを完全に解消する距離で押し戻す
+                                    if (depth > 0.0f)
+                                    {
+                                        Vector3 horizNormal = { normal.x, 0.0f, normal.z };
+                                        float len = std::sqrt(horizNormal.x * horizNormal.x + horizNormal.z * horizNormal.z);
+                                        if (len > 1e-4f)
+                                        {
+                                            float pushDist = depth / len;
+                                            horizNormal.x /= len;
+                                            horizNormal.z /= len;
+                                            tf->position += horizNormal * pushDist;
+                                            moved = true;
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    // 【天井】押し戻して上昇速度を止める
+                                    if (depth > 0.0f)
+                                    {
+                                        tf->position += normal * depth;
+                                        moved = true;
+                                    }
+                                    if (grav && grav->velocityY > 0.0f)
+                                    {
+                                        grav->velocityY = 0.0f;
+                                    }
+                                }
+
+                                // 押し戻した直後に該当エンティティの全コライダーを更新する
+                                if (moved)
+                                {
+                                    UpdateSingleWorldShape(registry, dynamicEntity);
+                                }
+                            }
+                        }
+                    }
+
+                    // イベント登録（同一フレーム・同一Entity対・同一isTrigger種別は1回のみ通知）
+                    CollisionKey key = MakeKey(entityA, entityB, isTrigger);
+                    if (currCollisions_.insert(key).second)
+                    {
+                        if (prevCollisions_.find(key) == prevCollisions_.end())
+                        {
+                            EmitEvent(key.entityA, key.entityB, CollisionEventType::Enter, key.isTrigger);
+                        }
+                        else
+                        {
+                            EmitEvent(key.entityA, key.entityB, CollisionEventType::Stay, key.isTrigger);
+                        }
+                    }
                 }
             }
         }
     }
 
-    // 前フレームには衝突していたが、今フレームは衝突していないペアを Exit として通知
-    for (const auto& pair : prevCollisions_)
+    // 崖外に出たなど床と当たらなかったエンティティは、吸着オフセットを巻き戻す
+    for (const auto& [entity, stickOffset] : stickOffsets)
     {
-        if (currCollisions_.find(pair) == currCollisions_.end())
+        auto* grav = registry->GetComponent<GravityComponent>(entity);
+        auto* tf = registry->GetComponent<Transform3DComponent>(entity);
+        if (grav && tf && !grav->isGrounded)
         {
-            bool isTrigger = false;
-            auto* colA = registry->GetComponent<ColliderComponent>(pair.first);
-            auto* colB = registry->GetComponent<ColliderComponent>(pair.second);
-
-            // どちらか一方がトリガーなら isTrigger を true にする
-            if (colA && colB)
-            {
-                isTrigger = colA->isTrigger || colB->isTrigger;
-            }
-
-            // Exit イベントを発行
-            EmitEvent(pair.first, pair.second, CollisionEventType::Exit, isTrigger);
+            tf->position.y -= stickOffset;
+            UpdateSingleWorldShape(registry, entity);
         }
     }
 
-    // 履歴を次フレーム用にスワップ
+    // Exit イベント発行と履歴スワップ・コールバック通知
+    for (const auto& key : prevCollisions_)
+    {
+        if (currCollisions_.find(key) == currCollisions_.end())
+        {
+            EmitEvent(key.entityA, key.entityB, CollisionEventType::Exit, key.isTrigger);
+        }
+    }
     prevCollisions_.swap(currCollisions_);
 
-    // コールバックが登録されていれば、全イベントを通知する
     if (onCollisionCallback_)
     {
-        for (const auto& ev : events_)
-        {
-            onCollisionCallback_(ev);
-        }
+        for (const auto& ev : events_) onCollisionCallback_(ev);
     }
 }
 
@@ -447,31 +524,39 @@ std::vector<Entity> Detail::CollisionSystem::OverlapShape(RegistryECS* registry,
     if (!registry) return hits;
 
     auto* colliderArray = registry->GetComponentArray<ColliderComponent>();
+    if (!colliderArray) return hits;
+
     const auto& entities = colliderArray->GetEntities();
     const auto& colliders = colliderArray->GetData();
 
-    // 総当たりで衝突判定
     for (size_t i = 0; i < entities.size(); ++i)
     {
+        // プレハブ（雛形）はスキップ
         Entity target = entities[i];
         if (target == ignoreEntity) continue;
-
-        const ColliderComponent& col = colliders[i];
-        if (!col.isEnabled) continue;
-        if ((col.layer & layerMask) == 0) continue;
         if (registry->HasComponent<PrefabRenderComponent>(target)) continue;
 
-        CollisionResult result = std::visit([](const auto& shapeA, const auto& shapeB) -> CollisionResult
-            {
-                return DispatchCollision(shapeA, shapeB);
-            },
-            worldShape,
-            col.worldShape
-        );
-
-        if (result.isHit)
+        // コライダーが空の場合はスキップ
+        for (const auto& entry : colliders[i].colliders)
         {
-            hits.push_back(target);
+            if (!entry.isEnabled) continue;
+            if ((entry.layer & layerMask) == 0) continue;
+
+            // ワールド形状同士の衝突判定
+            CollisionResult result = std::visit([](const auto& shapeA, const auto& shapeB) -> CollisionResult
+                {
+                    return DispatchCollision(shapeA, shapeB);
+                },
+                worldShape,
+                entry.worldShape
+            );
+
+            // 衝突していればヒットリストに追加し、同じエンティティを重複登録しない
+            if (result.isHit)
+            {
+                hits.push_back(target);
+                break; // 同じエンティティを重複登録しない
+            }
         }
     }
 
@@ -483,25 +568,47 @@ std::vector<Entity> Detail::CollisionSystem::OverlapShape(RegistryECS* registry,
 void Detail::CollisionSystem::UpdateWorldShapes(RegistryECS* registry)
 {
     auto* colliderArray = registry->GetComponentArray<ColliderComponent>();
+    if (!colliderArray) return;
+
     const auto& entities = colliderArray->GetEntities();
     auto& colliders = colliderArray->GetData();
 
-    // 各コライダーのワールド形状を更新
+    // 各エンティティのコライダーを更新
     for (size_t i = 0; i < entities.size(); ++i)
     {
-        if (!colliders[i].isEnabled) continue;
-
         // プレハブ（雛形）はスキップ
         Entity entity = entities[i];
         if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
 
-        // Transform3DComponent チェーンを取得
+        // コライダーが空の場合はスキップ
+        auto& entries = colliders[i].colliders;
+        if (entries.empty()) continue;
+
+        // 自身からルートまでの Transform3DComponent チェーンを収集
         auto chain = CollectTransformChain(registry, entity);
         if (chain.empty()) continue;
 
-        // 階層を考慮してローカル形状をワールド空間へ変換
-        colliders[i].worldShape = TransformToWorldHierarchy(colliders[i].localShape, chain, colliders[i].offset);
+        // 各コライダーのワールド形状を更新
+        for (auto& entry : entries)
+        {
+            if (!entry.isEnabled) continue;
+            entry.worldShape = TransformToWorldHierarchy(entry.localShape, chain, entry.offset);
+        }
     }
+}
+
+/// @brief 衝突判定を行い、イベントを発行する
+/// @param a 
+/// @param b 
+/// @param isTrigger 
+/// @return 
+Detail::CollisionSystem::CollisionKey Detail::CollisionSystem::MakeKey(Entity a, Entity b, bool isTrigger)
+{
+    // a < b の場合はそのまま返す
+    if (a < b) return CollisionKey{ a, b, isTrigger };
+
+    // a > b の場合は順序を入れ替えて正規化する
+    return CollisionKey{ b, a, isTrigger };
 }
 
 /// @brief 正規化されたエンティティペアを生成する (first < second)
@@ -522,4 +629,83 @@ void Detail::CollisionSystem::EmitEvent(Entity a, Entity b, CollisionEventType t
 {
     // イベントを記録
     events_.push_back(CollisionEvent{ a, b, type, isTrigger });
+}
+
+/// @brief 重力を適用する（接地判定も行う）
+/// @param registry 
+/// @param deltaTime 
+/// @param outStickOffsets 
+void Detail::CollisionSystem::ApplyGravity(RegistryECS* registry, float deltaTime, std::unordered_map<Entity, float>& outStickOffsets)
+{
+    outStickOffsets.clear();
+
+    // ヒットストップ中（dt == 0）は落下も isGrounded のリセットも行わず現状維持する
+    if (deltaTime <= 0.0f) return;
+
+    auto* gravArray = registry->GetComponentArray<GravityComponent>();
+    if (!gravArray) return;
+
+    const auto& entities = gravArray->GetEntities();
+    auto& gravities = gravArray->GetData();
+
+    // 重力を適用する
+    for (size_t i = 0; i < entities.size(); ++i)
+    {
+        // プレハブ（雛形）はスキップ
+        Entity entity = entities[i];
+        if (registry->HasComponent<PrefabRenderComponent>(entity)) continue;
+
+        // GravityComponent が存在するか確認
+        GravityComponent& grav = gravities[i];
+        auto* tf = registry->GetComponent<Transform3DComponent>(entity);
+        if (!tf) continue;
+
+        // 接地状態をリセットし、接地法線を上方向に初期化
+        const bool wasGrounded = grav.isGrounded;
+        grav.isGrounded = false;
+        grav.groundNormal = { 0.0f, 1.0f, 0.0f };
+
+        // 重力を使用しない場合はスキップ
+        if (!grav.useGravity) continue;
+
+        // 重力加速度の適用と最大落下速度クランプ
+        grav.velocityY += grav.gravity * deltaTime;
+        const float maxFall = -std::fabs(grav.maxFallSpeed);
+        if (grav.velocityY < maxFall)
+        {
+            grav.velocityY = maxFall;
+        }
+
+        // 接地中かつ上昇していない時だけ、下り坂吸着・接地安定用のオフセットを加える
+        float stickOffset = 0.0f;
+        if (wasGrounded && grav.velocityY <= 0.0f)
+        {
+            stickOffset = -std::fabs(grav.groundStickSpeed) * deltaTime;
+            outStickOffsets[entity] = stickOffset;
+        }
+
+        // Transform3DComponent の Y 座標に重力を適用（接地安定用オフセットも加える）
+        tf->position.y += grav.velocityY * deltaTime + stickOffset;
+    }
+}
+
+/// @brief 指定したエンティティのワールド形状を Transform3DComponent から更新する
+/// @param registry 
+/// @param entity 
+void Detail::CollisionSystem::UpdateSingleWorldShape(RegistryECS* registry, Entity entity)
+{
+    // ColliderComponent が存在するか確認
+    auto* col = registry->GetComponent<ColliderComponent>(entity);
+    if (!col || col->colliders.empty()) return;
+
+    // 自身からルートまでの Transform3DComponent チェーンを収集
+    auto chain = CollectTransformChain(registry, entity);
+    if (chain.empty()) return;
+
+    // 各コライダーのワールド形状を更新
+    for (auto& entry : col->colliders)
+    {
+        if (!entry.isEnabled) continue;
+        entry.worldShape = TransformToWorldHierarchy(entry.localShape, chain, entry.offset);
+    }
 }

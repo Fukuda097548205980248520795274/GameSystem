@@ -519,7 +519,11 @@ struct CubemapComponent
 /// @brief マテリアルコンポーネント
 struct MaterialComponent
 {
+    // @brief コンストラクタ
 	MaterialComponent() : color(1.0f, 1.0f, 1.0f, 1.0f) {}
+
+    // @brief コンストラクタ
+    MaterialComponent(const Vector4& color) : color(color) {}
 
 	/// @brief マテリアルの色
 	Vector4 color;
@@ -755,10 +759,10 @@ enum class ColliderPreset
     Environment
 };
 
-/// @brief 衝突判定コンポーネント
-struct ColliderComponent
+/// @brief 単一の衝突判定エントリ
+struct ColliderEntry
 {
-    ColliderComponent() = default;
+    ColliderEntry() = default;
 
     /// @brief 用途に応じたプリセットを適用する
     /// @param preset 
@@ -803,6 +807,9 @@ struct ColliderComponent
         }
     }
 
+    /// @brief コライダー識別名（エディタ表示・スクリプトからの指定用）
+    std::string name = "";
+
     /// @brief 有効/無効フラグ
     bool isEnabled = true;
 
@@ -823,6 +830,123 @@ struct ColliderComponent
 
     /// @brief ワールド空間に変換済みの形状キャッシュ（CollisionSystemが毎フレーム更新）
     ColliderShape worldShape = SphereShape{ { 0.0f, 0.0f, 0.0f }, 1.0f };
+};
+
+/// @brief 衝突判定コンポーネント
+struct ColliderComponent
+{
+    ColliderComponent()
+    {
+        AddCollider();
+    }
+
+    /// @brief 重複しない名前を生成する
+    std::string GenerateUniqueName(const std::string& prefix = "Collider_") const
+    {
+        for (size_t num = 0; ; ++num)
+        {
+            std::string candidate = prefix + std::to_string(num);
+            if (FindColliderIndex(candidate) < 0)
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// @brief コライダーを追加する
+    /// @return 追加されたインデックス
+    size_t AddCollider(const ColliderEntry& entry = ColliderEntry{})
+    {
+        ColliderEntry copy = entry;
+        if (copy.name.empty())
+        {
+            copy.name = GenerateUniqueName();
+        }
+        colliders.push_back(std::move(copy));
+        return colliders.size() - 1;
+    }
+
+    /// @brief インデックス指定でコライダーを削除する
+    bool RemoveCollider(size_t index)
+    {
+        if (index >= colliders.size()) return false;
+        colliders.erase(colliders.begin() + static_cast<std::ptrdiff_t>(index));
+        return true;
+    }
+
+    /// @brief インデックス指定で取得する
+    ColliderEntry* GetCollider(size_t index)
+    {
+        return (index < colliders.size()) ? &colliders[index] : nullptr;
+    }
+
+    const ColliderEntry* GetCollider(size_t index) const
+    {
+        return (index < colliders.size()) ? &colliders[index] : nullptr;
+    }
+
+    /// @brief 名前でインデックスを検索する（見つからない場合は -1）
+    int FindColliderIndex(const std::string& targetName) const
+    {
+        for (size_t i = 0; i < colliders.size(); ++i)
+        {
+            if (colliders[i].name == targetName) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    /// @brief 名前でコライダーを取得する
+    ColliderEntry* FindCollider(const std::string& targetName)
+    {
+        int idx = FindColliderIndex(targetName);
+        return (idx >= 0) ? &colliders[static_cast<size_t>(idx)] : nullptr;
+    }
+
+    const ColliderEntry* FindCollider(const std::string& targetName) const
+    {
+        int idx = FindColliderIndex(targetName);
+        return (idx >= 0) ? &colliders[static_cast<size_t>(idx)] : nullptr;
+    }
+
+    /// @brief 先頭コライダーにプリセットを適用する（既存コード互換用）
+    void ApplyPreset(ColliderPreset preset)
+    {
+        if (colliders.empty()) AddCollider();
+        colliders[0].ApplyPreset(preset);
+    }
+
+    /// @brief このエンティティが持つコライダー一覧
+    std::vector<ColliderEntry> colliders;
+};
+
+/// @brief 重力・接地判定コンポーネント
+struct GravityComponent
+{
+    GravityComponent() = default;
+
+    /// @brief 重力を適用するか
+    bool useGravity = true;
+
+    /// @brief 接地しているか（CollisionSystemが毎フレーム更新）
+    bool isGrounded = false;
+
+    /// @brief 重力加速度（負の値が下向き）
+    float gravity = -25.0f;
+
+    /// @brief 現在の垂直速度
+    float velocityY = 0.0f;
+
+    /// @brief 最大落下速度（正負どちらを入れても下向き上限として扱う）
+    float maxFallSpeed = 30.0f;
+
+    /// @brief 登れる坂の限界（cos角度。0.7071f で約45度）
+    float maxSlopeCos = 0.7071f;
+
+    /// @brief 接地中の下り坂吸着・接地安定用の下向き速度
+    float groundStickSpeed = 6.0f;
+
+    /// @brief 接地している床・坂の法線
+    Vector3 groundNormal = { 0.0f, 1.0f, 0.0f };
 };
 
 /// @brief ワールドタイムコンポーネント

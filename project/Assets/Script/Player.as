@@ -187,13 +187,15 @@ class Player
     // インタラクト（拾う・調べる）処理
     // ==========================================
 
-	// インタラクト対象がある場合に、インタラクト入力があったかをチェックして拾う処理を行う
+	// インタラクト対象がある場合に、インタラクト入力があれば拾う処理を行う
     private bool TryInteract()
     {
-        // インタラクト対象がない、または攻撃・回避中は拾わない
+        // インタラクト対象がない、または落下中・攻撃・回避中は拾わない
         if (!hasInteractTarget_) { return false; }
+        if (!Gravity::IsGrounded()) { return false; }
         if (controller_.IsAvoiding() || ComboTree::IsAttacking()) { return false; }
 
+        // インタラクト入力がなければ拾わないs
         if (!IsInteractTriggered()) { return false; }
 
 		// インタラクト対象のアイテム情報を取得して拾う処理を行う
@@ -229,6 +231,7 @@ class Player
 	// X / Y / B スロットの装備使用入力をチェックして、装備しているアイテムを使用する
     private void UpdateEquipActionInput()
     {
+        // 回避中は装備使用を無視する
         if (controller_.IsAvoiding()) { return; }
 
         if (IsSlotXTriggered())      { UseEquippedSlot(EquipSlot::X); }

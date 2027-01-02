@@ -146,6 +146,38 @@ Detail::ModelData Detail::LoadModel(const std::string& filePath, TextureStore* t
 		// マテリアルデータ
 		aiMaterial* material = scene->mMaterials[materialIndex];
 
+        // ベースカラーの取得（取得できない場合は白のまま）
+        meshData.material.baseColor = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+        aiColor4D color(1.0f, 1.0f, 1.0f, 1.0f);
+
+        bool hasColor = false;
+
+        // AI_MATKEY_BASE_COLORが定義されている場合はベースカラーを取得する
+#ifdef AI_MATKEY_BASE_COLOR
+        if (material->Get(AI_MATKEY_BASE_COLOR, color) == aiReturn_SUCCESS)
+        {
+            hasColor = true;
+        }
+#endif
+
+        // AI_MATKEY_COLOR_DIFFUSEが定義されている場合はベースカラーを取得する
+        if (!hasColor && material->Get(AI_MATKEY_COLOR_DIFFUSE, color) == aiReturn_SUCCESS)
+        {
+            float opacity = 1.0f;
+            if (material->Get(AI_MATKEY_OPACITY, opacity) == aiReturn_SUCCESS)
+            {
+                color.a = opacity;
+            }
+            hasColor = true;
+        }
+
+        // ベースカラーを設定する
+        if (hasColor)
+        {
+            meshData.material.baseColor = Vector4(color.r, color.g, color.b, color.a);
+        }
+
+
 		if (material->GetTextureCount(aiTextureType_DIFFUSE) != 0)
 		{
 			aiString textureFilePath;

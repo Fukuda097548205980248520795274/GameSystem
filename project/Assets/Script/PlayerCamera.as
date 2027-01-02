@@ -5,7 +5,7 @@ class PlayerCamera
 
 
 	// プレイヤーの足元からのオフセット
-    Vector3 targetOffset = Vector3(0.0f, 1.5f, 0.0f);
+    Vector3 targetOffset = Vector3(0.0f, 0.4f, 0.0f);
 
 	// 追従の滑らかさ（大きいほど即座に追従）
     float followSmoothness = 10.0f;

@@ -32,6 +32,14 @@ namespace Detail
         /// @param scriptEngine 
         void RegisterCollisionAPI(asIScriptEngine* scriptEngine);
 
+        /// @brief 重力関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterGravityAPI(asIScriptEngine* scriptEngine);
+
+        /// @brief シェイク関連のAPIをスクリプトエンジンに登録する
+        /// @param scriptEngine 
+        void RegisterShakeAPI(asIScriptEngine* scriptEngine);
+
         /// @brief プレハブ関連のAPIをスクリプトエンジンに登録する
         /// @param scriptEngine 
         void RegisterPrefabAPI(asIScriptEngine* scriptEngine);

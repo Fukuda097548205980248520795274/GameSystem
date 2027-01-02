@@ -19,6 +19,9 @@ namespace Detail
 	{
 		// テクスチャハンドル
 		Detail::TextureHandle handle;
+
+        // ベースカラー
+        Vector4 baseColor = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
 	};
 
 	/// @brief モデル用頂点データ

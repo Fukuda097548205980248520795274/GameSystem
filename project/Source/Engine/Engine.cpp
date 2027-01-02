@@ -188,7 +188,7 @@ void Engine::PostDraw()
         behaviorTreeSystem_->Update(registry_.get());
 
         // コリジョンシステムの更新
-        collisionSystem_->Update(registry_.get());
+        collisionSystem_->Update(registry_.get(), deltaTime_);
 
         // 予約用エンティティの破棄
         if (!pendingDestroyEntities_.empty())

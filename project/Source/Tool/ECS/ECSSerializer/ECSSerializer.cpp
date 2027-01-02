@@ -36,6 +36,216 @@ namespace
         }
         return false;
     }
+
+
+    /// @brief 単一の ColliderEntry を JSON 化する
+    nlohmann::json SerializeColliderEntry(const ColliderEntry& entry)
+    {
+        nlohmann::json colliderJson = {
+            { "name", entry.name },
+            { "isEnabled", entry.isEnabled },
+            { "isTrigger", entry.isTrigger },
+            { "layer", entry.layer },
+            { "mask", entry.mask },
+            { "offset",{ entry.offset.x, entry.offset.y, entry.offset.z } }
+        };
+
+        std::visit([&colliderJson](const auto& shape)
+            {
+                using T = std::decay_t<decltype(shape)>;
+                if constexpr (std::is_same_v<T, SphereShape>)
+                {
+                    colliderJson["shapeType"] = "Sphere";
+                    colliderJson["shape"] = {
+                        { "center",{ shape.center.x, shape.center.y, shape.center.z } },
+                        { "radius", shape.radius }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, AABBShape>)
+                {
+                    colliderJson["shapeType"] = "AABB";
+                    colliderJson["shape"] = {
+                        { "center",{ shape.center.x, shape.center.y, shape.center.z } },
+                        { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, OBBShape>)
+                {
+                    colliderJson["shapeType"] = "OBB";
+                    colliderJson["shape"] = {
+                        { "center",{ shape.center.x, shape.center.y, shape.center.z } },
+                        { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } },
+                        { "oriented",{
+                            { shape.oriented[0].x, shape.oriented[0].y, shape.oriented[0].z },
+                            { shape.oriented[1].x, shape.oriented[1].y, shape.oriented[1].z },
+                            { shape.oriented[2].x, shape.oriented[2].y, shape.oriented[2].z }
+                        } }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, CapsuleShape>)
+                {
+                    colliderJson["shapeType"] = "Capsule";
+                    colliderJson["shape"] = {
+                        { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                        { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } },
+                        { "radius", shape.radius }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, PlaneShape>)
+                {
+                    colliderJson["shapeType"] = "Plane";
+                    colliderJson["shape"] = {
+                        { "normal",{ shape.normal.x, shape.normal.y, shape.normal.z } },
+                        { "distance", shape.distance }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, LineShape>)
+                {
+                    colliderJson["shapeType"] = "Line";
+                    colliderJson["shape"] = {
+                        { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                        { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, RayShape>)
+                {
+                    colliderJson["shapeType"] = "Ray";
+                    colliderJson["shape"] = {
+                        { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                        { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                    };
+                }
+                else if constexpr (std::is_same_v<T, SegmentShape>)
+                {
+                    colliderJson["shapeType"] = "Segment";
+                    colliderJson["shape"] = {
+                        { "start",{ shape.start.x, shape.start.y, shape.start.z } },
+                        { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
+                    };
+                }
+            }, entry.localShape);
+
+        return colliderJson;
+    }
+
+    /// @brief JSON から単一の ColliderEntry を復元する
+    bool DeserializeColliderEntry(const nlohmann::json& j, ColliderEntry& outEntry)
+    {
+        if (!j.is_object()) return false;
+
+        outEntry = ColliderEntry{};
+        outEntry.name = j.value("name", "");
+        outEntry.isEnabled = j.value("isEnabled", true);
+        outEntry.isTrigger = j.value("isTrigger", false);
+        outEntry.layer = j.value("layer", 1u << 0);
+        outEntry.mask = j.value("mask", 0xFFFFFFFFu);
+
+        if (j.contains("offset") && j["offset"].is_array() && j["offset"].size() == 3)
+        {
+            outEntry.offset = Vector3(j["offset"][0], j["offset"][1], j["offset"][2]);
+        }
+
+        if (!j.contains("shape") || !j["shape"].is_object())
+        {
+            return false;
+        }
+
+        const std::string shapeType = j.value("shapeType", "");
+        const auto& shapeData = j["shape"];
+
+        if (shapeType == "Sphere")
+        {
+            SphereShape sphere;
+            if (shapeData.contains("center") && shapeData["center"].is_array() && shapeData["center"].size() == 3)
+                sphere.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+            sphere.radius = shapeData.value("radius", 1.0f);
+            outEntry.localShape = sphere;
+        }
+        else if (shapeType == "AABB")
+        {
+            AABBShape aabb;
+            if (shapeData.contains("center") && shapeData["center"].is_array() && shapeData["center"].size() == 3)
+                aabb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+            if (shapeData.contains("radius") && shapeData["radius"].is_array() && shapeData["radius"].size() == 3)
+                aabb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
+            outEntry.localShape = aabb;
+        }
+        else if (shapeType == "OBB")
+        {
+            OBBShape obb;
+            if (shapeData.contains("center") && shapeData["center"].is_array() && shapeData["center"].size() == 3)
+                obb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
+            if (shapeData.contains("radius") && shapeData["radius"].is_array() && shapeData["radius"].size() == 3)
+                obb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
+            if (shapeData.contains("oriented") && shapeData["oriented"].is_array() && shapeData["oriented"].size() == 3)
+            {
+                for (size_t axis = 0; axis < 3; ++axis)
+                {
+                    if (shapeData["oriented"][axis].is_array() && shapeData["oriented"][axis].size() == 3)
+                    {
+                        obb.oriented[axis] = Vector3(
+                            shapeData["oriented"][axis][0],
+                            shapeData["oriented"][axis][1],
+                            shapeData["oriented"][axis][2]
+                        );
+                    }
+                }
+            }
+            outEntry.localShape = obb;
+        }
+        else if (shapeType == "Capsule")
+        {
+            CapsuleShape capsule;
+            if (shapeData.contains("start") && shapeData["start"].is_array() && shapeData["start"].size() == 3)
+                capsule.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+            if (shapeData.contains("diff") && shapeData["diff"].is_array() && shapeData["diff"].size() == 3)
+                capsule.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+            capsule.radius = shapeData.value("radius", 1.0f);
+            outEntry.localShape = capsule;
+        }
+        else if (shapeType == "Plane")
+        {
+            PlaneShape plane;
+            if (shapeData.contains("normal") && shapeData["normal"].is_array() && shapeData["normal"].size() == 3)
+                plane.normal = Vector3(shapeData["normal"][0], shapeData["normal"][1], shapeData["normal"][2]);
+            plane.distance = shapeData.value("distance", 0.0f);
+            outEntry.localShape = plane;
+        }
+        else if (shapeType == "Line")
+        {
+            LineShape line;
+            if (shapeData.contains("start") && shapeData["start"].is_array() && shapeData["start"].size() == 3)
+                line.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+            if (shapeData.contains("diff") && shapeData["diff"].is_array() && shapeData["diff"].size() == 3)
+                line.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+            outEntry.localShape = line;
+        }
+        else if (shapeType == "Ray")
+        {
+            RayShape ray;
+            if (shapeData.contains("start") && shapeData["start"].is_array() && shapeData["start"].size() == 3)
+                ray.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+            if (shapeData.contains("diff") && shapeData["diff"].is_array() && shapeData["diff"].size() == 3)
+                ray.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+            outEntry.localShape = ray;
+        }
+        else if (shapeType == "Segment")
+        {
+            SegmentShape segment;
+            if (shapeData.contains("start") && shapeData["start"].is_array() && shapeData["start"].size() == 3)
+                segment.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
+            if (shapeData.contains("diff") && shapeData["diff"].is_array() && shapeData["diff"].size() == 3)
+                segment.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
+            outEntry.localShape = segment;
+        }
+        else
+        {
+            return false;
+        }
+
+        outEntry.worldShape = outEntry.localShape;
+        return true;
+    }
 }
 
 /// @brief json形式にシリアライズする
@@ -440,106 +650,13 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
         if (registry->HasComponent<ColliderComponent>(entity))
         {
             auto* c = registry->GetComponent<ColliderComponent>(entity);
-            nlohmann::json colliderJson = {
-                { "isEnabled", c->isEnabled },
-                { "isTrigger", c->isTrigger },
-                { "layer", c->layer },
-                { "mask", c->mask },
-                { "offset",{ c->offset.x, c->offset.y, c->offset.z } }
-            };
+            auto& colliderCompJson = entityJson["components"]["ColliderComponent"];
+            colliderCompJson["colliders"] = nlohmann::json::array();
 
-            // localShape の型に応じて形状データをシリアライズ
-            std::visit([&colliderJson](const auto& shape)
-                {
-                    using T = std::decay_t<decltype(shape)>;
-                    if constexpr (std::is_same_v<T, SphereShape>)
-                    {
-                        colliderJson["shapeType"] = "Sphere";
-                        colliderJson["shape"] = {
-                            { "center",{ shape.center.x, shape.center.y, shape.center.z } },
-                            { "radius", shape.radius }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, AABBShape>)
-                    {
-                        colliderJson["shapeType"] = "AABB";
-                        colliderJson["shape"] =
-                        {
-                            {"center",{ shape.center.x, shape.center.y, shape.center.z } },
-                            { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, OBBShape>)
-                    {
-                        colliderJson["shapeType"] = "OBB";
-                        colliderJson["shape"] =
-                        {
-                            { "center",{ shape.center.x, shape.center.y, shape.center.z } },
-                            { "radius",{ shape.radius.x, shape.radius.y, shape.radius.z } },
-                            { "oriented",{ { shape.oriented[0].x, shape.oriented[0].y, shape.oriented[0].z },
-                                            { shape.oriented[1].x, shape.oriented[1].y, shape.oriented[1].z },
-                                            { shape.oriented[2].x, shape.oriented[2].y, shape.oriented[2].z } } }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, CapsuleShape>)
-                    {
-                        colliderJson["shapeType"] = "Capsule";
-                        colliderJson["shape"] =
-                        {
-                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
-                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } },
-                            { "radius", shape.radius }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, PlaneShape>)
-                    {
-                        colliderJson["shapeType"] = "Plane";
-                        colliderJson["shape"] =
-                        {
-                            { "normal",{ shape.normal.x, shape.normal.y, shape.normal.z } },
-                            { "distance", shape.distance }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, LineShape>)
-                    {
-                        colliderJson["shapeType"] = "Line";
-                        colliderJson["shape"] =
-                        {
-                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
-                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
-                        };
-
-                    }
-                    else if constexpr (std::is_same_v<T, RayShape>)
-                    {
-                        colliderJson["shapeType"] = "Ray";
-                        colliderJson["shape"] =
-                        {
-                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
-                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
-                        };
-                    }
-                    else if constexpr(std::is_same_v<T, SegmentShape>)
-                    {
-                        colliderJson["shapeType"] = "Segment";
-                        colliderJson["shape"] =
-                        {
-                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
-                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
-                        };
-                    }
-                    else if constexpr (std::is_same_v<T, LineShape>)
-                    {
-                        colliderJson["shapeType"] = "Line";
-                        colliderJson["shape"] =
-                        {
-                            { "start",{ shape.start.x, shape.start.y, shape.start.z } },
-                            { "diff",{ shape.diff.x, shape.diff.y, shape.diff.z } }
-                        };
-                    }
-                }, c->localShape);
-
-            entityJson["components"]["ColliderComponent"] = colliderJson;
+            for (const auto& entry : c->colliders)
+            {
+                colliderCompJson["colliders"].push_back(SerializeColliderEntry(entry));
+            }
         }
 
 
@@ -676,6 +793,17 @@ bool Detail::ToJson(RegistryECS* registry, const std::string& sceneName)
 			entityJson["components"]["AudioComponent"]["pitch"] = c->pitch;
 			entityJson["components"]["AudioComponent"]["isLoop"] = c->isLoop;
 			entityJson["components"]["AudioComponent"]["allowOverlap"] = c->allowOverlap;
+        }
+
+        // GravityComponent
+        if (registry->HasComponent<GravityComponent>(entity))
+        {
+            auto* c = registry->GetComponent<GravityComponent>(entity);
+            entityJson["components"]["GravityComponent"]["useGravity"] = c->useGravity;
+            entityJson["components"]["GravityComponent"]["gravity"] = c->gravity;
+            entityJson["components"]["GravityComponent"]["maxFallSpeed"] = c->maxFallSpeed;
+            entityJson["components"]["GravityComponent"]["maxSlopeCos"] = c->maxSlopeCos;
+            entityJson["components"]["GravityComponent"]["groundStickSpeed"] = c->groundStickSpeed;
         }
 
         // WorldTimeComponent
@@ -1231,85 +1359,34 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
         if (componentsJson.contains("ColliderComponent"))
         {
             ColliderComponent comp;
+            comp.colliders.clear(); // コンストラクタで追加されるデフォルト要素をクリア
+
             const auto& cJson = componentsJson["ColliderComponent"];
 
-            comp.isEnabled = cJson.value("isEnabled", true);
-            comp.isTrigger = cJson.value("isTrigger", false);
-            comp.layer = cJson.value("layer", 1u << 0);
-            comp.mask = cJson.value("mask", 0xFFFFFFFFu);
-
-            if (cJson.contains("offset") && cJson["offset"].is_array() && cJson["offset"].size() == 3)
+            if (cJson.contains("colliders") && cJson["colliders"].is_array())
             {
-                comp.offset = Vector3(cJson["offset"][0], cJson["offset"][1], cJson["offset"][2]);
-            }
-
-            std::string shapeType = cJson.value("shapeType", "");
-            if (cJson.contains("shape"))
-            {
-                const auto& shapeData = cJson["shape"];
-                if (shapeType == "Sphere")
+                // 新形式（複数コライダー配列）
+                for (const auto& entryJson : cJson["colliders"])
                 {
-                    SphereShape sphere;
-                    sphere.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
-                    sphere.radius = shapeData.value("radius", 1.0f);
-                    comp.localShape = sphere;
-                }
-                else if (shapeType == "AABB")
-                {
-                    AABBShape aabb;
-                    aabb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
-                    aabb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
-                    comp.localShape = aabb;
-                }
-                else if (shapeType == "OBB")
-                {
-                    OBBShape obb;
-                    obb.center = Vector3(shapeData["center"][0], shapeData["center"][1], shapeData["center"][2]);
-                    obb.radius = Vector3(shapeData["radius"][0], shapeData["radius"][1], shapeData["radius"][2]);
-                    obb.oriented[0] = Vector3(shapeData["oriented"][0][0], shapeData["oriented"][0][1], shapeData["oriented"][0][2]);
-                    obb.oriented[1] = Vector3(shapeData["oriented"][1][0], shapeData["oriented"][1][1], shapeData["oriented"][1][2]);
-                    obb.oriented[2] = Vector3(shapeData["oriented"][2][0], shapeData["oriented"][2][1], shapeData["oriented"][2][2]);
-                    comp.localShape = obb;
-                }
-                else if (shapeType == "Capsule")
-                {
-                    CapsuleShape capsule;
-                    capsule.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
-                    capsule.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
-                    capsule.radius = shapeData.value("radius", 1.0f);
-                    comp.localShape = capsule;
-                }
-                else if (shapeType == "Plane")
-                {
-                    PlaneShape plane;
-                    plane.normal = Vector3(shapeData["normal"][0], shapeData["normal"][1], shapeData["normal"][2]);
-                    plane.distance = shapeData.value("distance", 0.0f);
-                    comp.localShape = plane;
-                }
-                else if (shapeType == "Line")
-                {
-                    LineShape line;
-                    line.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
-                    line.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
-                    comp.localShape = line;
-                }
-                else if (shapeType == "Ray")
-                {
-                    RayShape ray;
-                    ray.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
-                    ray.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
-                    comp.localShape = ray;
-                }
-                else if (shapeType == "Segment")
-                {
-                    SegmentShape segment;
-                    segment.start = Vector3(shapeData["start"][0], shapeData["start"][1], shapeData["start"][2]);
-                    segment.diff = Vector3(shapeData["diff"][0], shapeData["diff"][1], shapeData["diff"][2]);
-                    comp.localShape = segment;
+                    ColliderEntry entry;
+                    if (DeserializeColliderEntry(entryJson, entry))
+                    {
+                        comp.AddCollider(entry);
+                    }
                 }
 
-                comp.worldShape = comp.localShape;
+                // 新形式のColliderComponentを追加
                 registry->AddComponent<ColliderComponent>(newId, comp);
+            }
+            else
+            {
+                // 旧形式（単一コライダー）との後方互換ロード
+                ColliderEntry entry;
+                if (DeserializeColliderEntry(cJson, entry))
+                {
+                    comp.AddCollider(entry);
+                    registry->AddComponent<ColliderComponent>(newId, comp);
+                }
             }
         }
 
@@ -1643,6 +1720,19 @@ bool Detail::Deserialize(RegistryECS* registry, const nlohmann::json& rootJson)
 			comp.allowOverlap = componentsJson["AudioComponent"]["allowOverlap"];
 			comp.audioHandle = engine ? engine->LoadAudio(comp.filePath) : Detail::AudioHandle::Invalid();
 			registry->AddComponent<AudioComponent>(newId, comp);
+        }
+
+        // GravityComponent の復元
+        if (componentsJson.contains("GravityComponent"))
+        {
+            GravityComponent comp;
+            const auto& cJson = componentsJson["GravityComponent"];
+            comp.useGravity = cJson.value("useGravity", true);
+            comp.gravity = cJson.value("gravity", 1.0f);
+            comp.maxFallSpeed = cJson.value("maxFallSpeed", 50.0f);
+            comp.groundStickSpeed = cJson.value("groundStickSpeed", 10.0f);
+            comp.maxSlopeCos = cJson.value("maxSlopeCos", 0.5f);
+            registry->AddComponent<GravityComponent>(newId, comp);
         }
 
         // WorldTimeComponent の復元

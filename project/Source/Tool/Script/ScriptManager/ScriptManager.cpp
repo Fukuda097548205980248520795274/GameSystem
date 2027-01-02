@@ -680,6 +680,12 @@ void Detail::ScriptManager::RegisterEngineAPI()
     // Collision API の登録
     ScriptRegisterAPI::RegisterCollisionAPI(scriptEngine_);
 
+    // Gravity API の登録
+    ScriptRegisterAPI::RegisterGravityAPI(scriptEngine_);
+
+    // Shake API の登録
+    ScriptRegisterAPI::RegisterShakeAPI(scriptEngine_);
+
     // Prefab API の登録
     ScriptRegisterAPI::RegisterPrefabAPI(scriptEngine_);
 

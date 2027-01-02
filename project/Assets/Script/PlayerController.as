@@ -1,10 +1,10 @@
 class PlayerController
 {
-	// 回避状態
+	// 回避状態（差分移動用）
 	private float avoidTimer_ = 0.0f;
 	private float avoidDuration_ = 0.0f;
-	private Vector3 avoidStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
-	private Vector3 avoidEndPos_ = Vector3(0.0f, 0.0f, 0.0f);
+	private Vector3 avoidTotalMove_ = Vector3(0.0f, 0.0f, 0.0f);
+	private float prevAvoidEasing_ = 0.0f;
 
 	// ロックオン状態
 	private bool isLockOn_ = false;
@@ -23,8 +23,8 @@ class PlayerController
 	{
 		avoidTimer_ = 0.0f;
 		avoidDuration_ = 0.0f;
-		avoidStartPos_ = Vector3(0.0f, 0.0f, 0.0f);
-		avoidEndPos_ = Vector3(0.0f, 0.0f, 0.0f);
+		avoidTotalMove_ = Vector3(0.0f, 0.0f, 0.0f);
+		prevAvoidEasing_ = 0.0f;
 
 		ClearLockOn();
 		prevLockOnPressed_ = false;
@@ -75,8 +75,8 @@ class PlayerController
 		// カメラ基準の移動方向を計算
 		Vector3 moveDir = CalculateMoveDirection(inputMove, playerCamera);
 
-		// 回避トリガーが押されたら回避を開始（攻撃中ならコンボをキャンセル）
-		if (IsAvoidTriggered() && avoidTime > 0.0f)
+		// 接地中かつ回避トリガーが押されたら回避を開始（攻撃中ならコンボをキャンセル）
+		if (Gravity::IsGrounded() && IsAvoidTriggered() && avoidTime > 0.0f)
 		{
 			if (ComboTree::IsAttacking())
 			{
@@ -304,8 +304,8 @@ class PlayerController
 	{
 		avoidDuration_ = avoidTime;
 		avoidTimer_ = avoidTime;
-		avoidStartPos_ = transform.position;
-		avoidEndPos_ = avoidStartPos_ + moveDir * avoidDistance;
+		avoidTotalMove_ = Vector3(moveDir.x, 0.0f, moveDir.z) * avoidDistance;
+		prevAvoidEasing_ = 0.0f;
 
 		// 回避方向へ即座に向きを合わせる
 		transform.rotation.y = atan2(moveDir.x, moveDir.z);
@@ -314,16 +314,25 @@ class PlayerController
 	// 回避中の位置更新
 	private void UpdateAvoid(Transform3DComponent &inout transform, float dt)
 	{
+		if (dt <= 0.0f) { return; }
+
+		// 回避タイマーを減算
 		avoidTimer_ -= dt;
 		if (avoidTimer_ < 0.0f)
 		{
 			avoidTimer_ = 0.0f;
 		}
 
+		// 回避の進行度を計算（0.0～1.0）
 		float t = (avoidDuration_ > 0.0f) ? (1.0f - (avoidTimer_ / avoidDuration_)) : 1.0f;
 		float easing = 1.0f - (1.0f - t) * (1.0f - t);
 
-		transform.position = (1.0f - easing) * avoidStartPos_ + easing * avoidEndPos_;
+		// 回避の差分移動量を計算
+		float deltaEasing = easing - prevAvoidEasing_;
+		prevAvoidEasing_ = easing;
+
+		// 回避の差分移動を適用
+		transform.position += avoidTotalMove_ * deltaEasing;
 	}
 
 	// 通常時の移動・旋回更新
@@ -331,14 +340,18 @@ class PlayerController
 	{
 		float targetYaw = atan2(moveDir.x, moveDir.z);
 		transform.rotation.y = LerpAngle(transform.rotation.y, targetYaw, turnSpeed * dt);
-		transform.position += moveDir * moveSpeed * dt;
+
+		// 地面に沿った移動方向ベクトルを計算して移動
+		transform.position += ProjectOnGround(moveDir) * moveSpeed * dt;
 	}
 
 	// ロックオン中のストレイフ移動・旋回更新
 	private void UpdateLockOnMove(Transform3DComponent &inout transform, const Vector3 &in moveDir, float moveSpeed, float turnSpeed, float dt)
 	{
 		FaceTarget(transform, lockOnTarget_, turnSpeed, dt);
-		transform.position += moveDir * moveSpeed * dt;
+
+		// 地面に沿った移動方向ベクトルを計算して移動
+		transform.position += ProjectOnGround(moveDir) * moveSpeed * dt;
 	}
 
 	// カメラ基準の移動方向ベクトルを計算
@@ -420,4 +433,28 @@ class PlayerController
 		if (t > 1.0f) { t = 1.0f; }
 		return current + diff * t;
 	}
+
+	// 地面に沿った移動方向ベクトルを計算（接地していない場合はそのまま返す）
+	private Vector3 ProjectOnGround(const Vector3 &in moveDir)
+	{
+    	if (!Gravity::IsGrounded())
+    	{
+        	return moveDir;
+    	}
+
+		// 接地している場合は、地面の法線ベクトルを取得
+    	Vector3 n = Gravity::GetGroundNormal();
+
+    	// 移動ベクトルと法線の内積を引いて坂の面に沿わせる
+    	float dot = moveDir.x * n.x + moveDir.y * n.y + moveDir.z * n.z;
+    	Vector3 projected = moveDir - n * dot;
+
+    	float lenSq = projected.x * projected.x + projected.y * projected.y + projected.z * projected.z;
+    	if (lenSq > 0.0001f)
+    	{
+        	return projected.Normalize();
+    	}
+    	return moveDir;
+	}
+	
 }

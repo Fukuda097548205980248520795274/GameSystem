@@ -7,6 +7,12 @@ struct CollisionResult
 {
     // 衝突しているか
     bool isHit = false;
+
+    // 押し戻し法線（obb2 から obb1 へ向かう単位ベクトル）
+    Vector3 normal = { 0.0f, 0.0f, 0.0f };
+
+    // めり込み深さ
+    float penetration = 0.0f;
 };
 
 /// @brief 球
@@ -33,13 +39,17 @@ struct AABBShape
 struct OBBShape
 {
     /// @brief 中心点
-    Vector3 center;
+    Vector3 center = { 0.0f, 0.0f, 0.0f };
 
     /// @brief 回転軸
-    Vector3 oriented[3];
+    Vector3 oriented[3] = {
+        { 1.0f, 0.0f, 0.0f },
+        { 0.0f, 1.0f, 0.0f },
+        { 0.0f, 0.0f, 1.0f }
+    };
 
     /// @brief 半径
-    Vector3 radius;
+    Vector3 radius = { 0.5f, 0.5f, 0.5f };
 };
 
 /// @brief 平面
